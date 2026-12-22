@@ -195,7 +195,7 @@ const tiradas = [
   tirada(2, 'Nerea de Alberia', 'nerea', 'Valoración Mágica: 143', '88 + 55 · llega a Muy difícil (140)'),
   tirada(3, 'Ryo Tanaka', 'ryo', 'Iniciativa: 88', '75 de turno + 13', false, { combateId: 'emboscada', iniciativa: 88, asalto: 2 }),
   tirada(4, 'Meirmeister', 'meir', 'Iniciativa: 128', '55 de turno + 73', false, { combateId: 'emboscada', iniciativa: 128, asalto: 2 }),
-  tirada(9, 'Isolde Vann', 'isolde', 'Frialdad: −22', '65 + 2, pifia de nivel 87', true),
+  tirada(9, 'Isolde Vann', 'isolde', 'Frialdad: −22', '65 − 87 (pifia con un 2)', true),
   tirada(14, 'Nerea de Alberia', 'nerea', 'Advertir: 96', '41 + 55 · llega a Media (80)'),
 ];
 

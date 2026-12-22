@@ -349,7 +349,7 @@ export function VistaPersonajes({
       ) : (
         <>
           {personajes.length > 4 && (
-            <Buscador etiqueta="Buscar por nombre, jugador, raza o categoría" valor={busqueda} onCambiar={setBusqueda} />
+            <Buscador etiqueta="Nombre, jugador, raza o categoría" valor={busqueda} onCambiar={setBusqueda} />
           )}
           {grupos.length === 0 && <p className="debil">Nadie se llama así.</p>}
           {grupos.map((g) => (

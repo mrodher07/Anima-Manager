@@ -208,10 +208,15 @@ export function dificultadAlcanzada(total: number): { nombre: string; valor: num
   return alcanzada;
 }
 
-/** La tirada en texto, para el registro: «95 + 91 + 30 (abierta)», «2, pifia de nivel 37». */
+/** La tirada en texto, para el registro: «95 + 91 + 30 (abierta)», «−37 (pifia con un 2)». */
 export function describirTirada(t: Tirada): string {
-  if (t.pifia && t.dados.length === 1) return `${t.dados[0]}, pifia (−${t.nivelPifia})`;
-  if (t.pifia) return `${t.dados[0]}, pifia de nivel ${t.nivelPifia}`;
+  if (t.pifia) return `${t.total < 0 ? '−' : ''}${Math.abs(t.total)} (pifia con un ${t.dados[0]})`;
   if (t.abierta) return `${t.dados.join(' + ')} (abierta)`;
   return `${t.total}`;
+}
+
+/** La cuenta entera, que siempre da el total: «95 + 45», «95 − 37 (pifia con un 2)». */
+export function sumarTirada(base: string, t: Tirada): string {
+  const tirada = describirTirada(t);
+  return tirada.startsWith('−') ? `${base} − ${tirada.slice(1)}` : `${base} + ${tirada}`;
 }

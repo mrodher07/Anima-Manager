@@ -56,9 +56,9 @@ En el **IndexedDB del navegador**, en el dispositivo donde la abres. Eso signifi
 - Pero **no se sincronizan solas** entre el PC y el móvil, y si borras los datos del
   navegador se van.
 
-Por eso hay una pestaña **Copia de seguridad**: guárdala de vez en cuando y no dependerás de
-este equipo. Para mover una ficha suelta a otro sitio, usa exportar/importar desde la pestaña
-Personajes, en JSON o en Excel.
+Por eso existe **Ajustes → Copia de seguridad**: guárdala de vez en cuando y no dependerás de
+este equipo. Para mover una ficha suelta a otro sitio, expórtala e impórtala desde
+**Personajes**, en JSON o en Excel.
 
 Si además quieres **cuentas y sincronización** entre dispositivos, mira
 [Cuentas y nube](#cuentas-y-nube-opcional). Es opcional: sin configurarla, todo lo de arriba
@@ -67,9 +67,19 @@ sigue igual.
 ### Otros comandos
 
 ```bash
-npm test         # las pruebas del motor de reglas, la hoja de la comunidad y la sincronización
+npm test         # las pruebas del motor de reglas, la hoja de la comunidad, los temas y la sincronización
 npm run build    # compilar (incluye la comprobación de tipos)
 ```
+
+Y para probarla entera, con un navegador de verdad (hace falta Playwright, que no es
+dependencia del proyecto: `npm i --no-save playwright`):
+
+| | Qué hace |
+|---|---|
+| `tools/probar-web.mjs` | Una mesa de principio a fin: crear la campaña y la ficha, tirar, pelear, cambiar una regla, exportar, importar y restaurar. Con `--movil`, en un teléfono |
+| `tools/probar-mesa.mjs` | Una máster en su ordenador y un jugador en su móvil, cada uno con su cuenta, jugando a la vez. Mira que lo que hace uno le llegue al otro y que **nadie vea ni toque lo que no es suyo** |
+| `tools/nube-de-pega.mjs` | La nube de esa prueba: un Postgres vacío y local con `supabase/esquema.sql` tal cual, así que las políticas que se prueban son las de verdad. La base de datos de tu mesa no se toca |
+| `tools/fotos.mjs` | Fotografía todas las pantallas con una partida de ejemplo, en el tema y el ancho que se le pida. Con `--revisar` busca además botones sin nombre, campos sin etiqueta, cifras que no caben en su casilla y botones demasiado pequeños para un dedo |
 
 ## Programa de escritorio
 
@@ -135,35 +145,47 @@ Supabase.
 
 ## Qué hace
 
-Seis secciones, y **no cambian nunca**: lo que hay dentro de un personaje o de una campaña
-cuelga de ellos, no de la barra de arriba.
+Seis secciones, y **no cambian nunca**: en el ordenador son un carril a la izquierda y en el
+móvil una barra abajo, donde llega el pulgar. Lo que hay dentro de un personaje o de una
+campaña cuelga de ellos, no del menú.
 
 | Sección | Para qué |
 |---|---|
-| **Personajes** | La lista, crear, exportar e importar en JSON y en Excel |
-| **Campañas** | Crear la mesa y configurarla |
+| **Personajes** | La lista, con su retrato y los números que se consultan; crear, exportar e importar en JSON y en Excel |
+| **Campañas** | Crear la mesa, configurarla y dirigir el combate |
 | **Bestiario** | Fichas de enemigo con imagen; 90 criaturas importables de los manuales |
 | **Galería** | Mapas, PNJs, enemigos y objetos en imágenes |
-| **Lo sobrenatural** | Invocaciones, Encarnaciones, Teoremas, Nodos, rituales y grimorios, con sus calculadoras |
-| **Ajustes** | Cuenta y copia de seguridad |
+| **Arcana** | Invocaciones, Encarnaciones, Teoremas, Nodos, rituales y grimorios, con sus calculadoras |
+| **Ajustes** | La cuenta, el aspecto y la copia de seguridad |
 
 Al **abrir un personaje** entras en él, con tres vistas dentro:
 
 | | Para qué |
 |---|---|
-| **Ficha** | Consulta: recursos, características, resistencias, combate y secundarias |
-| **Editar** | Identidad, características, ventajas, habilidades, equipo, Ki, poderes y trasfondo |
-| **Mesa** | Jugar: gastar recursos, tirar iniciativa, resolver ataques, Combate de Masas. El registro de tiradas se guarda |
+| **Ficha** | Consulta y tiradas: características, resistencias, combate, las secundarias, conjuros, poderes y técnicas. Todo número con puntos debajo se toca y se tira |
+| **Combate** | Jugar: tu iniciativa y tu turno, resolver un asalto, invocar y el mapa de batalla |
+| **Editar** | Identidad, características, ventajas, habilidades, equipo, Ki, poderes y trasfondo, con lo que te queda por gastar siempre a la vista |
 
-Y una **campaña activa** tiene las suyas:
+Y al lado, siempre en el mismo sitio, **la bandeja**: la vida, el cansancio, el Zeón, el Ki o
+los CV que tengas, el dado y el registro de tiradas. En el móvil es un cajón que se abre
+desde abajo.
+
+Una **campaña activa** tiene las suyas:
 
 | | Para qué |
 |---|---|
-| **Jugadores** | Quién juega e invitaciones por código |
-| **Ajustes** | Nivel de inicio, Puntos de Creación, sistema de combate y manuales |
+| **Jugadores** | Quién juega, cómo está cada uno e invitaciones por código |
+| **Combate** | Iniciativas, turnos, la vida de los enemigos y el mapa de batalla. Si la mesa usa el combate de la aplicación |
+| **Diario** | Lo que pasó en cada sesión, con vuestras palabras |
 | **Reglas** | Reescribir o desactivar cualquier fórmula, y restablecerla |
-| **Contenido propio** | Las 28 colecciones del catálogo, personalizables por tu mesa |
-| **Diario** | Lo que pasó en cada sesión |
+| **Contenido propio** | Las 31 colecciones del catálogo, personalizables por tu mesa |
+| **Ajustes** | Nivel de inicio, Puntos de Creación, sistema de combate y manuales |
+
+Quien juega sin dirigir no ve ni el diario ni el contenido propio, que son del máster, y lo
+demás lo lee sin poder cambiarlo.
+
+Cada pantalla tiene su dirección (`#/personajes/…/combate`), así que el botón de atrás hace
+lo que se espera, se puede guardar en favoritos y al recargar se sigue donde se estaba.
 
 ## Cómo está montado
 
@@ -182,6 +204,7 @@ src/motor/       Motor de reglas. Funciones puras, sin interfaz
   dados.ts         d100 con tiradas abiertas y pifias
 src/datos/       Paquetes de contenido combinables (un manual = un paquete)
 src/almacen/     Persistencia en IndexedDB, exportar e importar
+  guardadoDiferido.ts  Guardar mientras se escribe, sin perder la última tecla
   xlsx.ts          Leer y escribir .xlsx sin dependencias
   fichaExcel.ts    Traducción entre la ficha y el libro de Excel
   copiaSeguridad.ts  Copia y restauración de todo el dispositivo
@@ -190,14 +213,20 @@ src/nube/        Sincronización con Supabase, toda opcional
   sincronizacion.ts  Llevar y traer entre IndexedDB y el servidor
   imagenesNube.ts  Imágenes: la fila a la tabla, el archivo a Storage
   mesa.ts          Perfiles, preferencias, invitaciones y campañas compartidas
+  mesasGuardadas.ts  Copia de lectura de las campañas ajenas, para cuando no hay red
   cuenta.ts        Registro, sesión y sincronización periódica
-src/ui/          Interfaz React
-public/          Iconos y manifiesto: se copian tal cual a la raíz al compilar
+src/ui/          Interfaz React: una `Vista…` por pantalla y las piezas que comparten
+  campana/ arcana/ editor/ mapa/   Las pestañas de cada una
+  ruta.ts          La dirección de cada pantalla
+  temas.ts         Qué temas hay
+  estilos/         El CSS, por piezas. Los colores y las letras, en temas.css
+public/          Iconos, manifiesto y `tema.js`, que pone el tema antes de pintar nada
 supabase/        El SQL que hay que ejecutar en el proyecto de Supabase
-tools/           Extractores: el .xlsm original y los PDF de cada suplemento
+tools/           Extractores (el .xlsm original y los PDF de cada suplemento) y las pruebas
+                 con navegador
 ```
 
-### Cuatro decisiones que conviene conocer
+### Las decisiones que conviene conocer
 
 **El motor no sabe nada de la interfaz.** Todo el cálculo son funciones puras: mismos
 datos, mismo resultado. Eso permite verificarlo contra la ficha original — las pruebas
@@ -224,50 +253,49 @@ suplemento basta con registrar su paquete y sus JSON: sus entradas se combinan c
 básico y pueden corregirlas, y cada entrada recuerda de qué manual viene.
 
 **El contenido propio de una mesa es otro paquete más**, con prioridad por encima de los
-manuales. Se pueden crear entradas de cualquiera de las 26 colecciones, y el editor está
+manuales. Se pueden crear entradas de cualquiera de las 31 colecciones, y el editor está
 dirigido por esquema (`src/datos/esquemas.ts`): describir una colección basta para poder
 editarla.
 
-**Los temas son datos.** Cada uno es un bloque de variables CSS más una entrada en
-`src/ui/temas.ts`; no hay condicionales por tema repartidos por el código. Añadir uno es
-escribir sus colores. Una prueba comprueba que ningún tema se deje variables sin definir, y
-`tools/contraste.mjs` mide el contraste de los cuatro sobre la aplicación ya compilada.
+**La interfaz es una hoja y una bandeja.** En una mesa de rol hay un papel que se consulta y
+un sitio donde se tiran los dados, y aquí también: la hoja a un lado, y al otro la bandeja,
+que no se mueve de donde está se mire lo que se mire. Por eso restar vida o ver qué ha sacado
+alguien es siempre el mismo gesto.
 
-**Cada tema tiene su letra, y se nota en cualquier aparato.** Las pilas de fuentes
-nombraban sólo tipos de Mac y de Windows —Iowan, Palatino, Rockwell, Georgia—, así que en
-Linux y en Android los cuatro temas caían en la misma `serif` genérica y se veían idénticos.
-Ahora cada pila termina en algo que sí está instalado en un móvil (Noto, Roboto) y en un
-Linux (Liberation, DejaVu). Y como en un aparato pelado apenas hay tres o cuatro familias,
-la diferencia se apoya además en el tratamiento del titular —peso y espaciado—, que sí se
-aplica siempre:
+**El color sólo significa una cosa: una energía.** La vida, el cansancio, el Zeón, el Ki y los
+CV tienen cada uno el suyo, y significa lo mismo en los cuatro temas. Lo demás va en la tinta de
+cada uno: hueso, azul, latón o el minio con que se rubricaban los códices. Lo importante va
+relleno, no de otro color.
 
-| Tema | Titulares | Cuerpo | Tratamiento |
+**Los temas son datos.** Cada uno es un bloque de variables en `src/ui/estilos/temas.css` más
+una entrada en `src/ui/temas.ts`; no hay condicionales por tema repartidos por el código.
+Añadir uno es escribir sus colores, sus letras y dos o tres detalles de forma. Una prueba
+(`temas.test.ts`) comprueba que ninguno se deje variables sin definir, que ninguna hoja de
+estilo use una que no existe y que **todo se lea en los cuatro**: 4,5 a 1 cualquier texto
+sobre cualquier fondo, como pide la WCAG, y 3 a 1 el borde de un campo vacío.
+
+| Tema | Cómo es | Titulares | Texto |
 |---|---|---|---|
-| **Oscuro** | serifa | palo seco | peso 600 |
-| **Claro** | palo seco | palo seco | espaciado más cerrado |
-| **Steampunk** | egipcia, o condensada donde no la haya | palo seco | peso 700, letras separadas |
-| **Medieval** | humanista | humanista | letras sueltas, como copiado a mano |
+| **Oscuro** | Tinta azul y hueso, como el icono | Eczar | Alegreya Sans |
+| **Claro** | Papel gris, para jugar a plena luz | Eczar | Alegreya Sans |
+| **Steampunk** | Chapa esmaltada en verde de máquina, filetes de latón y letra de placa | Besley | Libre Franklin |
+| **Medieval** | Pergamino, tinta de hierro, rúbricas en minio y botones en lapislázuli | Grenze Gotisch | Alegreya |
 
-Nada de esto descarga una fuente: la aplicación no pide un solo archivo a un servidor de
-tipografías, así que funciona igual sin conexión y no filtra a nadie qué fichas abres.
+**Las letras van dentro de la aplicación.** Son libres (SIL Open Font License), se sirven desde
+el mismo sitio que lo demás y el navegador sólo descarga las del tema puesto, entre 65 y 85 kB.
+No se le pide un solo archivo a un servidor de tipografías: funciona igual sin conexión, se ve
+igual en un Android que en un Mac y no se le cuenta a nadie qué fichas abres.
 
-**Cumplir el contraste mínimo no basta: pasarse también cansa.** Los dos temas claros
-nacieron con la superficie más luminosa en blanco puro (L\*99) y texto casi negro encima,
-lo que daba 16:1 —más del triple del mínimo de la WCAG— y deslumbraba, sobre todo de noche.
-Ahora ninguna superficie pasa de L\*94 y el texto se queda entre 7:1 y 9:1: sigue siendo el
-doble de lo exigido y se lee igual, pero sin quemar. Por lo mismo, en el tema medieval los
-realces del pergamino son crema y no blanco; siendo blancos se convertían en el punto más
-claro de la pantalla y devolvían el brillo justo donde se acababa de quitar.
+**Cumplir el contraste mínimo no basta: pasarse también cansa.** Los dos temas claros nacieron
+con la superficie más luminosa en blanco puro y texto casi negro encima, y deslumbraban, sobre
+todo de noche. Ahora ninguna superficie pasa de L\*94 y el texto se queda alrededor de 10 a 1.
+La prueba de los temas también vigila eso.
 
-**En el móvil, lo que se arrastra es la tira, nunca la página.** Es la regla que ordena todo
-el diseño responsive. Once secciones no caben en la cabecera de un teléfono: antes se ponían
-en una fila que no se partía, y el resultado era que la página entera medía mil píxeles en
-una pantalla de 390 —se veía un tercio, había que arrastrar de lado para leer una frase, y
-las últimas pestañas quedaban fuera del alcance del dedo. Ahora la navegación baja a su
-propia fila y se desplaza dentro de sí misma, con un difuminado en el borde que avisa de que
-hay más. Lo mismo con las pestañas del editor y con las tablas anchas. Nada en la aplicación
-hace que la página se pueda mover a lo ancho, y hay una comprobación con navegador de verdad
-que lo verifica en cuatro tamaños (375, 390, 820 y 1440) y en las once secciones.
+**En el móvil, lo que se arrastra es la tira, nunca la página.** Las pestañas y las tablas
+anchas se desplazan dentro de sí mismas, con un difuminado en el borde que avisa de que hay
+más; la página no se mueve a lo ancho en ningún tamaño, de 340 píxeles en adelante. Lo que se
+toca mide lo que un dedo, y lo que se usa jugando —el dado, la vida, las secciones— queda abajo,
+al alcance del pulgar.
 
 **Los límites avisan, no bloquean.** Igual que la ficha de Excel: si te pasas de PD o de
 Puntos de Creación sale un aviso, pero el cálculo sigue. Cualquier valor derivado se puede
@@ -283,7 +311,7 @@ la mesa no es calculable, y la herramienta no debe fingir que sí. Por eso:
 - El **diario de campaña** guarda lo que pasó en cada sesión, con vuestras palabras.
 - La **galería** guarda mapas, PNJs y enemigos como imágenes, sin obligar a fichar nada.
 - Las tiradas se pueden hacer con la app o con dados de verdad y anotar el resultado: los
-  recursos se ajustan a mano con los botones de ±1/±5/±10.
+  recursos se ajustan a mano desde la bandeja.
 
 ## Copia de seguridad
 
@@ -316,6 +344,10 @@ hay cuenta, se sigue jugando igual. La nube es una copia, no el sitio donde vive
 
 Se sincroniza sola al entrar, cada tres minutos, al volver la conexión y al volver a la
 pestaña. Y hay un botón, por si tienes prisa.
+
+Si se va la conexión a mitad de partida, lo dice y sigue: lo que hagas se queda en tu aparato
+y se sube al volver. De la campaña de tu máster se guarda además **una copia de lectura**, para
+que tu ficha se siga calculando con las reglas de tu mesa y no con las del manual.
 
 **Quién ve qué:**
 
@@ -505,7 +537,7 @@ registrarse.
 
 ## Sistemas de combate
 
-Cada campaña elige el suyo en la pestaña **Campañas**, antes de empezar:
+Cada campaña elige el suyo al crearla, o después en **Campañas → Ajustes**:
 
 - **Normal**: cada asalto dura tres segundos, como siempre.
 - **Combate Dramático**: no cambia ninguna regla, sólo estira el asalto para que un duelo
@@ -513,10 +545,10 @@ Cada campaña elige el suyo en la pestaña **Campañas**, antes de empezar:
   6, 12, 24— hasta quedarse en un minuto desde el quinto. Se elige aquí y no en mitad de la
   partida porque el manual pide que todos lo sepan desde el principio del combate.
 
-El **Combate de Masas** no hace falta activarlo: está siempre en la pestaña Mesa. Convierte
-un ejército entero en un solo contrincante con acumulación de daño, y calcula su aguante,
-su bono al ataque según cuántos son, cuántos van cayendo, el multiplicador de un ataque en
-área y qué le hace un conjuro que cubra terreno.
+El **Combate de Masas** no hace falta activarlo: está al pie de **Combate**, en la campaña o en
+el personaje si juega por su cuenta. Convierte un ejército entero en un solo contrincante con
+acumulación de daño, y calcula su aguante, su bono al ataque según cuántos son, cuántos van
+cayendo, el multiplicador de un ataque en área y qué le hace un conjuro que cubra terreno.
 
 ## Excel
 
@@ -587,9 +619,9 @@ suma cae en 600 PD clavados, que es el presupuesto de nivel 1.
 Leer y escribir .xlsx está hecho **sin dependencias**: un .xlsx es un ZIP con XML, y hacen
 falta un CRC32, un ZIP sin comprimir y `DecompressionStream`, que ya traen el navegador y
 Node. Es el mismo criterio que llevó a escribir el evaluador de fórmulas en lugar de usar
-`eval`: la aplicación tiene tres dependencias —React, React DOM y el cliente de Supabase, y
-esta última sólo si se usa la nube— y no parecía buena idea que el navegador del máster
-ejecutase miles de líneas de terceros para abrir una ficha.
+`eval`: el único código ajeno que lleva la aplicación es React, el cliente de Supabase —sólo
+si se usa la nube— y el puente de Tauri en el escritorio, y no parecía buena idea que el
+navegador del máster ejecutase miles de líneas de terceros para abrir una ficha.
 
 ## Imágenes
 
@@ -614,9 +646,9 @@ invisible— y nunca un mapa anunciado que ya no se puede descargar.
 Está anotado al final de `docs/FORMULAS-VERIFICADAS.md`. En resumen:
 
 Los cuatro manuales están completos. Lo único que sigue sin automatizarse por decisión
-propia: de las 292 ventajas, 74 modifican la ficha solas; el resto se eligen igual y las que
-tienen un efecto no automatizable lo muestran como recordatorio en vez de fingir que se
-aplican.
+propia: de las 284 ventajas y desventajas, 108 modifican la ficha solas y otras 77 muestran su
+efecto como recordatorio, porque depende de lo que pase en la mesa; con el resto, que se eligen
+igual, tampoco calcula nada la hoja de la comunidad.
 
 De la nube no queda nada esencial pendiente: fichas, campañas, bestiario, imágenes,
 preferencias y perfiles se sincronizan. Lo que sigue siendo un límite consciente es la

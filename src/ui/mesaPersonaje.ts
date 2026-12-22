@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Combate, Tirada } from '../almacen/almacen';
 import { asaltoDeIniciativa, type Participante } from '../motor/combatePorTurnos';
 import {
-  describirTirada,
+  sumarTirada,
   dificultadAlcanzada,
   tirarCaracteristica,
   tirarD100,
@@ -213,7 +213,7 @@ export function useMesaPersonaje({
     const t = tirarIniciativa({ suerte, reglamento });
     const s = situacion(false);
     const total = base + s.suma + t.total;
-    const cuenta = `${numero(base)} de turno${s.cuenta} + ${describirTirada(t)}`;
+    const cuenta = sumarTirada(`${numero(base)} de turno${s.cuenta}`, t);
     mostrar({
       que: 'Iniciativa',
       total: numero(total),
@@ -254,18 +254,18 @@ export function useMesaPersonaje({
     });
     const s = situacion(!resistencia);
     const total = l.valor + s.suma + t.total;
-    const cuenta = `${numero(l.valor)}${s.cuenta} + ${describirTirada(t)}`;
+    const cuenta = sumarTirada(`${numero(l.valor)}${s.cuenta}`, t);
     const llega = dificultadAlcanzada(total);
     const lectura = t.pifia ? undefined : l.lectura?.(total);
     const remate = t.pifia
-      ? 'Pifia'
+      ? `Pifia de nivel ${t.nivelPifia}`
       : resistencia
         ? undefined
         : llega
           ? `Llega a ${llega.nombre} (${llega.valor})${lectura ? `: ${lectura}` : ''}`
           : 'No llega ni a Rutinaria (20)';
     mostrar({ que: l.que, total: numero(total), cuenta, remate, tono: t.pifia ? 'mal' : undefined });
-    anotar(`${l.que}: ${total}`, remate ? `${cuenta} · ${remate}` : cuenta, { critico: t.pifia });
+    anotar(`${l.que}: ${total}`, remate && !t.pifia ? `${cuenta} · ${remate}` : cuenta, { critico: t.pifia });
   };
 
   return {

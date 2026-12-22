@@ -7,8 +7,8 @@
  * Cada pantalla es una función que llega hasta ella pulsando lo mismo que pulsaría una
  * persona, así que de paso comprueba que se puede llegar. Con `--revisar` mira además lo que
  * una foto no enseña: campos y botones sin nombre para un lector de pantalla, identificadores
- * repetidos, títulos que se saltan un nivel y, en el móvil, botones demasiado pequeños para
- * un dedo.
+ * repetidos, títulos que se saltan un nivel, cifras que no caben en su casilla y, en el
+ * móvil, botones demasiado pequeños para un dedo.
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -112,6 +112,17 @@ function defectos(movil) {
     if (nivel > antes + 1) quejas.add(`título que se salta un nivel (h${antes} → h${nivel}): ${e.textContent.trim().slice(0, 50)}`);
     antes = nivel;
   }
+  // Un número a medias es peor que ninguno. Los textos largos no cuentan: ésos se desplazan.
+  const lienzo = document.createElement('canvas').getContext('2d');
+  for (const e of document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file], [type=color])')) {
+    const texto = e.value || e.placeholder;
+    if (!seVe(e) || (e.value && !/^[−-]?[\d.,]+$/.test(texto))) continue;
+    const pinta = getComputedStyle(e);
+    lienzo.font = `${pinta.fontWeight} ${pinta.fontSize} ${pinta.fontFamily}`;
+    const bordes = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'];
+    const sitio = bordes.reduce((queda, b) => queda - parseFloat(pinta[b]), e.getBoundingClientRect().width);
+    if (lienzo.measureText(texto).width > sitio + 1) quejas.add(`no cabe «${texto}» (${Math.round(sitio)} px): ${corto(e)}`);
+  }
   if (movil) {
     for (const e of document.querySelectorAll('button, summary, select, input:not([type=file]), textarea')) {
       if (!seVe(e)) continue;
@@ -126,7 +137,9 @@ function defectos(movil) {
       const despues = getComputedStyle(e, '::after');
       const extra = despues.content !== 'none' && despues.position === 'absolute' ? parseFloat(despues.height) || 0 : 0;
       const alto = Math.max(zona.height, extra);
-      if (alto < 32 && x >= 0 && x <= innerWidth && y >= 0) quejas.add(`pequeño para un dedo (${Math.round(zona.width)}×${Math.round(alto)}): ${corto(e)}`);
+      // En el mapa manda la casilla: 24, el mínimo de la WCAG. Si no se atina, se amplía.
+      const minimo = e.closest('.mapa-batalla') ? 24 : 32;
+      if (alto < minimo && x >= 0 && x <= innerWidth && y >= 0) quejas.add(`pequeño para un dedo (${Math.round(zona.width)}×${Math.round(alto)}): ${corto(e)}`);
     }
   }
   return [...quejas];

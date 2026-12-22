@@ -305,9 +305,10 @@
   /* En una línea suya, que es lo que se busca al sacar el móvil del bolsillo. */
   .aviso-combate {
     order: 9;
-    flex: 1 0 100%;
+    flex: 1 1 100%;
     min-height: var(--control);
-    margin-bottom: 0.4rem;
+    /* La franja deja menos sitio a la derecha, por el botón del tema: esto lo recupera. */
+    margin: 0 calc(var(--margen) - 0.4rem) 0.4rem 0;
   }
 
   .franja:has(.me-toca) {

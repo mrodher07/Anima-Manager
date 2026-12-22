@@ -22,7 +22,7 @@ import {
   tocaTirar,
   type Participante,
 } from '../motor/combatePorTurnos';
-import { describirTirada, dificultadAlcanzada, tirarD100, tirarIniciativa } from '../motor/dados';
+import { dificultadAlcanzada, sumarTirada, tirarD100, tirarIniciativa } from '../motor/dados';
 import { MAPA_VACIO } from '../motor/mapaBatalla';
 import type { Personaje } from '../motor/personaje';
 import type { Reglamento } from '../motor/reglamento';
@@ -283,11 +283,11 @@ function MesaDelMaster({
           onTirar={(que, valor) => {
             const t = tirarD100({ habilidad: valor, reglamento });
             const total = valor + t.total;
-            const cuentaDe = `${numero(valor)} + ${describirTirada(t)}`;
+            const cuentaDe = sumarTirada(numero(valor), t);
             const llega = dificultadAlcanzada(total);
-            const remate = t.pifia ? 'Pifia' : llega && `Llega a ${llega.nombre} (${llega.valor})`;
+            const remate = t.pifia ? `Pifia de nivel ${t.nivelPifia}` : llega && `Llega a ${llega.nombre} (${llega.valor})`;
             mostrar({ que, total: numero(total), cuenta: cuentaDe, remate: remate || undefined, tono: t.pifia ? 'mal' : undefined });
-            apuntar(`${que}: ${total}`, remate ? `${cuentaDe} · ${remate}` : cuentaDe, { critico: t.pifia });
+            apuntar(`${que}: ${total}`, remate && !t.pifia ? `${cuentaDe} · ${remate}` : cuentaDe, { critico: t.pifia });
           }}
         />
         <Registro tiradas={tiradas} propias={propias} onVaciar={vaciar} />
@@ -476,12 +476,12 @@ function Encuentro({
       ),
     );
     for (const { p, t } of sacado) {
-      onApuntar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, `${numero(p.turnoBase)} de turno + ${describirTirada(t)}`);
+      onApuntar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, sumarTirada(`${numero(p.turnoBase)} de turno`, t));
     }
     const porOrden = [...sacado].sort((a, b) => b.p.turnoBase + b.t.total - a.p.turnoBase - a.t.total);
     if (porOrden.length === 1) {
       const [{ p, t }] = porOrden;
-      onMostrar({ que, total: numero(p.turnoBase + t.total), cuenta: `${numero(p.turnoBase)} de turno + ${describirTirada(t)}` });
+      onMostrar({ que, total: numero(p.turnoBase + t.total), cuenta: sumarTirada(`${numero(p.turnoBase)} de turno`, t) });
     } else if (porOrden.length > 1) {
       onMostrar({
         que,
@@ -494,7 +494,7 @@ function Encuentro({
   /** Uno suelto, y éste sí repite: se pulsa a propósito, sobre esa fila. */
   const retirar = (p: Participante) => {
     const t = tirarIniciativa({ reglamento });
-    const cuentaDe = `${numero(p.turnoBase)} de turno + ${describirTirada(t)}`;
+    const cuentaDe = sumarTirada(`${numero(p.turnoBase)} de turno`, t);
     onCambiar((c) => conTirada(c, p.id, t.total));
     onApuntar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, cuentaDe);
     onMostrar({ que: `Iniciativa de ${p.nombre}`, total: numero(p.turnoBase + t.total), cuenta: cuentaDe, tono: t.pifia ? 'mal' : undefined });

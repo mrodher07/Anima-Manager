@@ -20,6 +20,10 @@ export function Poderes({ personaje, ficha, datos, catalogo, set }: PropsPestana
   const mejorasSheele = useColeccion(catalogo, 'sheele');
   const susEsenciales = personaje.habilidadesEsenciales ?? [];
   const esferas = personaje.metamagia ?? [];
+  const suTeorema = personaje.teorema ?? 'General';
+  // El suyo sale siempre, aunque la campaña no tenga puesto el manual del que viene.
+  const nombresTeoremas = [...new Set(['General', ...teoremas.map((t) => t.teorema), suTeorema])];
+  const explicaTeorema = teoremas.find((t) => t.teorema === suTeorema)?.resumen;
   return (
     <>
       <Seccion
@@ -80,7 +84,7 @@ export function Poderes({ personaje, ficha, datos, catalogo, set }: PropsPestana
 
       <Seccion
         titulo="Teorema de Magia"
-        resumen={personaje.teorema ?? 'General'}
+        resumen={suTeorema}
         abierta={false}
         ayuda={
           <>
@@ -94,15 +98,12 @@ export function Poderes({ personaje, ficha, datos, catalogo, set }: PropsPestana
           <label htmlFor="teorema">Teorema</label>
           <select
             id="teorema"
-            value={personaje.teorema ?? 'General'}
+            value={suTeorema}
             onChange={(e) => set({ teorema: e.target.value })}
           >
-            {teoremas.length === 0 ? (
-              <option value="General">General (sistema del manual básico)</option>
-            ) : (
-              teoremas.map((t) => <option key={t.teorema} value={t.teorema}>{t.teorema}: {t.resumen}</option>)
-            )}
+            {nombresTeoremas.map((t) => <option key={t}>{t}</option>)}
           </select>
+          {explicaTeorema && <small>{explicaTeorema}</small>}
         </div>
       </Seccion>
 

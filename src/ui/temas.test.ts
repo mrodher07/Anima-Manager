@@ -74,13 +74,15 @@ describe('las hojas de estilo', () => {
   });
 });
 
-/** Contraste entre dos colores `#rrggbb`, como lo mide la WCAG: de 1 a 21. */
+/** Luminancia relativa de un `#rrggbb`: 0 es negro y 1 blanco. */
+const luz = (c: string) =>
+  [1, 3, 5]
+    .map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+    .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+
+/** Contraste entre dos colores, como lo mide la WCAG: de 1 a 21. */
 function contraste(a: string, b: string): number {
-  const luz = (c: string) =>
-    [1, 3, 5]
-      .map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
-      .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-      .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
   const [alta, baja] = [luz(a), luz(b)].sort((x, y) => y - x);
   return (alta + 0.05) / (baja + 0.05);
 }
@@ -107,6 +109,14 @@ describe('se lee en todos los temas', () => {
       .filter((x) => x.hay < x.minimo)
       .map((x) => `${x.par}: ${x.hay.toFixed(2)}`);
     expect(flojos).toEqual([]);
+  });
+
+  it('y ninguno deslumbra: ni una superficie pasa de L*94', () => {
+    // El blanco puro es L*100. Con él, los temas claros quemaban, sobre todo de noche.
+    const claridad = (c: string) => 116 * Math.cbrt(luz(c)) - 16;
+    for (const t of TEMAS) {
+      for (const f of FONDOS) expect(claridad(variablesDe(t.id).get(f)!), `${f} de ${t.id}`).toBeLessThan(94);
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import {
   carasQueBastan,
   dificultadAlcanzada,
   describirTirada,
+  sumarTirada,
   rangoPifia,
   tirarCaracteristica,
   tirarD100,
@@ -174,7 +175,15 @@ describe('cómo se cuenta una tirada', () => {
   it('en el registro', () => {
     expect(describirTirada(tirarD100({}, azarFijo(45)))).toBe('45');
     expect(describirTirada(tirarD100({}, azarFijo(95, 20)))).toBe('95 + 20 (abierta)');
-    expect(describirTirada(tirarD100({}, azarFijo(2, 37)))).toBe('2, pifia de nivel 37');
-    expect(describirTirada(tirarIniciativa({}, azarFijo(3, 37)))).toBe('3, pifia (−75)');
+    expect(describirTirada(tirarD100({}, azarFijo(2, 37)))).toBe('−37 (pifia con un 2)');
+    expect(describirTirada(tirarIniciativa({}, azarFijo(3, 37)))).toBe('−75 (pifia con un 3)');
+  });
+
+  it('la cuenta que se enseña da el total que se enseña', () => {
+    expect(sumarTirada('95', tirarD100({}, azarFijo(16)))).toBe('95 + 16');
+    expect(sumarTirada('95', tirarD100({}, azarFijo(95, 20)))).toBe('95 + 95 + 20 (abierta)');
+    const pifia = tirarD100({}, azarFijo(2, 86));
+    expect([95 + pifia.total, sumarTirada('95', pifia)]).toEqual([9, '95 − 86 (pifia con un 2)']);
+    expect(sumarTirada('55 de turno', tirarIniciativa({}, azarFijo(1, 37)))).toBe('55 de turno − 125 (pifia con un 1)');
   });
 });

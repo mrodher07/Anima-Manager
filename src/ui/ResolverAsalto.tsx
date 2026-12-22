@@ -7,7 +7,7 @@ import {
   type ResultadoAsalto,
   type TipoDano,
 } from '../motor/combate';
-import { describirTirada, type Suerte } from '../motor/dados';
+import { sumarTirada, type Suerte } from '../motor/dados';
 import type { FichaCalculada, Personaje } from '../motor/personaje';
 import type { Reglamento } from '../motor/reglamento';
 import type { Enemigo } from '../almacen/almacen';
@@ -172,7 +172,7 @@ function Desenlace({
   const cuentaDe = (habilidad: number, total: number, t: ResultadoAsalto['tiradaAtaque']) => {
     if (t.dados.length === 0) return 'total cantado';
     const resto = total - habilidad - t.total;
-    return `${numero(habilidad)}${resto !== 0 ? ` ${resto > 0 ? '+' : '−'} ${Math.abs(resto)}` : ''} + ${describirTirada(t)}`;
+    return sumarTirada(`${numero(habilidad)}${resto !== 0 ? ` ${resto > 0 ? '+' : '−'} ${Math.abs(resto)}` : ''}`, t);
   };
   return (
     <div className={`desenlace${r.critico ? ' critico' : ''}`} role="status">

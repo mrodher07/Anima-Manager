@@ -60,7 +60,7 @@ export function InvocacionKi({
     const margen = control.automatica && !t.pifia ? 0 : t.total - control.objetivo;
     const exito = margen >= 0 && !t.pifia;
     const cuenta =
-      `${describirTirada(t)} contra ${control.automatica ? 'pifia: viene sola' : control.objetivo}` +
+      `${describirTirada(t)}${control.automatica ? ', y bastaba con no pifiar' : ` contra ${control.objetivo}`}` +
       (kiSellos > 0 ? ` · ${kiSellos} de Ki en refuerzos` : '');
     const remate = exito
       ? `Acude. Mantenerla cuesta ${mantenimiento(nivel)} de Ki por asalto`

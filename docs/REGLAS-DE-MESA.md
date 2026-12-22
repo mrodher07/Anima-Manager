@@ -37,6 +37,9 @@ fórmulas de `src/motor/reglamento.ts`: cada mesa puede cambiarlas o quitarlas e
 | Endeble | La nota hablaba de críticos | −30 a toda acción con menos de un tercio de los PV | Hoja, `Principal!AY5` (el cálculo ya lo hacía bien) |
 | Al límite | La nota hablaba de críticos | +20 a toda acción con un cuarto de los PV o menos | 🔎 Pantalla del Director. La hoja no la aplica: se recuerda y la suma la mesa |
 | Invocación automática por Ki | No se tiraba nunca | Se tira para ver si pifia: vienen solas «salvo Pifia» | 📖 Dominus Exxet, cap. 8 |
+| Control de característica | Las calculadoras de Nodos y de magia natural no contaban el dado, o lo contaban a secas | 1d10 + característica contra 10, y un **10 cuenta 13** y un **1 cuenta −2** | 🔎 |
+| Sellos magistrales | Sólo salía la nota | Cuenta como **dos niveles más** en el Control de Invocación | La propia ventaja |
+| Vida de los enemigos | Viajaba en el combate, que lee toda la mesa | Va con la ficha del enemigo, que sólo ve el máster | Era un fallo del programa |
 | Restablecer una regla | Borraba además las cifras con las que empieza la mesa | Sólo toca esa regla | Era un fallo del programa |
 
 ## Cómo se tira
@@ -48,9 +51,10 @@ fórmulas de `src/motor/reglamento.ts`: cada mesa puede cambiarlas o quitarlas e
 - **Dificultades** 🔎: Rutinaria 20, Fácil 40, Media 80, Difícil 120, Muy difícil 140,
   Absurda 180, Casi imposible 240, Imposible 280, Inhumana 320, Zen 440. Son los mismos diez
   grados de los poderes psíquicos 📖.
+- **Control de característica** 🔎: característica + 1d10 contra 10. Un 10 cuenta como 13 y un 1
+  como −2.
 - **Cansancio** 🔎: +15 a una acción física por punto, declarado antes de tirar y hasta dos
-  puntos por asalto. También da +15 de ACT o +1 a las acumulaciones de Ki. En un control de
-  característica, en vez de sumar, baja un punto lo que salga en el dado.
+  puntos por asalto. También da +15 de ACT o +1 a las acumulaciones de Ki.
 
 ## Un ataque
 
@@ -89,6 +93,9 @@ Son los números que no se han podido leer en una página del manual:
 2. El tope de +150 del contraataque.
 3. Si las Resistencias se pifian. Está confirmado que no se abren; de la pifia no hay nada
    escrito en lo que se ha encontrado, así que tampoco se pifian.
-4. *Calibre*: la hoja dice «+20 por CV en vez de +10, hasta +100 en vez de +50», y el capítulo
+4. Qué hace gastar Cansancio en un **control de característica**. En estas notas ponía que baja
+   un punto lo que salga en el dado, pero ahí hay que sacar alto y no tendría sentido. La
+   aplicación no lo aplica.
+5. *Calibre*: la hoja dice «+20 por CV en vez de +10, hasta +100 en vez de +50», y el capítulo
    13 da +20 por CV al **potencial** sin ventaja ninguna. Lo más probable es que Calibre sea
    para la **Proyección** psíquica.

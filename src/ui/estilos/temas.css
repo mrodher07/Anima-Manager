@@ -4,7 +4,7 @@
  * Un tema es un bloque de variables: colores, letras y dos o tres detalles de forma. La
  * disposición de las pantallas es la misma en todos. Los colores que no son de adorno —vida,
  * cansancio, zeón, ki y psíquica— significan lo mismo en los cuatro, y fuera de eso la
- * interfaz no usa color: si algo está en rojo, es que se está perdiendo sangre.
+ * interfaz no usa más que la tinta de cada tema; lo importante va relleno, no de otro color.
  *
  * El primero es el de casa y vive también en `:root`; los demás lo pisan. Valen en cualquier
  * elemento, no sólo en la raíz: así las muestras de Ajustes se pintan con el tema de verdad.

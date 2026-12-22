@@ -526,4 +526,25 @@
   .mando-combate .si-cabe {
     display: none;
   }
+
+  /* La iniciativa es lo que más crece y lo que más se mira: se lleva lo que sobre. */
+  .combatientes.tabla-editor tr {
+    grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+  }
+
+  .combatientes .vida-de input {
+    width: 3.3rem;
+    padding-inline: 0.45rem;
+  }
+
+  .combatientes .de-tope {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 22rem) {
+  /* Aquí el tope no cabe, y ya lo dice el anillo del retrato. */
+  .combatientes .de-tope {
+    display: none;
+  }
 }
