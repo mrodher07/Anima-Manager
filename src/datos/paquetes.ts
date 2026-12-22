@@ -14,6 +14,7 @@
  */
 
 import { CLAVE_DE, type Colecciones, type NombreColeccion, type TablasBase } from './tipos';
+import { traer } from './trozos';
 
 /**
  * Contenido propio de una mesa: razas, armas, armaduras y ventajas que no están en ningún
@@ -101,11 +102,11 @@ export const CORE_EXXET: PaqueteContenido = {
     const ruta = `../../data/reglas/${coleccion}.json`;
     const cargador = modulos[ruta];
     if (!cargador) return null;
-    const mod = (await cargador()) as { default: unknown };
+    const mod = (await traer(cargador)) as { default: unknown };
     return mod.default as never;
   },
   cargarTablasBase: async () => {
-    const mod = await import('../../data/reglas/tablasBase.json');
+    const mod = await traer(() => import('../../data/reglas/tablasBase.json'));
     return mod.default as unknown as Partial<TablasBase>;
   },
 };
@@ -127,7 +128,7 @@ export const LOS_QUE_CAMINARON: PaqueteContenido = {
     const modulos = import.meta.glob('../../data/los-que-caminaron/*.json');
     const cargador = modulos[`../../data/los-que-caminaron/${coleccion}.json`];
     if (!cargador) return null;
-    const mod = (await cargador()) as { default: unknown };
+    const mod = (await traer(cargador)) as { default: unknown };
     return mod.default as never;
   },
 };
@@ -149,14 +150,18 @@ export const ARCANA_EXXET: PaqueteContenido = {
     const modulos = import.meta.glob('../../data/arcana/*.json');
     const cargador = modulos[`../../data/arcana/${coleccion}.json`];
     if (!cargador) return null;
-    const mod = (await cargador()) as { default: unknown };
+    const mod = (await traer(cargador)) as { default: unknown };
     return mod.default as never;
   },
   cargarTablasBase: async () => {
-    const mod = await import('../../data/arcana/tablas.json');
+    const mod = await traer(() => import('../../data/arcana/tablas.json'));
     return mod.default as unknown as Partial<TablasBase>;
   },
 };
+
+/** Los trozos en que se sirve todo el catálogo, para tenerlos antes de que hagan falta. */
+export const trozosDelCatalogo = (): (() => Promise<unknown>)[] =>
+  Object.values(import.meta.glob(['../../data/reglas/*.json', '../../data/arcana/*.json', '../../data/los-que-caminaron/*.json']));
 
 /**
  * Paquetes conocidos. Al llegar un manual nuevo basta con añadir aquí su entrada y sus

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { guardarArchivo } from '../escritorio/escritorio';
 import type { Catalogo } from '../datos/paquetes';
+import { traer } from '../datos/trozos';
 import {
   CARACTERISTICAS,
   GRUPOS_SECUNDARIAS,
@@ -505,7 +506,7 @@ export function VistaFicha(props: Props) {
   const aExcel = async () => {
     const base = (personaje.nombre || 'ficha').replace(/[\\/:*?"<>|]/g, '-').trim();
     try {
-      const { exportarAExcel } = await import('../almacen/fichaExcel');
+      const { exportarAExcel } = await traer(() => import('../almacen/fichaExcel'));
       const blob = new Blob([exportarAExcel(personaje, ficha) as BlobPart], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });

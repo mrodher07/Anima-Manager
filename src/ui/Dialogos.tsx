@@ -6,8 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { alCambiarLoQueFalta, loQueFalta } from '../datos/trozos';
 import { Icono } from './Icono';
 
 export interface Pregunta {
@@ -110,6 +112,7 @@ export function ProveedorDialogos({ children }: { children: ReactNode }) {
         </Dialogo>
       )}
       <div className="recados" role="status" aria-live="polite">
+        <RecadoDeCarga />
         {recados.map((r) => (
           <div key={r.id} className={`recado ${r.tono}`}>
             <Icono nombre={r.tono === 'error' ? 'aviso' : 'bien'} />
@@ -132,6 +135,27 @@ export function ProveedorDialogos({ children }: { children: ReactNode }) {
         ))}
       </div>
     </Contexto.Provider>
+  );
+}
+
+/** Falta una parte de la aplicación. No se cierra a mano: se va cuando llega lo que falta. */
+function RecadoDeCarga() {
+  const falta = useSyncExternalStore(alCambiarLoQueFalta, loQueFalta);
+  if (!falta) return null;
+  return (
+    <div className="recado error">
+      <Icono nombre={falta === 'sin-red' ? 'nube-no' : 'aviso'} />
+      <span>
+        {falta === 'sin-red'
+          ? 'Sin conexión, y hay una parte que no se había cargado todavía. Se abrirá sola en cuanto vuelva.'
+          : 'Falta una parte por cargar: seguramente ha salido una versión nueva. Recarga para seguir; tus fichas están guardadas.'}
+      </span>
+      {falta === 'recargar' && (
+        <button className="accion callada" onClick={() => window.location.reload()}>
+          Recargar
+        </button>
+      )}
+    </div>
   );
 }
 

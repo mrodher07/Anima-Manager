@@ -10,6 +10,7 @@ import {
   type Campana,
 } from '../almacen/almacen';
 import type { Personalizados } from '../datos/paquetes';
+import { traer } from '../datos/trozos';
 import { Anillo } from './Anillo';
 import { Buscador } from './Buscador';
 import { Dato } from './Dato';
@@ -117,7 +118,7 @@ function Tarjeta({
             descripcion: 'Se lee en cualquier hoja de cálculo y se puede volver a traer',
             icono: 'exportar',
             onElegir: () =>
-              void import('../almacen/fichaExcel').then(({ exportarAExcel }) =>
+              void traer(() => import('../almacen/fichaExcel')).then(({ exportarAExcel }) =>
                 onDescargar(nombreArchivo(p, 'xlsx'), new Blob([exportarAExcel(p) as BlobPart], { type: TIPO_XLSX }))),
           },
           null,
@@ -189,12 +190,7 @@ export function VistaPersonajes({
 
   const importarExcel = async (f: File) => {
     // Aparte: leer hojas de cálculo pesa, y se hace una vez por personaje.
-    const lector = await import('../almacen/fichaExcel').catch(() => null);
-    if (!lector) {
-      setMensaje({ tipo: 'error', texto: 'No se ha podido cargar el lector de Excel. ¿Hay conexión?' });
-      return;
-    }
-    const { importarDeExcel, ErrorExcel } = lector;
+    const { importarDeExcel, ErrorExcel } = await traer(() => import('../almacen/fichaExcel'));
     try {
       const r = await importarDeExcel(await f.arrayBuffer(), nuevoId(), contexto(campana?.id ?? null).catalogo);
       // A la campaña activa: es en la que se va a jugar, y es la que mira el máster.
