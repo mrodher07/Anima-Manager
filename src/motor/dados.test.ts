@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  carasQueBastan,
   dificultadAlcanzada,
   describirTirada,
   rangoPifia,
+  tirarCaracteristica,
   tirarD100,
   tirarIniciativa,
   umbralApertura,
@@ -115,6 +117,47 @@ describe('las reglas de la mesa mandan', () => {
   it('una fórmula que se abra con cualquier cosa no cuelga la aplicación', () => {
     const loca = REGLAMENTO_OFICIAL.conFormula('tiradaAbierta', '0');
     expect(tirarD100({ reglamento: loca }, azarFijo(50)).dados).toHaveLength(100);
+  });
+});
+
+describe('control de característica', () => {
+  // Un dado de diez con el valor pedido.
+  const d10 = (n: number): Aleatorio => () => (n - 0.5) / 10;
+
+  it('es el dado más la característica contra 10', () => {
+    expect(tirarCaracteristica({ valor: 8 }, d10(4))).toEqual({
+      dado: 4, cuenta: 4, total: 12, dificultad: 10, margen: 2,
+    });
+    expect(tirarCaracteristica({ valor: 5 }, d10(4)).margen).toBe(-1);
+  });
+
+  it('el 10 cuenta como 13 y el 1 como −2', () => {
+    expect(tirarCaracteristica({ valor: 6 }, d10(10)).total).toBe(19);
+    expect(tirarCaracteristica({ valor: 6 }, d10(1)).total).toBe(4);
+  });
+
+  it('suma lo que diga la situación y se puede cambiar por mesa', () => {
+    expect(tirarCaracteristica({ valor: 6, modificador: -2 }, d10(5)).total).toBe(9);
+    const mesa = REGLAMENTO_OFICIAL
+      .conFormula('dadoCaracteristica', 'dado')
+      .conFormula('dificultadCaracteristica', '12');
+    expect(tirarCaracteristica({ valor: 6, reglamento: mesa }, d10(10))).toMatchObject({ total: 16, margen: 4 });
+  });
+
+  it('contra otra dificultad, como el Control de Poder de un Nodo', () => {
+    // Arcana Exxet, cap. 10: doblar el ACT y gastar la mitad de Zeón piden 17.
+    expect(tirarCaracteristica({ valor: 10, dificultad: 17 }, d10(7)).margen).toBe(0);
+    expect(tirarCaracteristica({ valor: 10, dificultad: 17 }, d10(6)).margen).toBe(-1);
+  });
+
+  it('dice con qué caras sale', () => {
+    expect(carasQueBastan(10, 17)).toEqual([7, 8, 9, 10]);
+    // Con el 10 valiendo 13 se llega donde un 10 pelado no llegaría.
+    expect(carasQueBastan(10, 23)).toEqual([10]);
+    expect(carasQueBastan(10, 24)).toEqual([]);
+    // Y con el 1 valiendo −2, ni siquiera un 12 contra 11 está hecho del todo.
+    expect(carasQueBastan(12, 11)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(carasQueBastan(13, 11)).toHaveLength(10);
   });
 });
 

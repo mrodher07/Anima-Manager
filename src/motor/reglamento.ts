@@ -39,6 +39,8 @@ export type ClaveRegla =
   | 'defensaAdicional'
   | 'nivelCritico'
   | 'bonoCansancio'
+  | 'dadoCaracteristica'
+  | 'dificultadCaracteristica'
   | 'kiPorCaracteristica'
   | 'kiPorPD'
   | 'acumulacionKi'
@@ -448,6 +450,28 @@ export const REGLAS: readonly DefinicionRegla[] = [
       'hasta dos por asalto. También sirve para +15 de ACT o +1 a las acumulaciones de Ki.',
     desactivable: true,
   },
+  {
+    clave: 'dadoCaracteristica',
+    nombre: 'El 1 y el 10 en un control de característica',
+    grupo: 'Dados',
+    formula: 'dado == 10 ? 13 : dado == 1 ? -2 : dado',
+    variables: { dado: 'Lo que ha salido en el dado de diez' },
+    referencia:
+      'Core Exxet, controles de característica: se tira un dado de diez y se le suma la ' +
+      'característica. Un 10 cuenta como 13 y un 1 como −2.',
+    desactivable: false,
+  },
+  {
+    clave: 'dificultadCaracteristica',
+    nombre: 'Dificultad de un control de característica',
+    grupo: 'Dados',
+    formula: '10',
+    variables: {},
+    referencia:
+      'Core Exxet: si nadie dice otra cosa, «el control tiene dificultad normal, o lo que es ' +
+      'lo mismo, de 10».',
+    desactivable: false,
+  },
   // ─────────────────────────── Dominios del Ki ───────────────────────────
   {
     clave: 'kiPorCaracteristica',
@@ -722,9 +746,13 @@ export class Reglamento {
     return new Reglamento({ ...this.ajustes, formulas, desactivadas });
   }
 
-  /** Devuelve todo el reglamento a los valores por defecto. */
+  /**
+   * Devuelve todas las fórmulas a las del manual. Con qué se crean las fichas —nivel inicial,
+   * Puntos de Creación, Conocimiento Marcial— no son fórmulas: eso se queda como estaba.
+   */
   restablecerTodo(): Reglamento {
-    return new Reglamento(AJUSTES_VACIOS);
+    const { creacion } = this.ajustes;
+    return new Reglamento(creacion ? { ...AJUSTES_VACIOS, creacion } : AJUSTES_VACIOS);
   }
 
   activar(clave: ClaveRegla, activa: boolean): Reglamento {

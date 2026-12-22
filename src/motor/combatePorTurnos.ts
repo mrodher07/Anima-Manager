@@ -53,6 +53,12 @@ export interface Participante {
    */
   x?: number;
   y?: number;
+  /**
+   * De cuándo es el último movimiento suyo que se recogió del registro. Sin esto, cada vez que
+   * se miraba el registro se volvía a poner la ficha donde la dejó el jugador, y si el máster
+   * la había movido después —un empujón, una huida— se la llevaba de vuelta.
+   */
+  movidoEn?: string;
 }
 
 export type EstadoCombate = 'preparando' | 'enCurso' | 'terminado';
@@ -295,22 +301,80 @@ export function ultimaIniciativaPorPersonaje(
   return fuera;
 }
 
+/** Lo que un jugador apunta en el registro durante un combate. */
+export interface TiradaDeCombate extends TiradaDeIniciativa {
+  /** A qué casilla se ha movido. */
+  movimiento?: { x: number; y: number };
+}
+
 /**
- * A dónde ha movido cada jugador su ficha, de lo apuntado en el registro.
+ * Pasa al combate lo que los jugadores han hecho desde su pantalla: su iniciativa y a dónde
+ * han movido su ficha.
  *
- * Mismo camino que la iniciativa y por lo mismo: un jugador no puede escribir el combate
- * del máster. Manda el último movimiento de cada uno, que es donde está ahora.
+ * Llega por el registro de la partida, que es donde cada uno puede escribir lo suyo; el combate
+ * es del máster y ahí no pueden.
+ *
+ * - La iniciativa sólo **rellena huecos**. Si ya hay un número, lo tiró o lo escribió el
+ *   máster, y cambiárselo sería reordenarle la mesa sin que nadie lo haya pedido.
+ * - El movimiento sí manda sobre lo que hubiera, porque es el jugador diciendo dónde está,
+ *   pero cada uno se recoge una vez.
+ *
+ * Devuelve **el mismo combate** si no hay nada nuevo, para no guardarlo cada pocos segundos.
  */
-export function ultimoMovimientoPorPersonaje(
-  tiradas: (TiradaDeIniciativa & { movimiento?: { x: number; y: number } })[],
-  combateId: string,
-): Map<string, { x: number; y: number }> {
-  const fuera = new Map<string, { x: number; y: number }>();
-  for (const t of [...tiradas].sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn))) {
-    if (t.combateId !== combateId || !t.movimiento || !t.personajeId) continue;
-    if (!fuera.has(t.personajeId)) fuera.set(t.personajeId, t.movimiento);
+export function recogerDelRegistro(combate: Combate, tiradas: TiradaDeCombate[]): Combate {
+  const iniciativas = ultimaIniciativaPorPersonaje(tiradas, combate.id, asaltoDeIniciativa(combate));
+  const movimientos = new Map<string, TiradaDeCombate>();
+  for (const t of tiradas) {
+    if (t.combateId !== combate.id || !t.movimiento || !t.personajeId) continue;
+    const otro = movimientos.get(t.personajeId);
+    if (!otro || t.actualizadoEn > otro.actualizadoEn) movimientos.set(t.personajeId, t);
   }
-  return fuera;
+
+  let cambia = false;
+  const participantes = combate.participantes.map((p) => {
+    if (p.tipo !== 'personaje') return p;
+    const nuevo = { ...p };
+    const iniciativa = iniciativas.get(p.refId);
+    if (p.iniciativa === undefined && iniciativa !== undefined) nuevo.iniciativa = iniciativa;
+    const mov = movimientos.get(p.refId);
+    if (mov?.movimiento && mov.actualizadoEn > (p.movidoEn ?? '')) {
+      Object.assign(nuevo, { x: mov.movimiento.x, y: mov.movimiento.y, movidoEn: mov.actualizadoEn });
+    }
+    if (nuevo.iniciativa === p.iniciativa && nuevo.movidoEn === p.movidoEn) return p;
+    cambia = true;
+    return nuevo;
+  });
+  return cambia ? { ...combate, participantes, actualizadoEn: new Date().toISOString() } : combate;
+}
+
+/**
+ * Pone al día el retrato de cada uno, por `tipo:refId`. A quien ya no esté en la lista —un
+ * enemigo borrado del bestiario— se le deja el que tenía. El mismo combate si no cambia nada.
+ */
+export function conRetratos(combate: Combate, retratos: Map<string, string | null>): Combate {
+  let cambia = false;
+  const participantes = combate.participantes.map((p) => {
+    const suyo = retratos.get(`${p.tipo}:${p.refId}`);
+    if (suyo === undefined || suyo === (p.retratoId ?? null)) return p;
+    cambia = true;
+    return { ...p, retratoId: suyo };
+  });
+  return cambia ? { ...combate, participantes, actualizadoEn: new Date().toISOString() } : combate;
+}
+
+/**
+ * Cómo se llaman los que entran: «Bandido» si es el único, y «Bandido 1», «Bandido 2» si
+ * vienen varios. Nunca repite el número de uno que ya esté, aunque otro se haya ido.
+ */
+export function nombresNuevos(base: string, cuantos: number, yaHay: string[]): string[] {
+  const usados = yaHay.flatMap((n) => {
+    if (n === base) return [1];
+    const numero = n.startsWith(`${base} `) ? Number(n.slice(base.length + 1)) : NaN;
+    return Number.isInteger(numero) ? [numero] : [];
+  });
+  const ultimo = Math.max(0, ...usados);
+  if (ultimo === 0 && cuantos === 1) return [base];
+  return Array.from({ length: cuantos }, (_, i) => `${base} ${ultimo + i + 1}`);
 }
 
 /** Cambia un participante sin tocar los demás. */

@@ -1,638 +1,664 @@
-import { useMemo } from 'react';
+import { useState, type ReactNode } from 'react';
 import { guardarArchivo } from '../escritorio/escritorio';
+import type { Catalogo } from '../datos/paquetes';
 import {
   CARACTERISTICAS,
   GRUPOS_SECUNDARIAS,
   INVOCACION,
   RESISTENCIAS,
   SECUNDARIAS,
-  calcular,
   enMonedas,
   type DatosCalculo,
+  type FichaCalculada,
   type Personaje,
 } from '../motor/personaje';
-import type { Reglamento } from '../motor/reglamento';
 import { CARACTERISTICAS_KI } from '../motor/ki';
-import { calcularTecnica, resumirCoste } from '../motor/tecnicas';
-import { exportarAExcel } from '../almacen/fichaExcel';
+import { TIPOS_DANO } from '../motor/combate';
+import { Buscador } from './Buscador';
+import { Tirable } from './Dados';
+import { Dato } from './Dato';
+import { useDialogos } from './Dialogos';
+import { Icono } from './Icono';
+import {
+  usaInvocacion,
+  usaKi,
+  usaMagia,
+  usaPsiquica,
+  type MesaPersonaje,
+} from './mesaPersonaje';
+import { NOMBRE_CARACTERISTICA, NOMBRE_DANO, NOMBRE_RESISTENCIA } from './nombres';
+import { Conjuros, Poderes, Tecnicas } from './Saberes';
+import { Seccion } from './Seccion';
+import { conSigno, contiene, enLinea, numero } from './texto';
 
 interface Props {
   personaje: Personaje;
   datos: DatosCalculo;
-  reglamento: Reglamento;
+  ficha: FichaCalculada;
+  catalogo: Catalogo;
+  /** Con ella se tira y se gasta desde la ficha. Sin ella —la vista del máster— se lee. */
+  mesa?: MesaPersonaje;
 }
 
-function Recurso({ etiqueta, valor, maximo, clase }: {
-  etiqueta: string;
-  valor: number;
-  maximo?: number;
-  clase?: string;
-}) {
+function Caracteristicas({ ficha }: { ficha: FichaCalculada }) {
   return (
-    <div className={`recurso ${clase ?? ''}`}>
-      <div className="etiqueta">{etiqueta}</div>
-      <div className="cifra">
-        {valor}
-        {maximo !== undefined && <span style={{ fontSize: '0.7rem', color: 'var(--texto-debil)' }}> / {maximo}</span>}
+    <div className="caracteristicas">
+      {CARACTERISTICAS.map((c) => {
+        const v = ficha.caracteristicas[c];
+        return (
+          <div key={c}>
+            <abbr title={NOMBRE_CARACTERISTICA[c]}>{c}</abbr>
+            <Tirable que={NOMBRE_CARACTERISTICA[c]} valor={v.total} clase="caracteristica" />
+            <span className="bono">{conSigno(v.bono)}</span>
+            {v.raza !== 0 && <small>{conSigno(v.raza)} raza</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+  const c = ficha.combate;
+  const hayYelmo = TIPOS_DANO.some((t) => c.proteccion.TACabeza[t] > 0);
+  return (
+    <>
+      {c.armas.map((a, i) => {
+        const suya = personaje.equipo.armas[i];
+        const nombre = suya?.municion ? `${a.arma} con ${suya.municion}` : a.arma;
+        const apuntes = [
+          suya?.aDosManos ? 'a dos manos' : '',
+          suya?.escala && suya.escala !== 'Normal' ? suya.escala.toLowerCase() : '',
+          suya?.calidad ? `calidad ${conSigno(suya.calidad)}` : '',
+          a.criticos.map((t) => (NOMBRE_DANO[t as keyof typeof NOMBRE_DANO] ?? t).toLowerCase()).join(' o '),
+        ];
+        return (
+          <div className="linea-arma" key={i}>
+            <div>
+              <h3>{nombre}</h3>
+              <p className="menor tenue">{enLinea(...apuntes)}</p>
+            </div>
+            <Dato nombre="Ataque"><Tirable que={`Ataque con ${nombre}`} valor={a.ataque} /></Dato>
+            <Dato nombre="Parada"><Tirable que={`Parada con ${nombre}`} valor={a.parada} /></Dato>
+            <Dato nombre="Esquiva"><Tirable que="Esquiva" valor={a.esquiva} /></Dato>
+            <Dato nombre="Daño" valor={numero(a.dano)} />
+            <Dato nombre="Turno"><Tirable que="Iniciativa" valor={a.turno} clase="iniciativa" /></Dato>
+            <p className="pie-arma">
+              Entereza {a.entereza} · Rotura {a.rotura} · Presencia {a.presencia}
+              {!a.utilizable && <span className="alerta"> · Así no se puede empuñar</span>}
+              {a.avisos.map((x) => <span key={x} className="alerta"> · {x}</span>)}
+            </p>
+          </div>
+        );
+      })}
+
+      <div className="fila-datos">
+        {c.armas.length === 0 && (
+          <>
+            <Dato nombre="Ataque"><Tirable que="Ataque" valor={c.HAtaque.valor} /></Dato>
+            <Dato nombre="Parada"><Tirable que="Parada" valor={c.HParada.valor} /></Dato>
+            <Dato nombre="Esquiva"><Tirable que="Esquiva" valor={c.HEsquiva.valor} /></Dato>
+          </>
+        )}
+        <Dato nombre="Turno sin arma" nota={`natural ${numero(c.turnoNatural.valor)}`}>
+          <Tirable que="Iniciativa" valor={c.turnoSinArma} clase="iniciativa" />
+        </Dato>
+        <Dato nombre="Movimiento" nota={ficha.movimientoTexto} valor={ficha.movimiento.valor} />
+        <Dato nombre="Regeneración" nota={ficha.regeneracionTexto} valor={ficha.regeneracion.valor} />
+        <Dato nombre="Tamaño" valor={c.tamano} />
+        <Dato nombre="Presencia" valor={ficha.presencia.valor} />
+      </div>
+
+      <div className="desplazable">
+        <table className="tabla-ta">
+          <caption>
+            Armadura <span className="debil">Absorbe 20 + 10 por cada punto</span>
+          </caption>
+          <thead>
+            <tr>
+              <th />
+              {TIPOS_DANO.map((t) => (
+                <th key={t} className="num"><abbr title={NOMBRE_DANO[t]}>{t}</abbr></th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Cuerpo</th>
+              {TIPOS_DANO.map((t) => <td key={t} className="num destacado">{c.proteccion.TA[t]}</td>)}
+            </tr>
+            {hayYelmo && (
+              <tr>
+                <th scope="row">Cabeza</th>
+                {TIPOS_DANO.map((t) => <td key={t} className="num">{c.proteccion.TACabeza[t]}</td>)}
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="menor tenue">
+        Sin contar el arma: ataque {numero(c.HAtaque.valor)}, parada {numero(c.HParada.valor)}, esquiva{' '}
+        {numero(c.HEsquiva.valor)} y llevar armadura {numero(c.llevarArmadura.valor)}.
+      </p>
+    </>
+  );
+}
+
+function Secundarias({ ficha, datos }: { ficha: FichaCalculada; datos: DatosCalculo }) {
+  const [busqueda, setBusqueda] = useState('');
+  const todas = datos.secundarias.length > 0 ? datos.secundarias : SECUNDARIAS;
+  const vistas = todas.filter((s) => contiene(s.nombre, busqueda));
+  return (
+    <>
+      <Buscador etiqueta="Buscar una habilidad" valor={busqueda} onCambiar={setBusqueda} />
+      <div className="secundarias">
+        {GRUPOS_SECUNDARIAS.map((grupo) => {
+          const suyas = vistas.filter((s) => s.grupo === grupo);
+          if (suyas.length === 0) return null;
+          return (
+            <section key={grupo}>
+              <h3>{grupo}</h3>
+              <ul>
+                {suyas.map((s) => {
+                  const v = ficha.secundarias[s.nombre];
+                  const sinUso = ficha.secundariasSinUso.includes(s.nombre) && !v.manual;
+                  return (
+                    <li key={s.nombre} className={v.valor <= 0 || sinUso ? 'baja' : undefined}>
+                      <span>
+                        {s.nombre} <abbr title={NOMBRE_CARACTERISTICA[s.caracteristica]}>{s.caracteristica}</abbr>
+                        {v.manual && (
+                          <span title="Valor puesto a mano" className="a-mano">
+                            <Icono nombre="pluma" titulo="Valor puesto a mano" />
+                          </span>
+                        )}
+                      </span>
+                      {sinUso ? (
+                        <span className="cifra" title="Sin formación no se puede usar">—</span>
+                      ) : (
+                        <Tirable que={s.nombre} valor={v.valor} />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+        {vistas.length === 0 && <p className="debil">Ninguna secundaria se llama así.</p>}
+      </div>
+    </>
+  );
+}
+
+/** Los números sobrenaturales que se tiran, los use o no el personaje. */
+function Invocar({ ficha }: { ficha: FichaCalculada }) {
+  return (
+    <div className="fila-datos">
+      {INVOCACION.map((i) => (
+        <Dato key={i.clave} nombre={i.nombre}>
+          <Tirable que={i.nombre} valor={ficha.invocacion[i.clave].valor} />
+        </Dato>
+      ))}
+    </div>
+  );
+}
+
+function Magia({ personaje, datos, ficha, catalogo, mesa }: Props) {
+  const esferas = personaje.metamagia ?? [];
+  return (
+    <>
+      <div className="fila-datos zeon">
+        <Dato nombre="Zeón" valor={ficha.zeon.valor} />
+        <Dato nombre="ACT" nota="por asalto" valor={ficha.act.valor} />
+        <Dato nombre="Regeneración" nota="de Zeón al día" valor={ficha.regeneracionZeonica.valor} />
+        <Dato nombre="Proyección Mágica">
+          <Tirable que="Proyección Mágica" valor={ficha.proyeccionMagica.valor} />
+        </Dato>
+        <Dato nombre="Nivel de Magia" valor={ficha.nivelMagia.valor} />
+      </div>
+      {usaInvocacion(personaje) && (
+        <>
+          <h3>Invocación</h3>
+          <Invocar ficha={ficha} />
+        </>
+      )}
+      <h3>Conjuros</h3>
+      <Conjuros personaje={personaje} ficha={ficha} catalogo={catalogo} mesa={mesa} />
+      {esferas.length > 0 && (
+        <>
+          <h3>Metamagia</h3>
+          <ul className="lista-seguida">
+            {esferas.map((pos) => {
+              const e = datos.metamagia.find((x) => x.posicion === pos);
+              return <li key={pos}>{e ? `${e.habilidad} (${e.coste})` : pos}</li>;
+            })}
+          </ul>
+          <p className="menor debil">
+            Usa {ficha.metamagia.gastado} de Nivel de Magia; quedan {ficha.metamagia.disponible}.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+function Psiquica({ personaje, ficha, catalogo, mesa }: Props) {
+  return (
+    <>
+      <div className="fila-datos psique">
+        <Dato nombre="Cargas Vitales" valor={ficha.cv.valor} />
+        <Dato nombre="Potencial">
+          <Tirable que="Potencial Psíquico" valor={ficha.potencialPsiquico.valor} />
+        </Dato>
+        <Dato nombre="Proyección Psíquica">
+          <Tirable que="Proyección Psíquica" valor={ficha.proyeccionPsiquica.valor} />
+        </Dato>
+      </div>
+      <h3>Poderes</h3>
+      <Poderes personaje={personaje} ficha={ficha} catalogo={catalogo} mesa={mesa} />
+    </>
+  );
+}
+
+function Ki(props: Props) {
+  const { personaje, ficha } = props;
+  const ki = ficha.ki;
+  const cm = ki.conocimientoMarcial;
+  const listas: [string, string[]][] = [
+    ['Habilidades', personaje.ki.habilidades],
+    ['Límite', personaje.ki.limites],
+    ['Artes marciales', personaje.ki.artesMarciales],
+    ['Ars Magnus', personaje.ki.arsMagnus ?? []],
+    ['Sellos de Invocación', personaje.ki.sellos ?? []],
+  ];
+  return (
+    <>
+      <div className="fila-datos ki">
+        <Dato nombre="Reserva" nota={ki.unificado ? 'unificada' : undefined} valor={ki.reserva} />
+        <Dato nombre="Acumulación" nota={`${ki.acumulacionReducida} si hace algo más`} valor={ki.acumulacionTotal} />
+        <Dato
+          nombre="Conocimiento Marcial"
+          nota={cm.disponible >= 0 ? `${cm.disponible} sin usar` : `faltan ${-cm.disponible}`} valor={cm.total} />
+        {ki.deteccion !== null && (
+          <Dato nombre="Detección"><Tirable que="Detección del Ki" valor={ki.deteccion} /></Dato>
+        )}
+        {ki.ocultacion !== null && (
+          <Dato nombre="Ocultación"><Tirable que="Ocultación del Ki" valor={ki.ocultacion} /></Dato>
+        )}
+      </div>
+      <div className="desplazable">
+        <table className="tabla-ki">
+          <thead>
+            <tr>
+              <th />
+              {CARACTERISTICAS_KI.map((c) => (
+                <th key={c} className="num"><abbr title={NOMBRE_CARACTERISTICA[c]}>{c}</abbr></th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Puntos</th>
+              {CARACTERISTICAS_KI.map((c) => <td key={c} className="num destacado">{ki.puntos[c].total}</td>)}
+            </tr>
+            <tr>
+              <th scope="row">Acumulación</th>
+              {CARACTERISTICAS_KI.map((c) => (
+                <td key={c} className="num">
+                  {ki.acumulacion[c].total} <span className="debil">({ki.acumulacion[c].mitad})</span>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl className="glosario">
+        {listas.map(([nombre, cosas]) =>
+          cosas.length === 0 ? null : (
+            <div key={nombre}>
+              <dt>{nombre}</dt>
+              <dd>{cosas.join(', ')}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      {(personaje.ki.tecnicas.length > 0 || (personaje.ki.propias ?? []).length > 0) && (
+        <>
+          <h3>Técnicas</h3>
+          <Tecnicas {...props} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Equipo({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+  const { lineas, peso, valor, dinero } = ficha.inventario;
+  const piezas = personaje.equipo.armadura.map((a) =>
+    a.calidad ? `${a.armadura} ${conSigno(a.calidad)}` : a.armadura,
+  );
+  return (
+    <>
+      <div className="fila-datos">
+        <Dato nombre="En la bolsa" valor={enMonedas(dinero)} />
+        <Dato nombre="Lleva encima" nota="sin armas ni armadura" valor={`${ficha.carga.equipo} kg`} />
+        {ficha.carga.indice > 0 && (
+          <>
+            <Dato nombre="Carga sin esfuerzo" valor={`${ficha.carga.natural} kg`} />
+            <Dato nombre="Levanta como mucho" valor={`${ficha.carga.maximo} kg`} />
+          </>
+        )}
+      </div>
+      {piezas.length > 0 && (
+        <p><span className="tenue">Armadura:</span> {piezas.join(', ')}.</p>
+      )}
+      {lineas.length > 0 && (
+        <div className="desplazable">
+          <table>
+            <thead>
+              <tr>
+                <th>Objeto</th>
+                <th className="num">Cuántos</th>
+                <th className="num">Peso</th>
+                <th className="num">Valor</th>
+                <th>Nota</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lineas.map((l) => (
+                <tr key={l.objeto}>
+                  <td>{l.objeto}</td>
+                  <td className="num">{l.cantidad}</td>
+                  <td className="num">{l.peso ? `${l.peso} kg` : '—'}</td>
+                  <td className="num">{l.cobre ? enMonedas(l.cobre) : '—'}</td>
+                  <td className="tenue">{l.nota}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={2}>Total</td>
+                <td className="num destacado">{peso} kg</td>
+                <td className="num destacado">{enMonedas(valor)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      {personaje.trasfondo.equipoLibre && <p className="prosa">{personaje.trasfondo.equipoLibre}</p>}
+    </>
+  );
+}
+
+function Rasgos({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+  const listas: [string, string[]][] = [
+    ['Ventajas', personaje.ventajas],
+    ['Desventajas', personaje.desventajas],
+    ['Legados de Sangre', personaje.legados ?? []],
+    ['Habilidades Esenciales', personaje.habilidadesEsenciales ?? []],
+  ];
+  const conAlgo = listas.filter(([, cosas]) => cosas.length > 0);
+  /** La sección ya se llama «Ventajas»: si no hay otra cosa, no se repite. */
+  const soloVentajas = conAlgo.length === 1 && conAlgo[0][0] === 'Ventajas';
+  return (
+    <>
+      <div className="columnas">
+        {conAlgo.map(([titulo, cosas]) => (
+          <div key={titulo}>
+            {!soloVentajas && <h3>{titulo}</h3>}
+            <ul>{cosas.map((v) => <li key={v}>{v}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+      {ficha.efectos.notas.length > 0 && (
+        <>
+          <h3>Para no olvidarse en la mesa</h3>
+          <dl className="glosario">
+            {ficha.efectos.notas.map((n, i) => (
+              <div key={i}>
+                <dt>{n.origen}</dt>
+                <dd>{n.texto}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </>
+  );
+}
+
+function Desarrollo({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+  const g = ficha.pdGastados;
+  const filas: [string, number, number][] = [
+    ['Combate', g.combate, ficha.limites.combate],
+    ['Místicas', g.misticas, ficha.limites.misticas],
+    ['Psíquicas', g.psiquicas, ficha.limites.psiquicas],
+    ['Secundarias', g.secundarias, Infinity],
+  ];
+  const porLegado = (personaje.legados ?? []).length > 0;
+  return (
+    <div className="columnas anchas">
+      <table>
+        <caption>Puntos de Desarrollo</caption>
+        <thead>
+          <tr>
+            <th>Campo</th>
+            <th className="num">Gastado</th>
+            <th className="num">Límite</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map(([campo, gastado, limite]) => (
+            <tr key={campo}>
+              <td>{campo}</td>
+              <td className={`num ${gastado > limite ? 'alerta' : ''}`}>{gastado}</td>
+              <td className="num tenue">{Number.isFinite(limite) ? limite : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Total</td>
+            <td className="num destacado">{g.total}</td>
+            <td className="num destacado">{ficha.pdTotales}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div>
+        <div className="fila-datos">
+          <Dato nombre="Nivel" valor={ficha.nivel} />
+          <Dato nombre="Experiencia" nota={`de ${ficha.experiencia.siguienteNivel} para el nivel ${ficha.nivel + 1}`} valor={ficha.experiencia.actual} />
+        </div>
+        {ficha.ajusteNivel > 0 && (
+          <p className="menor tenue">
+            Ajuste de nivel +{ficha.ajusteNivel}{' '}
+            {!porLegado
+              ? 'por la raza'
+              : ficha.ajusteNivel > 1
+                ? 'por la raza y por el Legado de Sangre'
+                : 'por el Legado de Sangre'}
+            : no da bonos, sólo encarece la experiencia como si fuera de nivel {ficha.nivelParaExperiencia}.
+          </p>
+        )}
       </div>
     </div>
   );
 }
 
-export function VistaFicha({ personaje, datos, reglamento }: Props) {
-  const ficha = useMemo(
-    () => calcular(personaje, datos, reglamento),
-    [personaje, datos, reglamento],
-  );
+const TEXTOS: [keyof Personaje['trasfondo'], string][] = [
+  ['apariencia', 'Apariencia'],
+  ['personalidad', 'Personalidad'],
+  ['motivacion', 'Motivación'],
+  ['historia', 'Historia'],
+  ['particularidades', 'Particularidades'],
+  ['contactos', 'Contactos'],
+];
 
-  const estado = personaje.estado;
-  const secundarias = datos.secundarias.length > 0 ? datos.secundarias : SECUNDARIAS;
+export function VistaFicha(props: Props) {
+  const { personaje, datos, ficha, mesa } = props;
+  const { avisar } = useDialogos();
 
   // Desde aquí la exportación a Excel puede llevar los valores ya calculados; desde la
   // lista de personajes no, porque allí no está cargado el catálogo de cada ficha.
-  const aExcel = () => {
+  const aExcel = async () => {
     const base = (personaje.nombre || 'ficha').replace(/[\\/:*?"<>|]/g, '-').trim();
-    const blob = new Blob([exportarAExcel(personaje, ficha) as BlobPart], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    guardarArchivo(`${base || 'ficha'}.xlsx`, blob).catch((e) => window.alert(`No se ha podido guardar: ${e}`));
+    try {
+      const { exportarAExcel } = await import('../almacen/fichaExcel');
+      const blob = new Blob([exportarAExcel(personaje, ficha) as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const r = await guardarArchivo(`${base || 'ficha'}.xlsx`, blob);
+      if (r.guardado) avisar(r.ruta ? `Guardada en ${r.ruta}` : 'Hoja de cálculo descargada.');
+    } catch (e) {
+      avisar(`No se ha podido guardar: ${e instanceof Error ? e.message : String(e)}`, { tono: 'error' });
+    }
   };
 
+  const magia = usaMagia(personaje);
+  const psiquica = usaPsiquica(personaje);
+  const ki = usaKi(personaje, ficha);
+  const hayRasgos =
+    personaje.ventajas.length + personaje.desventajas.length + (personaje.legados ?? []).length +
+      (personaje.habilidadesEsenciales ?? []).length > 0;
+  const textos = TEXTOS.filter(([k]) => personaje.trasfondo[k]?.trim());
+  const hayTextos = textos.length > 0 || Boolean(personaje.notas?.trim());
+
+  const bloques: { id: string; titulo: string; contenido: ReactNode }[] = [
+    { id: 'combate', titulo: 'Combate', contenido: <Combate personaje={personaje} ficha={ficha} /> },
+    {
+      id: 'resistencias',
+      titulo: 'Resistencias',
+      contenido: (
+        <div className="fila-datos">
+          {RESISTENCIAS.map((r) => (
+            <Dato key={r} nombre={NOMBRE_RESISTENCIA[r]}>
+              <Tirable que={`Resistencia ${NOMBRE_RESISTENCIA[r].toLowerCase()}`} valor={ficha.resistencias[r].valor} clase="resistencia" />
+            </Dato>
+          ))}
+        </div>
+      ),
+    },
+    { id: 'secundarias', titulo: 'Secundarias', contenido: <Secundarias ficha={ficha} datos={datos} /> },
+    ...(magia ? [{ id: 'magia', titulo: 'Magia', contenido: <Magia {...props} /> }] : []),
+    ...(psiquica ? [{ id: 'psiquica', titulo: 'Psíquica', contenido: <Psiquica {...props} /> }] : []),
+    ...(ki ? [{ id: 'ki', titulo: 'Ki', contenido: <Ki {...props} /> }] : []),
+    ...(hayRasgos
+      ? [{ id: 'rasgos', titulo: 'Ventajas', contenido: <Rasgos personaje={personaje} ficha={ficha} /> }]
+      : []),
+    { id: 'equipo', titulo: 'Equipo', contenido: <Equipo personaje={personaje} ficha={ficha} /> },
+    { id: 'desarrollo', titulo: 'Desarrollo', contenido: <Desarrollo personaje={personaje} ficha={ficha} /> },
+    ...(hayTextos
+      ? [{
+          id: 'trasfondo',
+          titulo: 'Trasfondo',
+          contenido: (
+            <dl className="glosario prosa">
+              {textos.map(([k, titulo]) => (
+                <div key={k}>
+                  <dt>{titulo}</dt>
+                  <dd>{personaje.trasfondo[k]}</dd>
+                </div>
+              ))}
+              {personaje.notas?.trim() && (
+                <div>
+                  <dt>Notas</dt>
+                  <dd>{personaje.notas}</dd>
+                </div>
+              )}
+            </dl>
+          ),
+        }]
+      : []),
+  ];
+
+  const sinDesarrollar = [!magia && 'magia', !psiquica && 'psíquica', !ki && 'Ki'].filter(Boolean) as string[];
+
   return (
-    <div>
-      <div className="acciones-regla" style={{ justifyContent: 'flex-end', marginTop: 0 }}>
-        <button className="accion" onClick={aExcel} title="Hoja de cálculo con los valores ya calculados">
-          Exportar a Excel
-        </button>
-      </div>
-      <div className="recursos">
-        <Recurso etiqueta="Vida" clase="vida" valor={estado.pvActuales ?? ficha.puntosVida.valor} maximo={ficha.puntosVida.valor} />
-        <Recurso etiqueta="Cansancio" valor={estado.cansancioActual ?? ficha.cansancio.valor} maximo={ficha.cansancio.valor} />
-        <Recurso etiqueta="Zeón" clase="zeon" valor={estado.zeonActual ?? ficha.zeon.valor} maximo={ficha.zeon.valor} />
-        <Recurso etiqueta="ACT" clase="zeon" valor={ficha.act.valor} />
-        {ficha.ki.reserva > 0 && (
-          <Recurso
-            etiqueta="Ki"
-            clase="ki"
-            valor={estado.kiActual ?? ficha.ki.reserva}
-            maximo={ficha.ki.reserva}
-          />
-        )}
-        <Recurso etiqueta="Presencia" valor={ficha.presencia.valor} />
-        <Recurso etiqueta="Nivel" valor={ficha.nivel} />
-        {/* La experiencia va contra lo que pide la tabla, que es el número que interesa:
-            «59 de 125» dice de un vistazo cuánto queda. */}
-        <Recurso
-          etiqueta="Experiencia"
-          clase={ficha.experiencia.puedeSubir ? 'ki' : undefined}
-          valor={ficha.experiencia.actual}
-          maximo={ficha.experiencia.siguienteNivel}
-        />
-      </div>
+    <div className="hoja">
+      <nav className="indice" aria-label="Partes de la ficha">
+        {bloques.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            onClick={() => document.getElementById(`ficha-${b.id}`)?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            {b.titulo}
+          </button>
+        ))}
+      </nav>
 
       {ficha.experiencia.puedeSubir && (
-        <p className="cinta-campana" style={{ marginBottom: 14 }}>
-          Tiene <strong>{ficha.experiencia.actual}</strong> Puntos de Experiencia y para el
-          nivel {ficha.nivel + 1} hacen falta {ficha.experiencia.siguienteNivel}: ya puede
-          subir. Subir de nivel <strong>lo decidís vosotros</strong> — la aplicación no lo
-          hace sola.
+        <p className="aviso bien">
+          Con {ficha.experiencia.actual} puntos de experiencia ya puede subir al nivel {ficha.nivel + 1}. Cuándo sube
+          lo decidís vosotros.
         </p>
       )}
-
-      {ficha.ajusteNivel > 0 && (
-        <p className="cinta-campana" style={{ marginBottom: 14 }}>
-          Ajuste de nivel <strong>+{ficha.ajusteNivel}</strong>{' '}
-          {(personaje.legados ?? []).length > 0
-            ? ficha.ajusteNivel > 1
-              ? 'por la raza y por ser Legado de Sangre'
-              : 'por ser Legado de Sangre'
-            : 'por la raza'}
-          : no da bonos, sólo encarece la experiencia (subes como si fueras de nivel{' '}
-          {ficha.nivelParaExperiencia}).
-        </p>
-      )}
-
       {ficha.avisos.length > 0 && (
-        <div className="avisos">
-          {ficha.avisos.map((a, i) => (
-            <div key={i} className={`aviso ${a.gravedad}`}>{a.mensaje}</div>
-          ))}
-        </div>
+        <details className="avisos-ficha">
+          <summary>
+            <Icono nombre="aviso" />
+            {ficha.avisos.length === 1 ? 'Hay una cosa que mirar' : `Hay ${ficha.avisos.length} cosas que mirar`} en la
+            ficha
+          </summary>
+          <ul>{ficha.avisos.map((a, i) => <li key={i} className={a.gravedad === 'error' ? 'alerta' : undefined}>{a.mensaje}</li>)}</ul>
+        </details>
       )}
 
-      <div className="rejilla">
-        <section className="panel">
-          <h2>Características</h2>
-          <div className="caracteristicas">
-            {CARACTERISTICAS.map((c) => {
-              const v = ficha.caracteristicas[c];
-              return (
-                <div className="caracteristica" key={c}>
-                  <div className="nombre">{c}</div>
-                  <div className="valor">{v.total}</div>
-                  <div className="bono">{v.bono >= 0 ? `+${v.bono}` : v.bono}</div>
-                  {v.raza !== 0 && (
-                    <div className="mod-raza">{v.raza > 0 ? `+${v.raza}` : v.raza} raza</div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2>Resistencias</h2>
-          <table>
-            <tbody>
-              {RESISTENCIAS.map((r) => (
-                <tr key={r}>
-                  <td>{r}</td>
-                  <td className="num destacado">{ficha.resistencias[r].valor}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="panel">
-          <h2>Puntos de Desarrollo</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Campo</th>
-                <th className="num">Gastado</th>
-                <th className="num">Límite</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Combate</td>
-                <td className="num">{ficha.pdGastados.combate}</td>
-                <td className="num">{Number.isFinite(ficha.limites.combate) ? ficha.limites.combate : '—'}</td>
-              </tr>
-              <tr>
-                <td>Místicas</td>
-                <td className="num">{ficha.pdGastados.misticas}</td>
-                <td className="num">{Number.isFinite(ficha.limites.misticas) ? ficha.limites.misticas : '—'}</td>
-              </tr>
-              <tr>
-                <td>Psíquicas</td>
-                <td className="num">{ficha.pdGastados.psiquicas}</td>
-                <td className="num">{Number.isFinite(ficha.limites.psiquicas) ? ficha.limites.psiquicas : '—'}</td>
-              </tr>
-              <tr>
-                <td>Secundarias</td>
-                <td className="num">{ficha.pdGastados.secundarias}</td>
-                <td className="num">—</td>
-              </tr>
-              <tr>
-                <td className="destacado">Total</td>
-                <td className="num destacado">{ficha.pdGastados.total}</td>
-                <td className="num destacado">{ficha.pdTotales}</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-      </div>
-
-      {/*
-        * Las tres primarias sobrenaturales que se tiran: con ellas se lanza un conjuro o un
-        * poder y se apunta. Sin PD valen el bono de la característica, como en la hoja.
-        */}
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>Proyección y potencial</h2>
-        <div className="recursos tira">
-          <Recurso etiqueta="Proyección Mágica" clase="zeon" valor={ficha.proyeccionMagica.valor} />
-          <Recurso etiqueta="Proyección Psíquica" valor={ficha.proyeccionPsiquica.valor} />
-          <Recurso etiqueta="Potencial Psíquico" valor={ficha.potencialPsiquico.valor} />
-          <Recurso etiqueta="Cargas Vitales (CV)" valor={ficha.cv.valor} />
-        </div>
+      <section className="panel" aria-label="Características">
+        <Caracteristicas ficha={ficha} />
       </section>
 
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>Invocación</h2>
-        <p style={{ color: 'var(--texto-debil)', fontSize: '0.85rem', marginTop: 0 }}>
-          Convocar, Atar y Desconvocar salen del Poder; Controlar, de la Voluntad. No son
-          secundarias, así que no llevan el −30 de habilidad sin desarrollar.
+      {bloques.map((b) => (
+        <section key={b.id} className="panel" id={`ficha-${b.id}`}>
+          <h2>{b.titulo}</h2>
+          {b.contenido}
+        </section>
+      ))}
+
+      {sinDesarrollar.length > 0 && (
+        <Seccion titulo="Sin desarrollar" resumen={sinDesarrollar.join(', ')} abierta={false}>
+          <div className="fila-datos">
+            {!magia && (
+              <>
+                <Dato nombre="Zeón" valor={ficha.zeon.valor} />
+                <Dato nombre="ACT" valor={ficha.act.valor} />
+                <Dato nombre="Proyección Mágica">
+                  <Tirable que="Proyección Mágica" valor={ficha.proyeccionMagica.valor} />
+                </Dato>
+              </>
+            )}
+            {!psiquica && (
+              <>
+                <Dato nombre="Cargas Vitales" valor={ficha.cv.valor} />
+                <Dato nombre="Potencial Psíquico">
+                  <Tirable que="Potencial Psíquico" valor={ficha.potencialPsiquico.valor} />
+                </Dato>
+                <Dato nombre="Proyección Psíquica">
+                  <Tirable que="Proyección Psíquica" valor={ficha.proyeccionPsiquica.valor} />
+                </Dato>
+              </>
+            )}
+            {!ki && (
+              <>
+                <Dato nombre="Puntos de Ki" valor={ficha.ki.reserva} />
+                <Dato nombre="Acumulación" valor={ficha.ki.acumulacionTotal} />
+                <Dato nombre="Conocimiento Marcial" valor={ficha.ki.conocimientoMarcial.total} />
+              </>
+            )}
+          </div>
+          {!usaInvocacion(personaje) && <Invocar ficha={ficha} />}
+        </Seccion>
+      )}
+
+      {mesa && (
+        <p className="acciones">
+          <button className="accion" onClick={() => void aExcel()} title="Una hoja de cálculo con los valores ya calculados">
+            <Icono nombre="exportar" /> Exportar a Excel
+          </button>
         </p>
-        <table>
-          <tbody>
-            {INVOCACION.map((i) => {
-              const v = ficha.invocacion[i.clave];
-              return (
-                <tr key={i.clave}>
-                  <td>
-                    {i.nombre}{' '}
-                    <span style={{ color: 'var(--texto-debil)', fontSize: '0.72rem' }}>
-                      {i.caracteristica}
-                    </span>
-                  </td>
-                  <td className={`num ${v.valor < 0 ? 'negativo' : ''}`}>
-                    {v.valor > 0 ? `+${v.valor}` : v.valor}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>Carga</h2>
-        <div className="recursos tira" style={{ marginBottom: 10 }}>
-          <Recurso etiqueta="Índice de peso" valor={ficha.carga.indice} />
-          <Recurso etiqueta="Peso natural" valor={ficha.carga.natural} />
-          <Recurso etiqueta="Peso máximo" valor={ficha.carga.maximo} />
-          <Recurso etiqueta="Equipo" valor={ficha.carga.equipo} />
-        </div>
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.86rem', margin: 0 }}>
-          {ficha.carga.indice === 0 && (
-            <>
-              Sin Fuerza puesta no hay fila en la tabla, así que todavía no hay cifras.{' '}
-            </>
-          )}
-          En kilos, de la Tabla de Fuerza. El <strong>peso natural</strong> es lo que carga
-          sin esfuerzo y el <strong>máximo</strong> lo que llega a levantar. Ánima no pone
-          tope de carga ni penalizadores automáticos: qué pasa cuando alguien va cargado
-          hasta arriba <strong>lo decidís en la mesa</strong>.
-        </p>
-      </section>
-
-      {ficha.inventario.lineas.length > 0 && (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <h2>Inventario</h2>
-          <div className="desplazable">
-            <table>
-              <thead>
-                <tr>
-                  <th>Objeto</th><th className="num">Cantidad</th>
-                  <th className="num">Peso</th><th className="num">Coste</th><th>Nota</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ficha.inventario.lineas.map((l) => (
-                  <tr key={l.objeto}>
-                    <td className="destacado">{l.objeto}</td>
-                    <td className="num">{l.cantidad}</td>
-                    <td className="num">{l.peso ? `${l.peso} kg` : '—'}</td>
-                    <td className="num">{l.cobre ? enMonedas(l.cobre) : '—'}</td>
-                    <td>{l.nota ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={2}>Total</td>
-                  <td className="num destacado">{ficha.inventario.peso} kg</td>
-                  <td className="num destacado">{enMonedas(ficha.inventario.valor)}</td>
-                  <td style={{ color: 'var(--texto-tenue)' }}>
-                    En la bolsa: {enMonedas(ficha.inventario.dinero)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
       )}
-
-      {(personaje.metamagia ?? []).length > 0 && (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <h2>Metamagia</h2>
-          <p style={{ color: 'var(--texto-debil)', fontSize: '0.85rem', marginTop: 0 }}>
-            Nivel de Magia <strong>{ficha.nivelMagia.valor}</strong>, de los que{' '}
-            <strong>{ficha.metamagia.gastado}</strong> se van en esferas y quedan libres{' '}
-            <strong>{ficha.metamagia.disponible}</strong>.
-          </p>
-          <ul className="lista-simple">
-            {(personaje.metamagia ?? []).map((pos) => {
-              const e = datos.metamagia.find((x) => x.posicion === pos);
-              return (
-                <li key={pos}>
-                  {e ? `${e.habilidad} (${e.coste} Nv. Magia)` : pos}
-                  {e && e.nivelRequerido > 0 && (
-                    <span style={{ color: 'var(--texto-debil)' }}> · nivel {e.nivelRequerido}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {(ficha.ki.reserva > 0 || ficha.ki.conocimientoMarcial.total > 0) && (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <h2>Dominios del Ki</h2>
-          <div className="rejilla">
-            <div>
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>Car.</th>
-                    <th>Ki</th>
-                    <th>Acum.</th>
-                    <th>Mitad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CARACTERISTICAS_KI.map((c) => (
-                    <tr key={c}>
-                      <th scope="row">{c}</th>
-                      <td>{ficha.ki.puntos[c].total}</td>
-                      <td>{ficha.ki.acumulacion[c].total}</td>
-                      <td>{ficha.ki.acumulacion[c].mitad}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <th scope="row">Total</th>
-                    <td>
-                      <strong className="destacado">{ficha.ki.reserva}</strong>
-                    </td>
-                    <td>
-                      <strong className="destacado">{ficha.ki.acumulacionTotal}</strong>
-                    </td>
-                    <td>{ficha.ki.acumulacionReducida}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem' }}>
-                Conocimiento Marcial <strong>{ficha.ki.conocimientoMarcial.total}</strong>
-                {ficha.ki.conocimientoMarcial.disponible >= 0
-                  ? `, de los que quedan libres ${ficha.ki.conocimientoMarcial.disponible}.`
-                  : `, y te faltan ${-ficha.ki.conocimientoMarcial.disponible} para lo que has cogido.`}
-                {ficha.ki.unificado && ' Se juega con la Reserva unificada.'}
-              </p>
-            </div>
-
-            <div>
-              {(ficha.ki.deteccion !== null || ficha.ki.ocultacion !== null) && (
-                <p style={{ margin: '0 0 8px' }}>
-                  {ficha.ki.deteccion !== null && (
-                    <>
-                      Detección del Ki <strong className="destacado">{ficha.ki.deteccion}</strong>
-                      {ficha.ki.ocultacion !== null && ' · '}
-                    </>
-                  )}
-                  {ficha.ki.ocultacion !== null && (
-                    <>
-                      Ocultación del Ki{' '}
-                      <strong className="destacado">{ficha.ki.ocultacion}</strong>
-                    </>
-                  )}
-                </p>
-              )}
-              {personaje.ki.limites.length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Límite:</strong> {personaje.ki.limites.join(', ')}
-                </p>
-              )}
-              {personaje.ki.habilidades.length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Habilidades:</strong> {personaje.ki.habilidades.join(', ')}
-                </p>
-              )}
-              {(personaje.ki.sellos ?? []).length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Sellos de Invocación:</strong> {(personaje.ki.sellos ?? []).join(', ')}
-                </p>
-              )}
-              {(personaje.ki.arsMagnus ?? []).length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Ars Magnus:</strong> {(personaje.ki.arsMagnus ?? []).join(', ')}
-                </p>
-              )}
-              {personaje.ki.artesMarciales.length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Artes marciales:</strong> {personaje.ki.artesMarciales.join(', ')}
-                </p>
-              )}
-              {personaje.ki.tecnicas.length > 0 && (
-                <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                  <strong>Técnicas:</strong>{' '}
-                  {personaje.ki.tecnicas.map((t) => `${t.nombre} (${t.CM} CM)`).join(', ')}
-                </p>
-              )}
-              {(personaje.ki.propias ?? []).length > 0 && (
-                <div style={{ fontSize: '0.9rem' }}>
-                  <strong>Técnicas propias:</strong>
-                  {(personaje.ki.propias ?? []).map((diseno, i) => {
-                    const calc = calcularTecnica(diseno, {
-                      opciones: datos.efectosTecnica,
-                      fichas: datos.tiposEfectoTecnica,
-                    });
-                    return (
-                      <p key={i} style={{ margin: '4px 0' }}>
-                        <strong className="destacado">{diseno.nombre || 'Sin nombre'}</strong>{' '}
-                        <span style={{ color: 'var(--texto-debil)' }}>
-                          (nivel {diseno.nivel}
-                          {diseno.arbol ? `, ${diseno.arbol}` : ''})
-                        </span>
-                        <br />
-                        {calc.CM} CM · Ki: {resumirCoste(calc.ki) || '—'}
-                        {calc.kiMantenimiento > 0 &&
-                          ` · mantenerla cuesta ${calc.kiMantenimiento} por asalto`}
-                        <br />
-                        <span style={{ color: 'var(--texto-tenue)' }}>
-                          {calc.detalles
-                            .map((d) => `${d.efecto} (${d.opcion})${d.primario ? ' — primario' : ''}`)
-                            .join(', ') || 'Sin Efectos todavía.'}
-                        </span>
-                        {diseno.descripcion && (
-                          <>
-                            <br />
-                            <em style={{ color: 'var(--texto-tenue)' }}>{diseno.descripcion}</em>
-                          </>
-                        )}
-                      </p>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {(personaje.ventajas.length > 0 ||
-        personaje.desventajas.length > 0 ||
-        (personaje.legados ?? []).length > 0) && (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <h2>Ventajas, desventajas y Legados</h2>
-          <div className="rejilla">
-            {(personaje.legados ?? []).length > 0 && (
-              <div>
-                <h3 style={{ fontSize: '0.82rem', color: 'var(--texto-tenue)', marginBottom: 6 }}>
-                  Legados de Sangre
-                </h3>
-                <ul className="lista-simple">
-                  {(personaje.legados ?? []).map((l) => <li key={l}>{l}</li>)}
-                </ul>
-              </div>
-            )}
-            {personaje.ventajas.length > 0 && (
-              <div>
-                <h3 style={{ fontSize: '0.82rem', color: 'var(--texto-tenue)', marginBottom: 6 }}>Ventajas</h3>
-                <ul className="lista-simple">
-                  {personaje.ventajas.map((v) => <li key={v}>{v}</li>)}
-                </ul>
-              </div>
-            )}
-            {personaje.desventajas.length > 0 && (
-              <div>
-                <h3 style={{ fontSize: '0.82rem', color: 'var(--texto-tenue)', marginBottom: 6 }}>Desventajas</h3>
-                <ul className="lista-simple">
-                  {personaje.desventajas.map((v) => <li key={v}>{v}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {ficha.efectos.notas.length > 0 && (
-            <>
-              <h3 style={{ fontSize: '0.82rem', color: 'var(--oro)', margin: '14px 0 6px' }}>
-                Recordatorios para la mesa
-              </h3>
-              <ul className="lista-simple">
-                {ficha.efectos.notas.map((n, i) => (
-                  <li key={i}>
-                    <strong>{n.origen}:</strong> {n.texto}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>Combate</h2>
-        <div className="rejilla">
-          <div>
-            <table>
-              <tbody>
-                <tr><td>Habilidad de Ataque</td><td className="num destacado">{ficha.combate.HAtaque.valor}</td></tr>
-                <tr><td>Habilidad de Parada</td><td className="num destacado">{ficha.combate.HParada.valor}</td></tr>
-                <tr><td>Habilidad de Esquiva</td><td className="num destacado">{ficha.combate.HEsquiva.valor}</td></tr>
-                <tr><td>Llevar Armadura</td><td className="num">{ficha.combate.llevarArmadura.valor}</td></tr>
-                <tr><td>Turno natural</td><td className="num">{ficha.combate.turnoNatural.valor}</td></tr>
-                {/* El de la hoja: es el natural más los +20 de pelear con las manos
-                    vacías, y es el que se compara con el de la ficha de papel. */}
-                <tr>
-                  <td>Turno sin arma</td>
-                  <td className="num destacado">{ficha.combate.turnoSinArma}</td>
-                </tr>
-                <tr><td>Tamaño</td><td className="num">{ficha.combate.tamano}</td></tr>
-                <tr>
-                  <td>Movimiento</td>
-                  <td className="num" title={ficha.movimientoTexto}>
-                    {ficha.movimiento.valor}
-                    {ficha.movimientoTexto && (
-                      <span style={{ color: 'var(--texto-debil)', fontSize: '0.75rem' }}> · {ficha.movimientoTexto}</span>
-                    )}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Regeneración</td>
-                  <td className="num" title={ficha.regeneracionTexto}>{ficha.regeneracion.valor}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div>
-            <h3 style={{ fontSize: '0.82rem', color: 'var(--texto-tenue)', marginBottom: 6 }}>
-              Tipo de Armadura
-            </h3>
-            <table>
-              <thead>
-                <tr>{Object.keys(ficha.combate.proteccion.TA).map((t) => <th key={t} className="num">{t}</th>)}</tr>
-              </thead>
-              <tbody>
-                <tr>
-                  {Object.values(ficha.combate.proteccion.TA).map((v, i) => (
-                    <td key={i} className="num destacado">{v}</td>
-                  ))}
-                </tr>
-                {Object.values(ficha.combate.proteccion.TACabeza).some((v) => v > 0) && (
-                  <tr title="Cabeza: el yelmo y las capas naturales">
-                    {Object.values(ficha.combate.proteccion.TACabeza).map((v, i) => (
-                      <td key={i} className="num">{v}</td>
-                    ))}
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            <p style={{ color: 'var(--texto-debil)', fontSize: '0.78rem', marginBottom: 0 }}>
-              Absorción = 20 + 10 × TA del tipo de daño recibido.
-              {Object.values(ficha.combate.proteccion.TACabeza).some((v) => v > 0) &&
-                ' La segunda fila es la cabeza, con el yelmo.'}
-              {ficha.regeneracionTexto && <> Regeneración: {ficha.regeneracionTexto}.</>}
-            </p>
-          </div>
-        </div>
-
-        {ficha.combate.armas.length > 0 && (
-          <div className="desplazable" style={{ marginTop: 14 }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Arma</th><th className="num">Turno</th><th className="num">Ataque</th>
-                  <th className="num">Defensa</th><th className="num">Daño</th><th>Críticos</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ficha.combate.armas.map((a, i) => (
-                  <tr key={i}>
-                    <td className="destacado">
-                      {a.arma}
-                      {personaje.equipo.armas[i]?.municion && ` con ${personaje.equipo.armas[i].municion}`}
-                    </td>
-                    <td className="num">{a.turno}</td>
-                    <td className="num">{a.ataque}</td>
-                    <td className="num" title={a.tipoDefensa}>
-                      {a.defensa}{a.tipoDefensa === 'Esquiva' ? ' (E)' : ''}
-                    </td>
-                    <td className="num">{a.dano}</td>
-                    <td>{a.criticos.join(' / ') || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h2>Habilidades secundarias</h2>
-        <div className="rejilla">
-          {GRUPOS_SECUNDARIAS.map((grupo) => (
-            <div key={grupo}>
-              <h3 style={{ fontSize: '0.82rem', color: 'var(--texto-tenue)', marginBottom: 6 }}>{grupo}</h3>
-              <table>
-                <tbody>
-                  {secundarias.filter((s) => s.grupo === grupo).map((s) => {
-                    const v = ficha.secundarias[s.nombre];
-                    return (
-                      <tr key={s.nombre}>
-                        <td>
-                          {s.nombre}{' '}
-                          <span style={{ color: 'var(--texto-debil)', fontSize: '0.72rem' }}>{s.caracteristica}</span>
-                        </td>
-                        {ficha.secundariasSinUso.includes(s.nombre) && !v.manual ? (
-                          <td className="num" title="Sin formación no se puede usar">—</td>
-                        ) : (
-                          <td className={`num ${v.valor < 0 ? 'negativo' : ''}`}>
-                            {v.valor > 0 ? `+${v.valor}` : v.valor}
-                            {v.manual && <span title="Valor puesto a mano" style={{ color: 'var(--oro)' }}> ✎</span>}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

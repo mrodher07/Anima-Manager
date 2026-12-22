@@ -532,6 +532,12 @@ export interface FichaCalculada {
   /** Lo que aportan las ventajas y desventajas elegidas. */
   efectos: EfectosAplicados;
   puntosCreacion: { disponibles: number; gastados: number; ganados: number };
+  /** Lo que se reparte por nivel en las secundarias: cuánto hay puesto y cuánto toca. */
+  naturales: {
+    habilidades: { puestas: number; tope: number };
+    fisicos: { puestos: number; tope: number };
+    animicos: { puestos: number; tope: number };
+  };
   combate: {
     HAtaque: ValorDerivado;
     HParada: ValorDerivado;
@@ -1657,6 +1663,11 @@ export function calcular(
     secundariasSinUso,
     efectos,
     puntosCreacion,
+    naturales: {
+      habilidades: { puestas: personaje.habilidadesNaturales.length, tope: maxNaturales },
+      fisicos: { puestos: repartidos.fisica, tope: maxBonos },
+      animicos: { puestos: repartidos.animica, tope: maxBonos },
+    },
     combate: {
       HAtaque,
       HParada,

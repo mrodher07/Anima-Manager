@@ -1,44 +1,124 @@
-import { useEffect, useMemo, useState } from 'react';
-import { usaCombate, usaMapa } from '../almacen/almacen';
-import { Catalogo, PERSONALIZADOS_VACIOS, mezclarPersonalizados, paquetePersonalizado } from '../datos/paquetes';
-import { resumenPropio, type ContenidoPropio } from '../almacen/fichaComunidad';
-import { VistaPersonajes } from './VistaPersonajes';
-import { VistaBestiario } from './VistaBestiario';
-import { VistaArcana } from './VistaArcana';
-import { VistaGaleria } from './VistaGaleria';
-import { VistaCampanas } from './VistaCampanas';
-import { VistaPersonaje } from './VistaPersonaje';
-import { VistaAjustes } from './VistaAjustes';
-import { useCuenta } from '../nube/cuenta';
-import { nuevoId } from './estado';
-import { SelectorTema } from './SelectorTema';
-import { aplicarTema, guardarTema, temaGuardado } from './temas';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { usaCombate, usaMapa, type Combate } from '../almacen/almacen';
+import { PERSONALIZADOS_VACIOS, mezclarPersonalizados } from '../datos/paquetes';
+import type { ContenidoPropio } from '../almacen/fichaComunidad';
+import { actuando } from '../motor/combatePorTurnos';
+import type { Reglamento } from '../motor/reglamento';
+import { useCuenta, type Cuenta } from '../nube/cuenta';
+import { ProveedorDialogos } from './Dialogos';
+import { DialogoClave } from './DialogoClave';
 import {
   campanaGuardada,
   fichasDe,
   guardarCampanaActiva,
   useCampanas,
-  useDatosCalculo,
+  useContextoDeCalculo,
   usePersonajes,
-  useReglamento,
 } from './estado';
-import './estilos.css';
+import { useCombateActivo } from './estadoCombate';
+import { Icono, type NombreIcono } from './Icono';
+import { LimiteError } from './LimiteError';
+import { Menu } from './Menu';
+import { ir, useRuta } from './ruta';
+import { TEMAS, aplicarTema, guardarTema, temaDe, temaGuardado } from './temas';
+import { VistaPersonajes } from './VistaPersonajes';
+import './estilos/index.css';
+
+/*
+ * La lista de personajes viene con el arranque, que es lo primero que se ve. Lo demás se
+ * carga aparte: abrir la aplicación no tiene por qué esperar al bestiario. En cuanto el
+ * navegador se queda sin nada que hacer se va trayendo el resto, así que al pulsar ya está.
+ */
+const partes = {
+  personaje: () => import('./VistaPersonaje').then((m) => ({ default: m.VistaPersonaje })),
+  campanas: () => import('./VistaCampanas').then((m) => ({ default: m.VistaCampanas })),
+  bestiario: () => import('./VistaBestiario').then((m) => ({ default: m.VistaBestiario })),
+  galeria: () => import('./VistaGaleria').then((m) => ({ default: m.VistaGaleria })),
+  arcana: () => import('./VistaArcana').then((m) => ({ default: m.VistaArcana })),
+  ajustes: () => import('./VistaAjustes').then((m) => ({ default: m.VistaAjustes })),
+};
+const VistaPersonaje = lazy(partes.personaje);
+const VistaCampanas = lazy(partes.campanas);
+const VistaBestiario = lazy(partes.bestiario);
+const VistaGaleria = lazy(partes.galeria);
+const VistaArcana = lazy(partes.arcana);
+const VistaAjustes = lazy(partes.ajustes);
 
 /**
- * Las seis secciones de la aplicación. **No cambian nunca**, ni según haya ficha abierta
- * ni según haya campaña activa: una barra que aparece y desaparece obliga a mirarla cada
- * vez en lugar de aprendérsela.
- *
- * Lo que antes eran doce pestañas ha bajado a seis porque tres de ellas —Ficha, Editar y
- * Mesa— no eran secciones sino vistas del personaje abierto, y otras cuatro colgaban de
- * algo: Reglas y Contenido propio son de una campaña, y Cuenta y Copia de seguridad van
- * las dos de dónde están tus datos.
+ * Las seis secciones de la aplicación. **No cambian nunca**, ni según haya ficha abierta ni
+ * según haya campaña activa: una barra que aparece y desaparece obliga a mirarla cada vez en
+ * lugar de aprendérsela.
  */
-type Seccion = 'personajes' | 'campanas' | 'bestiario' | 'galeria' | 'arcana' | 'ajustes';
+const SECCIONES: { id: string; texto: string; icono: NombreIcono }[] = [
+  { id: 'personajes', texto: 'Personajes', icono: 'personajes' },
+  { id: 'campanas', texto: 'Campañas', icono: 'campanas' },
+  { id: 'bestiario', texto: 'Bestiario', icono: 'bestiario' },
+  { id: 'galeria', texto: 'Galería', icono: 'galeria' },
+  { id: 'arcana', texto: 'Arcana', icono: 'arcana' },
+  { id: 'ajustes', texto: 'Ajustes', icono: 'ajustes' },
+];
 
 export function App() {
-  const [seccion, setSeccion] = useState<Seccion>('personajes');
-  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  return (
+    <ProveedorDialogos>
+      <Aplicacion />
+    </ProveedorDialogos>
+  );
+}
+
+/** Que hay combate, por dónde va y, si es el caso, que te toca. Lleva derecho a él. */
+function AvisoCombate({
+  combate,
+  mios,
+  soyElMaster,
+}: {
+  combate: Combate;
+  mios: string[];
+  soyElMaster: boolean;
+}) {
+  const leToca = actuando(combate);
+  const mio = combate.participantes.find((p) => p.tipo === 'personaje' && mios.includes(p.refId));
+  const meToca = !soyElMaster && leToca?.tipo === 'personaje' && mios.includes(leToca.refId);
+  return (
+    <button
+      className={`aviso-combate${meToca ? ' me-toca' : ''}`}
+      onClick={() =>
+        soyElMaster || !mio ? ir(['campanas', 'combate']) : ir(['personajes', (meToca ? leToca : mio).refId, 'combate'])}
+    >
+      <Icono nombre="espada" />
+      <span>
+        {meToca
+          ? 'Es tu turno'
+          : leToca
+            ? <><span className="asalto">Asalto {combate.asalto}, </span>le toca a {leToca.nombre}</>
+            : combate.asalto > 1 ? `Iniciativas del asalto ${combate.asalto}` : 'Se tira iniciativa'}
+      </span>
+    </button>
+  );
+}
+
+/** Si lo que hay aquí está también en la nube. Sin cuenta no se enseña: no hay nada que decir. */
+function EstadoNube({ cuenta }: { cuenta: Cuenta }) {
+  if (cuenta.estado !== 'dentro') return null;
+  const falla = cuenta.ultima !== null && !cuenta.ultima.ok;
+  const texto = cuenta.sincronizando ? 'Sincronizando' : falla ? 'Sin sincronizar' : 'Guardado en la nube';
+  return (
+    <button
+      className={`accion callada solo-icono estado-nube${cuenta.sincronizando ? ' girando' : ''}${falla ? ' alerta' : ''}`}
+      onClick={() => ir(['ajustes'])}
+      title={`${texto} · ${cuenta.usuario?.correo ?? ''}`}
+      aria-label={texto}
+    >
+      <Icono nombre={cuenta.sincronizando ? 'girar' : falla ? 'nube-no' : 'nube'} />
+    </button>
+  );
+}
+
+function Aplicacion() {
+  const ruta = useRuta();
+  const seccion = SECCIONES.find((s) => s.id === ruta[0])?.id ?? 'personajes';
+  const abiertoId = seccion === 'personajes' ? ruta[1] ?? null : null;
+
   const [tema, setTema] = useState<string>(temaGuardado);
   // Se lee del almacén antes del primer pintado: entrar y ver un parpadeo de «sin campaña»
   // antes de que aparezca la tuya es peor que esperar un instante más.
@@ -90,260 +170,273 @@ export function App() {
   // Las campañas propias y aquellas en las que juego sin ser el máster. Las segundas son de
   // sólo lectura, pero hacen falta igual: llevan las reglas caseras y los manuales activos
   // con los que hay que calcular la ficha.
-  const todasLasCampanas = [...campanas, ...cuenta.campanasAjenas];
+  const todasLasCampanas = useMemo(
+    () => [...campanas, ...cuenta.campanasAjenas],
+    [campanas, cuenta.campanasAjenas],
+  );
   const campana = todasLasCampanas.find((c) => c.id === campanaId) ?? null;
   const soyElMaster = campanas.some((c) => c.id === campanaId);
+  const contexto = useContextoDeCalculo(todasLasCampanas);
+  const { catalogo, reglamento } = contexto(campana?.id ?? null);
+  const caseras = reglamento.cambios().length;
+
   // Sólo se guardan los cambios de reglas si la campaña es mía. La de un máster se lee
   // para calcular con sus reglas, pero un jugador no la edita: intentarlo escribiría en
   // local una campaña que el servidor luego rechazaría.
-  const { reglamento, cambiar: cambiarReglamento } = useReglamento(campana, (c) => {
-    if (soyElMaster) void guardarCampana(c);
-  });
+  const cambiarReglamento = (r: Reglamento) => {
+    if (campana && soyElMaster) void guardarCampana({ ...campana, ajustes: r.serializar() });
+  };
 
-  const paquetes = campana?.paquetes ?? ['core-exxet'];
-  const propio = campana?.personalizados ?? PERSONALIZADOS_VACIOS;
-  // Se recrea el catálogo cuando cambian los manuales activos o el contenido propio.
-  const clavePaquetes = paquetes.join(',') + '|' + JSON.stringify(propio);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const catalogo = useMemo(
-    () => new Catalogo(paquetes, [paquetePersonalizado(propio)]),
-    [clavePaquetes],
-  );
-
-  const personaje = personajes.find((p) => p.id === abiertoId) ?? null;
-  const datos = useDatosCalculo(catalogo, personaje);
+  const combate = useCombateActivo(campana && usaCombate(campana) ? campana.id : null);
 
   useEffect(() => {
     aplicarTema(tema);
     guardarTema(tema);
   }, [tema]);
 
-  // Abrir un personaje ya no cambia de sección: el personaje **es** la pantalla, y al
-  // cerrarlo se vuelve a la lista de donde salió.
-  const abrir = (id: string) => setAbiertoId(id);
+  useEffect(() => {
+    const traerElResto = () => Object.values(partes).forEach((p) => void p().catch(() => {}));
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(traerElResto);
+      return () => window.cancelIdleCallback(id);
+    }
+    const reloj = setTimeout(traerElResto, 1500);
+    return () => clearTimeout(reloj);
+  }, []);
+
+  const personaje = personajes.find((p) => p.id === abiertoId) ?? null;
+
+  // Una dirección que apunta a una ficha que ya no está vuelve a la lista.
+  useEffect(() => {
+    if (abiertoId && !personaje && !cargando) ir(['personajes'], { reemplazar: true });
+  }, [abiertoId, personaje, cargando]);
 
   /*
-   * Una ficha se calcula con las reglas de **su** mesa y en su Mesa sale el combate de
-   * **su** máster. Si se abre una de otra campaña que la activa, se activa la suya: si no,
-   * un jugador con dos campañas veía su ficha con las reglas caseras de la otra.
+   * Una ficha se calcula con las reglas de **su** mesa, y en su Combate sale el de **su**
+   * máster. Si se abre una de otra campaña que la activa, se activa la suya: si no, un
+   * jugador con dos campañas veía su ficha con las reglas caseras de la otra.
    */
-  const campanaDeLaAbierta = personajes.find((p) => p.id === abiertoId)?.campanaId ?? null;
-  const campanasConocidas = todasLasCampanas.map((c) => c.id).join('|');
+  const campanaDeLaAbierta = personaje?.campanaId ?? null;
   useEffect(() => {
     if (!campanaDeLaAbierta || campanaDeLaAbierta === campanaId) return;
     if (!todasLasCampanas.some((c) => c.id === campanaDeLaAbierta)) return;
     setCampanaId(campanaDeLaAbierta);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [campanaDeLaAbierta, campanasConocidas]);
+  }, [abiertoId, campanaDeLaAbierta, todasLasCampanas]);
 
-  /*
-   * El orden va de dentro afuera, y en el móvil eso importa: la tira se arrastra, así que
-   * lo primero es lo que está al alcance sin mover el dedo.
-   *
-   *   1. Tu personaje: la lista y sus tres vistas.
-   *   2. La partida: la campaña, lo que os ataca, los mapas y las tablas de consulta.
-   *   3. Los ajustes: lo que se toca una vez y ya.
-   *
-   * «Campañas» estaba la novena, detrás de Galería y Contenido propio, cuando es de lo que
-   * más se abre; «Lo sobrenatural» iba la sexta siendo una tabla de consulta.
-   */
-  const secciones: { id: Seccion; texto: string }[] = [
-    { id: 'personajes', texto: 'Personajes' },
-    { id: 'campanas', texto: 'Campañas' },
-    { id: 'bestiario', texto: 'Bestiario' },
-    { id: 'galeria', texto: 'Galería' },
-    { id: 'arcana', texto: 'Lo sobrenatural' },
-    { id: 'ajustes', texto: 'Ajustes' },
-  ];
+  /** Desde la franja: si hay abierta una ficha de otra mesa, no pinta nada en ésta. */
+  const pasarACampana = (id: string | null) => {
+    setCampanaId(id);
+    if (campanaDeLaAbierta && campanaDeLaAbierta !== id) ir(['personajes']);
+  };
+
+  // Cada pantalla empieza por arriba; volver atrás lo coloca el navegador.
+  const lugar = `${seccion}/${abiertoId ?? ''}`;
+  useEffect(() => { window.scrollTo(0, 0); }, [lugar]);
+
+  useEffect(() => {
+    const donde = personaje ? personaje.nombre || 'Sin nombre' : SECCIONES.find((s) => s.id === seccion)?.texto;
+    document.title = `${donde} · Anima Manager`;
+  }, [seccion, personaje]);
+
+  /** Lo propio que trae una hoja de la comunidad, al «Contenido propio» de la campaña. */
+  const traerContenidoPropio = async (nuevo: Parameters<typeof mezclarPersonalizados>[1]) => {
+    const { resumenPropio } = await import('../almacen/fichaComunidad');
+    const cuantos = resumenPropio(nuevo as ContenidoPropio).join(', ');
+    if (!campana) {
+      return `El contenido propio de tu hoja (${cuantos}) no se ha guardado porque no hay ` +
+        'campaña activa: en la aplicación vive en el «Contenido propio» de una campaña. ' +
+        'Activa una tuya y vuelve a importar la hoja.';
+    }
+    if (!soyElMaster) {
+      return `El contenido propio de tu hoja (${cuantos}) no se ha añadido a «${campana.nombre}» ` +
+        'porque esa campaña es de tu máster: sólo él puede tocar su «Contenido propio». ' +
+        'Pásale tu hoja para que la importe él, o pídele que lo cree a mano.';
+    }
+    const { personalizados, anadidos } = mezclarPersonalizados(campana.personalizados ?? PERSONALIZADOS_VACIOS, nuevo);
+    if (anadidos === 0) return `El contenido propio de tu hoja ya estaba en «${campana.nombre}».`;
+    await guardarCampana({ ...campana, personalizados });
+    return `Añadido al «Contenido propio» de «${campana.nombre}»: ${cuantos}. ` +
+      'Lo que ya existía con el mismo nombre se ha dejado como estaba.';
+  };
+
+  const opcionCampana = (c: { id: string; nombre: string }, icono: NombreIcono) => ({
+    texto: c.nombre,
+    icono,
+    actual: c.id === campanaId,
+    onElegir: () => pasarACampana(c.id),
+  });
+
+  const pantalla = () => {
+    switch (seccion) {
+      case 'campanas':
+        return (
+          <VistaCampanas
+            ruta={ruta.slice(1)}
+            campanas={campanas}
+            ajenas={cuenta.campanasAjenas}
+            campanaId={campanaId}
+            cuenta={cuenta}
+            onActivar={setCampanaId}
+            onGuardar={(c) => void guardarCampana(c)}
+            onCrear={crearCampana}
+            onBorrar={(id) => void borrarCampana(id)}
+            reglamento={reglamento}
+            onCambiarReglamento={cambiarReglamento}
+            fichasDelDispositivo={todasLasFichas}
+            fichas={personajes}
+            onGuardarFicha={guardar}
+            catalogo={catalogo}
+            combate={combate}
+          />
+        );
+      case 'bestiario':
+        return <VistaBestiario campanaId={campanaId} catalogo={catalogo} />;
+      case 'galeria':
+        return <VistaGaleria campanaId={campanaId} />;
+      case 'arcana':
+        return <VistaArcana catalogo={catalogo} reglamento={reglamento} pestana={ruta[1]} />;
+      case 'ajustes':
+        return (
+          <VistaAjustes
+            pestana={ruta[1]}
+            cuenta={cuenta}
+            tema={tema}
+            onTema={cambiarTema}
+            onUnirse={setCampanaId}
+            fichas={personajes}
+            onGuardarFicha={guardar}
+            onRecargar={() => {
+              void recargar();
+              void recargarCampanas();
+              // La campaña se relee de donde la acaba de dejar la restauración de la copia.
+              // Si la que venía ya no existe, se queda en nada y sale la lista.
+              setCampanaIdCrudo(campanaGuardada());
+            }}
+          />
+        );
+      default:
+        if (personaje) {
+          return (
+            <VistaPersonaje
+              key={personaje.id}
+              personaje={personaje}
+              vista={ruta[2]}
+              pestana={ruta[3]}
+              catalogo={catalogo}
+              reglamento={reglamento}
+              campanaId={campanaId}
+              combate={combate}
+              sistemaCombate={campana?.sistemaCombate ?? 'normal'}
+              conMapa={usaMapa(campana)}
+              onCambiar={guardar}
+              campanas={todasLasCampanas.map((c) => ({
+                id: c.id,
+                nombre: c.nombre,
+                mia: campanas.some((x) => x.id === c.id),
+              }))}
+            />
+          );
+        }
+        return (
+          <VistaPersonajes
+            personajes={personajes}
+            cargando={cargando || Boolean(abiertoId)}
+            campana={campana}
+            campanas={todasLasCampanas}
+            contexto={contexto}
+            onAbrir={(id) => ir(['personajes', id])}
+            // La ficha nace dentro de la campaña activa y con el nivel que la mesa ha
+            // acordado, para no tener que decírselo a cada jugador de viva voz.
+            onCrear={() => {
+              const p = crear(campana?.id ?? null, reglamento.creacion().nivelInicial, cuenta.usuario?.id ?? null);
+              ir(['personajes', p.id, 'editar']);
+            }}
+            onBorrar={(id) => void borrar(id)}
+            onRecargar={() => void recargar()}
+            onContenidoPropio={traerContenidoPropio}
+          />
+        );
+    }
+  };
+
+  const cambiarTema = (id: string) => {
+    setTema(id);
+    // Se sube aquí y no en el efecto del tema: así el tema que **llega** de la nube no
+    // rebota inmediatamente de vuelta al servidor.
+    void cuenta.guardarPreferencia('tema', id);
+  };
 
   return (
     <div className="app">
-      <header className="cabecera">
-        <button className="marca" onClick={() => setSeccion('personajes')} title="Volver a la lista">
-          Anima Manager
-          <span>Beyond Fantasy</span>
-        </button>
-        <nav className="nav">
-          {secciones.map((s) => (
+      <header className="armazon">
+        <nav className="carril" aria-label="Secciones">
+          <button className="marca" onClick={() => ir(['personajes'])} aria-label="Anima Manager, ir al principio">
+            <img src="/icono-192.png" alt="" width={192} height={192} />
+          </button>
+          {SECCIONES.map((s) => (
             <button
               key={s.id}
-              onClick={() => { setSeccion(s.id); setAbiertoId(null); }}
-              aria-current={seccion === s.id && !personaje ? 'page' : undefined}
+              className="seccion"
+              onClick={() => ir([s.id])}
+              aria-current={seccion === s.id ? 'page' : undefined}
             >
-              {s.texto}
+              <Icono nombre={s.icono} />
+              <span>{s.texto}</span>
             </button>
           ))}
         </nav>
 
-        {/*
-          El tema y el estado de la nube van fuera de la tira de secciones. En el móvil esa
-          tira se arrastra de lado, y meter aquí cosas que no son secciones obligaría a
-          buscarlas arrastrando: se quedan arriba, siempre en el mismo sitio.
-        */}
-        <div className="acciones-cabecera">
-          {cuenta.estado === 'dentro' && (
-            <button
-              className="estado-nube"
-              onClick={() => { setSeccion('ajustes'); setAbiertoId(null); }}
-              title={cuenta.usuario?.correo}
-            >
-              {cuenta.sincronizando
-                ? 'Sincronizando…'
-                : cuenta.ultima && !cuenta.ultima.ok
-                  ? 'Sin sincronizar'
-                  : 'Al día'}
+        <div className="franja">
+          <Menu
+            clase="accion callada campana-activa"
+            boton={<><strong>{campana?.nombre ?? 'Sin campaña'}</strong> <Icono nombre="abajo" /></>}
+            opciones={[
+              ...campanas.map((c) => opcionCampana(c, 'campanas')),
+              ...cuenta.campanasAjenas.map((c) => opcionCampana(c, 'gente')),
+              ...(todasLasCampanas.length > 0 ? [null] : []),
+              { texto: 'Sin campaña', actual: !campana, onElegir: () => pasarACampana(null) },
+              { texto: 'Nueva campaña', icono: 'mas' as const, onElegir: () => ir(['campanas', 'nueva']) },
+            ]}
+          />
+          {caseras > 0 && (
+            <button className="accion callada caseras" onClick={() => ir(['campanas', 'reglas'])}>
+              {caseras === 1 ? '1 regla casera' : `${caseras} reglas caseras`}
             </button>
           )}
-          <SelectorTema
-            tema={tema}
-            onCambiar={(t) => {
-              setTema(t);
-              // Se sube aquí y no en el efecto del tema: así el tema que **llega** de la
-              // nube no rebota inmediatamente de vuelta al servidor.
-              void cuenta.guardarPreferencia('tema', t);
-            }}
+          <span className="hueco" />
+          {combate && (
+            <AvisoCombate combate={combate} mios={personajes.map((p) => p.id)} soyElMaster={soyElMaster} />
+          )}
+          <EstadoNube cuenta={cuenta} />
+          <Menu
+            etiqueta={`Tema: ${temaDe(tema).nombre}. Cambiar de tema`}
+            clase="accion callada solo-icono"
+            lado="derecha"
+            boton={<Icono nombre={temaDe(tema).icono} />}
+            opciones={TEMAS.map((t) => ({
+              texto: t.nombre,
+              descripcion: t.descripcion,
+              icono: t.icono,
+              actual: t.id === tema,
+              onElegir: () => cambiarTema(t.id),
+            }))}
           />
         </div>
       </header>
 
       <main className="contenido">
-        {campana && (
-          <p className="cinta-campana">
-            Campaña activa: <strong>{campana.nombre}</strong>
-            {reglamento.cambios().length > 0 &&
-              ` · ${reglamento.cambios().length} reglas caseras`}
-          </p>
+        <LimiteError clave={ruta.join('/')}>
+          <Suspense fallback={<div className="pagina"><p className="debil abriendo">Abriendo…</p></div>}>
+            {pantalla()}
+          </Suspense>
+        </LimiteError>
+        {!personaje && (
+          <footer className="pie">Anima Manager · Herramienta no oficial para Anima Beyond Fantasy</footer>
         )}
-
-        {/*
-          Un personaje abierto manda sobre la sección: estás dentro de él hasta que salgas.
-          Antes se elegía «Ficha» en la barra de arriba y la barra cambiaba de contenido
-          según hubiera ficha o no; ahora la barra no se mueve y esto es una pantalla más.
-        */}
-        {personaje ? (
-          <VistaPersonaje
-            personaje={personaje}
-            datos={datos}
-            catalogo={catalogo}
-            reglamento={reglamento}
-            campanaId={campanaId}
-            sistemaCombate={campana?.sistemaCombate ?? 'normal'}
-            conCombate={Boolean(campana) && usaCombate(campana)}
-            conMapa={Boolean(campana) && usaMapa(campana)}
-            onCambiar={guardar}
-            onCerrar={() => { setAbiertoId(null); setSeccion('personajes'); }}
-            campanas={todasLasCampanas.map((c) => ({
-              id: c.id,
-              nombre: c.nombre,
-              mia: campanas.some((x) => x.id === c.id),
-            }))}
-          />
-        ) : (
-          <>
-            {seccion === 'personajes' && (
-              <VistaPersonajes
-                campana={campana ? { id: campana.id, nombre: campana.nombre } : null}
-                campanasConocidas={todasLasCampanas.map((c) => c.id)}
-                onContenidoPropio={async (nuevo) => {
-                  const cuantos = resumenPropio(nuevo as ContenidoPropio).join(', ');
-                  if (!campana) {
-                    return `El contenido propio de tu hoja (${cuantos}) no se ha guardado porque no hay ` +
-                      'campaña activa: en la aplicación vive en el «Contenido propio» de una campaña. ' +
-                      'Activa una tuya y vuelve a importar la hoja.';
-                  }
-                  if (!soyElMaster) {
-                    return `El contenido propio de tu hoja (${cuantos}) no se ha añadido a «${campana.nombre}» ` +
-                      'porque esa campaña es de tu máster: sólo él puede tocar su «Contenido propio». ' +
-                      'Pásale tu hoja para que la importe él, o pídele que lo cree a mano.';
-                  }
-                  const { personalizados, anadidos } = mezclarPersonalizados(
-                    campana.personalizados ?? PERSONALIZADOS_VACIOS,
-                    nuevo,
-                  );
-                  if (anadidos === 0) return `El contenido propio de tu hoja ya estaba en «${campana.nombre}».`;
-                  await guardarCampana({ ...campana, personalizados });
-                  return `Añadido al «Contenido propio» de «${campana.nombre}»: ${cuantos}. ` +
-                    'Lo que ya existía con el mismo nombre se ha dejado como estaba.';
-                }}
-                personajes={personajes}
-                catalogo={catalogo}
-                cargando={cargando}
-                nuevoId={nuevoId}
-                onAbrir={abrir}
-                // La ficha nace dentro de la campaña activa y con el nivel que la mesa ha
-                // acordado, para no tener que decírselo a cada jugador de viva voz.
-                onCrear={() =>
-                  abrir(
-                    crear(campanaId, reglamento.creacion().nivelInicial, cuenta.usuario?.id ?? null)
-                      .id,
-                  )
-                }
-                onBorrar={(id) => {
-                  void borrar(id);
-                  if (abiertoId === id) setAbiertoId(null);
-                }}
-                onRecargar={() => void recargar()}
-              />
-            )}
-
-            {seccion === 'campanas' && (
-              <VistaCampanas
-                campanas={campanas}
-                ajenas={cuenta.campanasAjenas}
-                campanaId={campanaId}
-                cuenta={cuenta}
-                onActivar={setCampanaId}
-                onGuardar={(c) => void guardarCampana(c)}
-                onCrear={crearCampana}
-                onBorrar={(id) => void borrarCampana(id)}
-                reglamento={reglamento}
-                onCambiarReglamento={cambiarReglamento}
-                fichasDelDispositivo={todasLasFichas}
-                catalogo={catalogo}
-                nuevoId={nuevoId}
-              />
-            )}
-
-            {seccion === 'bestiario' && (
-              <VistaBestiario campanaId={campanaId} catalogo={catalogo} />
-            )}
-
-            {seccion === 'galeria' && <VistaGaleria campanaId={campanaId} />}
-
-            {seccion === 'arcana' && <VistaArcana catalogo={catalogo} />}
-
-            {seccion === 'ajustes' && (
-              <VistaAjustes
-                cuenta={cuenta}
-                onUnirse={(id) => setCampanaId(id)}
-                fichas={personajes}
-                onGuardarFicha={(p) => void guardar(p)}
-                onRecargar={() => {
-                  void recargar();
-                  void recargarCampanas();
-                  // Tras restaurar, lo que estuviera abierto puede haber dejado de existir.
-                  setAbiertoId(null);
-                  /*
-                   * La campaña se relee de donde la acaba de dejar la restauración.
-                   *
-                   * Antes se ponía a `null`, y con `setCampanaId` —que además lo **apunta**—:
-                   * la copia traía en qué campaña estabas, la restauración la escribía, y
-                   * acto seguido esto la borraba. Salías de restaurar tu copia entera y sin
-                   * campaña puesta. Si la que venía ya no existe, se queda en nada y sale la
-                   * lista, que es lo que tiene que pasar.
-                   */
-                  setCampanaIdCrudo(campanaGuardada());
-                }}
-              />
-            )}
-          </>
-        )}
-
       </main>
 
-      <footer className="pie">
-        Anima Manager · Herramienta no oficial para Anima Beyond Fantasy
-      </footer>
+      {cuenta.recuperando && <DialogoClave cuenta={cuenta} onCerrar={cuenta.dejarRecuperacion} />}
     </div>
   );
 }

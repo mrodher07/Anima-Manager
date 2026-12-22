@@ -24,6 +24,12 @@ export interface Mapa {
   /** Cuántas casillas de ancho. El alto sale de la proporción de la imagen. */
   columnas: number;
   /**
+   * Lo que mide la imagen. Va aquí para que todos cuenten las mismas filas aunque a alguno
+   * todavía no le haya llegado: sin esto, su mapa salía de otra proporción y las fichas no
+   * estaban donde las veía el Director.
+   */
+  medidas?: { anchura: number; altura: number };
+  /**
    * Cuánto mide una casilla, si la mesa lo ha decidido.
    *
    * Va sin valor por defecto **a propósito**: Ánima no usa cuadrícula, así que no hay un

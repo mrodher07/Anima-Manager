@@ -148,6 +148,45 @@ export function tirarIniciativa(opciones: OpcionesTirada = {}, azar: Aleatorio =
   };
 }
 
+export interface ControlCaracteristica {
+  /** Lo que ha salido en el dado, de 1 a 10. */
+  dado: number;
+  /** Lo que cuenta: un 10 vale 13 y un 1, −2. */
+  cuenta: number;
+  total: number;
+  dificultad: number;
+  /** Por cuánto se supera (o por cuánto se falla, en negativo). */
+  margen: number;
+}
+
+/** Lo que cuenta cada cara del dado de diez en un control de característica. */
+export const valorDelDado = (dado: number, reglamento: Reglamento = REGLAMENTO_OFICIAL): number =>
+  reglamento.aplicar('dadoCaracteristica', { dado }, dado);
+
+/** Un control de característica: 1d10 más la característica contra una dificultad. */
+export function tirarCaracteristica(
+  opciones: { valor: number; modificador?: number; dificultad?: number; reglamento?: Reglamento },
+  azar: Aleatorio = azarReal,
+): ControlCaracteristica {
+  const { valor, modificador = 0, reglamento = REGLAMENTO_OFICIAL } = opciones;
+  const dado = d(10, azar);
+  const cuenta = valorDelDado(dado, reglamento);
+  const dificultad = opciones.dificultad ?? reglamento.aplicar('dificultadCaracteristica', {}, 10);
+  const total = valor + modificador + cuenta;
+  return { dado, cuenta, total, dificultad, margen: total - dificultad };
+}
+
+/** Las caras del dado con las que un control de característica sale bien, de menor a mayor. */
+export function carasQueBastan(
+  valor: number,
+  dificultad: number,
+  reglamento: Reglamento = REGLAMENTO_OFICIAL,
+): number[] {
+  return Array.from({ length: 10 }, (_, i) => i + 1).filter(
+    (cara) => valor + valorDelDado(cara, reglamento) >= dificultad,
+  );
+}
+
 /** Las dificultades de un control de habilidad, de menor a mayor. */
 export const DIFICULTADES: readonly { nombre: string; valor: number }[] = [
   { nombre: 'Rutinaria', valor: 20 },

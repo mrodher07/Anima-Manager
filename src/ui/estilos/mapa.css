@@ -1,0 +1,476 @@
+/* El campo de batalla. */
+
+.mapa-batalla {
+  margin-top: 0.8rem;
+}
+
+.fondo-mapa > summary .resumen {
+  color: var(--texto-debil);
+}
+
+.fondo-mapa[open] {
+  padding-bottom: 0.4rem;
+}
+
+/* La fila no cambia de alto al cambiar de modo: el tablero no debe saltar bajo el dedo. */
+.modos-mapa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  min-height: calc(var(--control) + 2px);
+}
+
+.colores {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.colores button {
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 2px solid var(--fondo);
+  border-radius: 50%;
+}
+
+.colores button[aria-pressed='true'] {
+  outline: 2px solid var(--acento);
+}
+
+/* ── El tablero ─────────────────────────────────────────────────────────── */
+
+.tablero {
+  position: relative;
+  width: 100%;
+  /*
+   * Que quepa en una pantalla: sin tope, un mapa de pocas casillas ocupaba dos pantallas de
+   * alto y echaba fuera el orden de iniciativa. Se acota el ancho, no el alto, para que la
+   * proporción no se rompa.
+   */
+  max-width: min(100%, calc(70vh * var(--columnas) / var(--filas)));
+  aspect-ratio: var(--columnas) / var(--filas);
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--fondo-2);
+  box-shadow: 0 0 0 1px var(--borde);
+  /* Sin esto, arrastrar una ficha con el dedo desplaza la página en vez de moverla. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Salvo pintando, el dedo sobre una casilla vacía baja la página o recorre el mapa ampliado. */
+.tablero:not(.del-master),
+.tablero.modo-mover {
+  touch-action: pan-x pan-y;
+}
+
+.marco-tablero.ampliado {
+  max-height: 72vh;
+  max-height: 72dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ampliado > .tablero {
+  width: calc(var(--columnas) * 3.2rem);
+  max-width: none;
+}
+
+.accion.ampliar {
+  display: flex;
+  margin: 0.4rem 0 0 auto;
+}
+
+/*
+ * `fill` y no `contain`: las casillas tienen que ser cuadradas y el número de filas se
+ * redondea, así que la proporción casi nunca coincide al milímetro. Estirar el mapa un 2 % no
+ * se nota; unas franjas negras, sí.
+ */
+.tablero > .fondo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  -webkit-user-drag: none;
+}
+
+/* La cuadrícula, pintada con un degradado repetido: nada de mil elementos. */
+.cuadricula {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--texto) 24%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--texto) 24%, transparent) 1px, transparent 1px);
+  background-size: calc(100% / var(--columnas)) calc(100% / var(--filas));
+  pointer-events: none;
+}
+
+.casilla,
+.cosa,
+.peon {
+  position: absolute;
+  left: calc(100% / var(--columnas) * var(--x));
+  top: calc(100% / var(--filas) * var(--y));
+  width: calc(100% / var(--columnas) * var(--ancho, 1));
+  height: calc(100% / var(--filas) * var(--alto, 1));
+}
+
+.casilla {
+  pointer-events: none;
+}
+
+.casilla.marcada {
+  opacity: 0.36;
+}
+
+/* Para el jugador la niebla es opaca. Para el máster, un velo: tiene que ver qué tapa. */
+.casilla.niebla {
+  background: #05060a;
+  opacity: 0.97;
+}
+
+.del-master .casilla.niebla {
+  opacity: 0.7;
+}
+
+/* El camino, a puntos: lo que se cuenta son casillas. */
+.casilla.rastro {
+  display: grid;
+  place-items: center;
+}
+
+.casilla.rastro::after {
+  content: '';
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px #0008;
+}
+
+/* La cuenta, pegada al dedo. No cabe en una casilla, así que se sale de ella. */
+.casilla.recorrido {
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  z-index: 5;
+}
+
+.casilla.recorrido > span {
+  translate: 0 -150%;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  box-shadow: var(--sombra);
+  color: var(--titulo);
+  font-weight: var(--peso-fuerte);
+  white-space: nowrap;
+}
+
+/* ── Fichas y cosas ─────────────────────────────────────────────────────── */
+
+.cosa,
+.peon {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* El emoji hereda la transparencia del color del texto: siempre opaco. */
+  color: #fff;
+  cursor: default;
+  transition: left 0.12s ease, top 0.12s ease;
+  /* Lo de dentro se mide con la casilla: el mismo barril vale para 6 columnas y para 40. */
+  container-type: size;
+}
+
+/* Las cosas van debajo de la gente: un barril no puede tapar a quien le toca. */
+.cosa {
+  z-index: 1;
+}
+
+.peon {
+  z-index: 2;
+}
+
+.modo-mover .cosa,
+.peon.se-mueve {
+  cursor: grab;
+}
+
+/* Lo que se arrastra se queda con el gesto, aunque el resto del mapa deje bajar la página. */
+.peon.se-mueve,
+.modo-mover .cosa {
+  touch-action: none;
+}
+
+.modo-cosas .cosa {
+  cursor: not-allowed;
+}
+
+.cosa.cogida,
+.peon.cogida {
+  z-index: 3;
+  cursor: grabbing;
+  transition: none;
+}
+
+.cosa > .emoji {
+  display: grid;
+  place-items: center;
+  font-size: 76cqmin;
+  line-height: 1;
+}
+
+.cosa > img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+
+.cosa.mirada {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+/* Una cosa rota sigue en su sitio, apagada y tachada. */
+.cosa.rota > :is(.emoji, img) {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.cosa.rota::after {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.5px), #f4524d calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.5px), #f4524d calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+  pointer-events: none;
+}
+
+/*
+ * El disco deja ver la cuadrícula por debajo. El color del borde dice de qué bando es, que es
+ * lo primero que hay que distinguir en un mapa con ocho fichas.
+ */
+.peon > :is(img, .iniciales) {
+  --aro: max(2px, 7cqmin);
+  width: 86%;
+  height: 86%;
+  border: var(--aro) solid var(--bando);
+  border-radius: 50%;
+  background: var(--panel-alto);
+  box-shadow: 0 1px 5px #000a;
+}
+
+.peon > img {
+  object-fit: cover;
+  object-position: 50% 18%;
+  -webkit-user-drag: none;
+}
+
+.peon > .iniciales {
+  display: grid;
+  place-items: center;
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 40cqmin;
+  line-height: 1;
+}
+
+.peon.personaje {
+  --bando: var(--acento);
+}
+
+.peon.enemigo {
+  --bando: var(--vida);
+}
+
+.peon.mio > :is(img, .iniciales) {
+  --aro: max(3px, 11cqmin);
+}
+
+/* A quien le toca, un aro más por fuera. Se ve junto al de «ésta es la tuya». */
+.peon.actua > :is(img, .iniciales) {
+  box-shadow: 0 0 0 max(2px, 5cqmin) #0009, 0 0 0 max(4px, 12cqmin) #fff;
+}
+
+.cosa.bajo-niebla,
+.peon.bajo-niebla {
+  opacity: 0.55;
+}
+
+/* El nombre sólo al señalar: doce a la vez tapan el mapa. */
+.cosa > .nombre,
+.peon > .nombre {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 4;
+  translate: -50% -0.1rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  color: var(--texto);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+:is(.cosa, .peon):is(:hover, :focus-visible, .cogida) {
+  z-index: 4;
+}
+
+:is(.cosa, .peon):is(:hover, :focus-visible) > .nombre {
+  opacity: 1;
+}
+
+/* Al pintar o al poner cosas, lo que hay encima no estorba. */
+.modo-niebla,
+.modo-marcar {
+  cursor: crosshair;
+}
+
+.modo-cosas {
+  cursor: copy;
+}
+
+:is(.modo-niebla, .modo-marcar) :is(.cosa, .peon),
+.modo-cosas .peon {
+  pointer-events: none;
+}
+
+/* ── Qué se pone ────────────────────────────────────────────────────────── */
+
+.paleta {
+  padding: 0.8rem 0.9rem 1rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+}
+
+.cacharros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
+  gap: 0.25rem;
+}
+
+.cacharros button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.45rem 0.2rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: var(--radio);
+  background: none;
+}
+
+.cacharros button > span {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.cacharros img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.cacharros small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--texto-tenue);
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.cacharros button:hover {
+  background: var(--panel-alto);
+}
+
+.cacharros button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--panel-alto);
+}
+
+.cacharros button[aria-pressed='true'] small {
+  color: var(--titulo);
+}
+
+.cosa-ficha {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--borde);
+}
+
+.cosa-ficha > header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.cosa-ficha > header > div {
+  flex: 1;
+}
+
+.cosa-ficha > header > img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+}
+
+.cosa-ficha > header > .emoji {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+@media (max-width: 44rem) {
+  /* El mapa llega a los bordes: cada milímetro cuenta para acertar en una casilla. */
+  .tablero {
+    left: 50%;
+    width: min(100% + 2 * var(--margen), 70vh * var(--columnas) / var(--filas));
+    max-width: none;
+    margin-inline: 0;
+    translate: -50% 0;
+  }
+
+  .marco-tablero.ampliado {
+    margin-inline: calc(var(--margen) * -1);
+  }
+
+  .ampliado > .tablero {
+    left: 0;
+    width: calc(var(--columnas) * 3.2rem);
+    translate: none;
+  }
+
+  .modos-mapa .segmentos {
+    width: 100%;
+  }
+
+  .modos-mapa > .accion.callada {
+    margin-left: -0.6em;
+  }
+
+  .modos-mapa .segmentos button {
+    flex: 1 1 0;
+    padding-inline: 0.3rem;
+  }
+
+  .cacharros {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

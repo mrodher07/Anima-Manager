@@ -16,6 +16,8 @@
  */
 
 import { crearLibro, leerLibro, ErrorExcel, type Celda, type Hoja } from './xlsx';
+
+export { ErrorExcel };
 import {
   bolsaDe,
   contenidoPropioDe,

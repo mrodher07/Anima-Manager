@@ -1,0 +1,169 @@
+/*
+ * Los cuatro temas.
+ *
+ * Un tema es un bloque de variables: colores, letras y dos o tres detalles de forma. La
+ * disposición de las pantallas es la misma en todos. Los colores que no son de adorno —vida,
+ * cansancio, zeón, ki y psíquica— significan lo mismo en los cuatro, y fuera de eso la
+ * interfaz no usa color: si algo está en rojo, es que se está perdiendo sangre.
+ *
+ * El primero es el de casa y vive también en `:root`; los demás lo pisan. Valen en cualquier
+ * elemento, no sólo en la raíz: así las muestras de Ajustes se pintan con el tema de verdad.
+ * `temas.test.ts` comprueba que ninguno se deja una variable y que todo se lee.
+ */
+
+/* Oscuro: la tinta azul y el hueso del icono. */
+:root,
+[data-tema='oscuro'] {
+  --fondo: #0e1824;
+  --fondo-2: #08111c;
+  --panel: #15212f;
+  --panel-alto: #1f2e3f;
+  --borde: #435468;
+  --borde-campo: #6d7984;
+  --borde-suave: #273545;
+  --texto: #ece6d8;
+  --texto-tenue: #bcb7ab;
+  --texto-debil: #8c99a4;
+  --titulo: #f4ecdd;
+  --acento: #e8dbc1;
+  --acento-vivo: #faf3e5;
+  --sobre-acento: #0b1724;
+  --vida: #f6706a;
+  --cansancio: #e6b463;
+  --zeon: #a8a5f6;
+  --ki: #6fcfac;
+  --psique: #eb91c5;
+  --tinte-vida: #f6706a26;
+  --tinte-aviso: #e6b4631f;
+  --tinte-bien: #6fcfac1f;
+  --velo: #040a12c9;
+  --sombra: 0 1.2rem 3rem -0.6rem #02070e, 0 0 0 1px #435468;
+  --letra-titulo: 'Eczar', Georgia, 'Times New Roman', serif;
+  --letra-cifra: 'Eczar', Georgia, 'Times New Roman', serif;
+  --letra-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --peso-titulo: 500;
+  --peso-cifra: 500;
+  --peso-texto: 500;
+  --peso-fuerte: 800;
+  --escala: 106.25%;
+  --radio: 3px;
+  --filete: 1px solid var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12z'/%3E%3C/svg%3E");
+}
+
+/* Claro: la misma hoja a pleno sol. El papel es gris frío, nunca blanco. */
+[data-tema='claro'] {
+  --fondo: #dbe1e4;
+  --fondo-2: #e6eaed;
+  --panel: #e2e7ea;
+  --panel-alto: #e9ecef;
+  --borde: #94a0ac;
+  --borde-campo: #73808d;
+  --borde-suave: #bec7cd;
+  --texto: #233040;
+  --texto-tenue: #3d4a5a;
+  --texto-debil: #525c6a;
+  --titulo: #122032;
+  --acento: #1a2c44;
+  --acento-vivo: #2a415f;
+  --sobre-acento: #f0ece4;
+  --vida: #b32322;
+  --cansancio: #81510c;
+  --zeon: #5442b2;
+  --ki: #14654d;
+  --psique: #9e2a76;
+  --tinte-vida: #b323221c;
+  --tinte-aviso: #81510c1c;
+  --tinte-bien: #14654d1a;
+  --velo: #1a26368a;
+  --sombra: 0 1.2rem 3rem -0.8rem #23304080, 0 0 0 1px #94a0ac;
+  --letra-titulo: 'Eczar', Georgia, 'Times New Roman', serif;
+  --letra-cifra: 'Eczar', Georgia, 'Times New Roman', serif;
+  --letra-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --peso-titulo: 600;
+  --peso-cifra: 600;
+  --peso-texto: 500;
+  --peso-fuerte: 800;
+  --escala: 106.25%;
+  --radio: 3px;
+  --filete: 1px solid var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12z'/%3E%3C/svg%3E");
+}
+
+/* Steampunk: chapa esmaltada en verde de máquina, filete doble de latón y letra de placa. */
+[data-tema='steampunk'] {
+  --fondo: #0b1d18;
+  --fondo-2: #061510;
+  --panel: #112720;
+  --panel-alto: #1b352c;
+  --borde: #7b663e;
+  --borde-campo: #8b7852;
+  --borde-suave: #32422e;
+  --texto: #eee6cf;
+  --texto-tenue: #c1bba3;
+  --texto-debil: #979d88;
+  --titulo: #ebc984;
+  --acento: #ddb466;
+  --acento-vivo: #f2d086;
+  --sobre-acento: #061a14;
+  --vida: #f3715a;
+  --cansancio: #e3c566;
+  --zeon: #a7a9ef;
+  --ki: #6cd1d1;
+  --psique: #f493aa;
+  --tinte-vida: #f3715a26;
+  --tinte-aviso: #e3c5661f;
+  --tinte-bien: #6cd1d11f;
+  --velo: #03100cc9;
+  --sombra: 0 1.2rem 3rem -0.6rem #020a07, 0 0 0 1px #7b663e, 0 0 0 4px #112720, 0 0 0 5px #7b663e;
+  --letra-titulo: 'Besley', 'Rockwell', Georgia, serif;
+  --letra-cifra: 'Besley', 'Rockwell', Georgia, serif;
+  --letra-texto: 'Libre Franklin', 'Franklin Gothic Medium', system-ui, sans-serif;
+  --peso-titulo: 600;
+  --peso-cifra: 500;
+  --peso-texto: 400;
+  --peso-fuerte: 700;
+  --escala: 95%;
+  --radio: 1px;
+  --filete: 3px double var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3C/svg%3E");
+}
+
+/* Medieval: pergamino, tinta de hierro, rúbricas en minio y botones en lapislázuli. */
+[data-tema='medieval'] {
+  --fondo: #e7dbc0;
+  --fondo-2: #eee4cc;
+  --panel: #ece1c8;
+  --panel-alto: #efe6cf;
+  --borde: #9f805a;
+  --borde-campo: #937653;
+  --borde-suave: #cdb994;
+  --texto: #3f2b21;
+  --texto-tenue: #5b4333;
+  --texto-debil: #6e533e;
+  --titulo: #a12915;
+  --acento: #244686;
+  --acento-vivo: #3159a4;
+  --sobre-acento: #f4ecd8;
+  --vida: #a21720;
+  --cansancio: #7e4e0b;
+  --zeon: #5b3a9b;
+  --ki: #215f48;
+  --psique: #972767;
+  --tinte-vida: #a2172021;
+  --tinte-aviso: #7e4e0b21;
+  --tinte-bien: #215f481c;
+  --velo: #3f2b218f;
+  --sombra: 0 1.2rem 3rem -0.8rem #3f2b2199, 0 0 0 1px #9f805a;
+  --letra-titulo: 'Grenze Gotisch', 'Alegreya', Georgia, serif;
+  --letra-cifra: 'Alegreya', Georgia, serif;
+  --letra-texto: 'Alegreya', Georgia, serif;
+  --peso-titulo: 500;
+  --peso-cifra: 600;
+  --peso-texto: 450;
+  --peso-fuerte: 750;
+  --escala: 106.25%;
+  --radio: 0px;
+  --filete: 1px solid var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l11 11-11 11L1 12z'/%3E%3C/svg%3E");
+}

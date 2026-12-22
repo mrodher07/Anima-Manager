@@ -43,10 +43,23 @@ export function cliente(): SupabaseClient | null {
         persistSession: true,
         autoRefreshToken: true,
       },
+      /*
+       * Sin los reintentos de la librería, que esperan hasta siete segundos por consulta: con
+       * la wifi caída, la aplicación se tiraba casi un minuto «sincronizando» antes de
+       * reconocer que no podía. Insistir ya insiste `cuenta.ts`, y sin dejar a nadie esperando.
+       */
+      db: { retry: false },
     });
   }
   return instancia;
 }
+
+/**
+ * Si un fallo es de la conexión y no del servidor. Cada navegador lo cuenta a su manera: el
+ * segundo es Firefox y el tercero, Safari y la aplicación de escritorio en Mac y Linux.
+ */
+export const esDeRed = (mensaje: string): boolean =>
+  /failed to fetch|networkerror|load failed|fetch failed/i.test(mensaje);
 
 /**
  * Mensaje para la interfaz cuando alguien intenta usar la nube sin haberla configurado.

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { EntradaTabla } from '../datos/tipos';
+import type { Caracteristica } from '../motor/personaje';
 import {
   BONOS_POR_NIVEL,
   SHEELE_VACIA,
@@ -10,25 +12,12 @@ import {
   type SenorDeLaSheele,
   type TipoSheele,
 } from '../motor/sheele';
-import type { EntradaTabla } from '../datos/tipos';
-import { Ayuda, Seccion } from './Seccion';
-
-const etiqueta = {
-  fontSize: '0.68rem',
-  letterSpacing: '0.11em',
-  textTransform: 'uppercase',
-  color: 'var(--texto-debil)',
-} as const;
-
-function Cuenta({ titulo, valor, sufijo }: { titulo: string; valor: string | number; sufijo?: string }) {
-  return (
-    <div className="recurso">
-      <span>{titulo}</span>
-      <strong>{valor}</strong>
-      {sufijo && <span className="sufijo">{sufijo}</span>}
-    </div>
-  );
-}
+import { Dato } from './Dato';
+import { Icono } from './Icono';
+import { NOMBRE_CARACTERISTICA } from './nombres';
+import { CampoNumero } from './Numero';
+import { Ayuda, Seccion, cuenta } from './Seccion';
+import { Selector } from './Selector';
 
 interface Props {
   elecciones: EleccionesSheele;
@@ -40,6 +29,42 @@ interface Props {
   mejoras: EntradaTabla[];
   actDelSenor: number;
   onCambiar: (e: EleccionesSheele) => void;
+}
+
+/** Las mejoras que sirven para cualquier Sheele; las demás son del elemento de cada una. */
+const GENERALES = ['ESOTÉRICAS', 'FORMA DE ALMA', 'MAGIA', 'POTENCIACIÓN'];
+
+/** Una cosa que sube y baja de uno en uno, con lo que lleva subido. */
+function Subible({
+  nombre,
+  valor,
+  nota,
+  onSubir,
+  onBajar,
+}: {
+  nombre: string;
+  valor: number;
+  nota?: string;
+  onSubir: () => void;
+  onBajar?: () => void;
+}) {
+  return (
+    <li>
+      <span>
+        {nombre}
+        {nota && <small>{nota}</small>}
+      </span>
+      <span className="cifra">{valor}</span>
+      <span className="pasador corto">
+        <button type="button" aria-label={`Bajar ${nombre}`} disabled={!onBajar} onClick={onBajar}>
+          <Icono nombre="menos" />
+        </button>
+        <button type="button" aria-label={`Subir ${nombre}`} onClick={onSubir}>
+          <Icono nombre="mas" />
+        </button>
+      </span>
+    </li>
+  );
 }
 
 export function EditorSheele({
@@ -59,291 +84,155 @@ export function EditorSheele({
   const ficha = calcularSheele(e, tipo, senor, habilidadesDelSenor);
   const pot = potenciacionMistica(zeonPotenciacion, senor.controlar, e.formaDeAlma);
   const act = cederACT(actDelSenor, actCedido);
+  const suyas = e.mejoras ?? [];
 
   const set = (cambios: Partial<EleccionesSheele>) => onCambiar({ ...e, ...cambios });
+  const mover = (campo: 'subidasCaracteristica' | 'bonosHabilidad', clave: string, cuanto: number) =>
+    set({ [campo]: { ...e[campo], [clave]: Math.max((e[campo][clave] ?? 0) + cuanto, 0) } });
 
-  const subir = (c: string, delta: number) =>
-    set({
-      subidasCaracteristica: {
-        ...e.subidasCaracteristica,
-        [c]: Math.max((e.subidasCaracteristica[c] ?? 0) + delta, 0),
-      },
-    });
-
-  const bonificar = (h: string, delta: number) =>
-    set({
-      bonosHabilidad: {
-        ...e.bonosHabilidad,
-        [h]: Math.max((e.bonosHabilidad[h] ?? 0) + delta, 0),
-      },
-    });
-
-  // Las mejoras que sirven para cualquier Sheele, más las de su propio elemento.
-  const GENERALES = ['ESOTÉRICAS', 'FORMA DE ALMA', 'MAGIA', 'POTENCIACIÓN'];
-  const suGrupo = (e.tipo || '').toUpperCase();
   const disponibles = mejoras.filter((m) => {
     const g = String(m.grupo ?? '').toUpperCase();
-    return GENERALES.includes(g) || g === suGrupo;
+    return GENERALES.includes(g) || g === (e.tipo || '').toUpperCase();
   });
-
-  const marcarMejora = (nombre: string) => {
-    const actuales = e.mejoras ?? [];
-    set({
-      mejoras: actuales.includes(nombre)
-        ? actuales.filter((x) => x !== nombre)
-        : [...actuales, nombre],
-    });
-  };
+  const conValor = (v: unknown) => v !== undefined && v !== null && v !== '' && v !== '-';
 
   return (
-    <>
-      <Seccion
-        titulo="Sheele · Espíritu del Alma"
-        resumen={e.tipo || 'sin Sheele'}
-        abierta={Boolean(e.tipo)}
-        ayuda={
-          <>
-            Una Sheele <strong>no se calcula como una criatura normal</strong>: no tiene PD ni
-            desarrolla habilidades, y casi todos sus valores salen de su señor. Sus PV son el
-            doble de tu presencia, su turno el tuyo desarmado, y comparte tus resistencias.
-          </>
-        }
-      >
-
-        <div className="rejilla">
-          <div className="campo">
-            <label htmlFor="sheele-tipo">Tipo</label>
-            <select id="sheele-tipo" value={e.tipo} onChange={(ev) => set({ tipo: ev.target.value })}>
-              <option value="">Sin Sheele</option>
-              {tipos.map((t) => (
-                <option key={t.tipo} value={t.tipo}>
-                  {t.tipo} — {t.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+    <Seccion
+      titulo="Sheele"
+      resumen={e.tipo || 'sin Sheele'}
+      abierta={Boolean(e.tipo)}
+      ayuda={
+        <>
+          Una Sheele, o Espíritu del Alma, <strong>no se calcula como una criatura normal</strong>: no tiene PD ni
+          desarrolla habilidades, y casi todos sus valores salen de su señor. Sus PV son el doble de tu presencia, su
+          turno el tuyo desarmado, y comparte tus resistencias.
+        </>
+      }
+    >
+      <div className="rejilla">
+        <div className="campo">
+          <label htmlFor="sheele-tipo">Tipo</label>
+          <select id="sheele-tipo" value={e.tipo} onChange={(ev) => set({ tipo: ev.target.value })}>
+            <option value="">Sin Sheele</option>
+            {tipos.map((t) => <option key={t.tipo} value={t.tipo}>{t.tipo}, {t.nombre}</option>)}
+          </select>
+          {!e.tipo && (
+            <small>
+              Con un D100: {TIPO_POR_TIRADA.map((f) => `${f.desde}-${f.hasta} ${f.tipo}`).join(', ')}.
+            </small>
+          )}
         </div>
-
-        {!e.tipo ? (
-          <div className="desplazable">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tirada</th>
-                  <th>Sheele</th>
-                </tr>
-              </thead>
-              <tbody>
-                {TIPO_POR_TIRADA.map((f) => (
-                  <tr key={f.tipo}>
-                    <td className="num">
-                      {f.desde}-{f.hasta}
-                    </td>
-                    <td>{f.tipo}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <>
-            <div className="recursos tira">
-              <Cuenta titulo="Puntos de Vida" valor={ficha.puntosVida} sufijo="doble de tu presencia" />
-              <Cuenta titulo="Turno" valor={ficha.turno} sufijo="el tuyo desarmado" />
-              <Cuenta
-                titulo="Proyección Mágica"
-                valor={ficha.proyeccionMagica}
-                sufijo="doble de tu presencia base, sin DES"
-              />
-              <Cuenta
-                titulo="Bonos de +10"
-                valor={`${ficha.bonosRepartidos} / ${ficha.bonosDisponibles}`}
-                sufijo={`${BONOS_POR_NIVEL} por nivel tuyo`}
-              />
-            </div>
-
-            <label style={etiqueta}>Resistencias · las mismas que las tuyas</label>
-            <p style={{ marginTop: 2 }}>
-              {Object.entries(ficha.resistencias)
-                .map(([k, v]) => `${k} ${v}`)
-                .join(' · ')}
-            </p>
-
-            {ficha.avisos.length > 0 && (
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
-                {ficha.avisos.map((a) => (
-                  <li key={a} className="aviso">
-                    {a}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </Seccion>
+      </div>
 
       {e.tipo && (
         <>
-          <section className="panel" style={{ marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Características</h3>
-            <Ayuda>
-              Las de su elemento. Cada vez que <em>tú</em> subes de nivel puedes sumarle +1 a
-              una: una por nivel, no una cada dos.
-            </Ayuda>
-            <div className="desplazable">
-              <table>
-                <tbody>
-                  {Object.entries(ficha.caracteristicas).map(([c, v]) => (
-                    <tr key={c}>
-                      <td>{c}</td>
-                      <td className="num">
-                        <strong>{v}</strong>
-                      </td>
-                      <td className="num">
-                        <small style={{ color: 'var(--texto-debil)' }}>
-                          {e.subidasCaracteristica[c] ? `+${e.subidasCaracteristica[c]}` : ''}
-                        </small>
-                      </td>
-                      <td>
-                        <button className="accion" onClick={() => subir(c, 1)}>
-                          +1
-                        </button>{' '}
-                        <button className="accion" onClick={() => subir(c, -1)}>
-                          −1
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <div className="fila-datos">
+            <Dato nombre="Puntos de Vida" valor={ficha.puntosVida} nota="doble de tu presencia" />
+            <Dato nombre="Turno" valor={ficha.turno} nota="el tuyo desarmado" />
+            <Dato nombre="Proyección Mágica" valor={ficha.proyeccionMagica} nota="doble de tu presencia base" />
+            {Object.entries(ficha.resistencias).map(([k, v]) => <Dato key={k} nombre={k} valor={v} nota="la tuya" />)}
+          </div>
+          {ficha.avisos.length > 0 && (
+            <ul className="aviso">{ficha.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+          )}
 
-          <section className="panel" style={{ marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Habilidades secundarias</h3>
-            <Ayuda>
-              Nunca suman el bono de característica, y ninguna basada en el conocimiento puede
-              pasar de lo que tú sepas en esa misma habilidad.
-            </Ayuda>
-            <div className="desplazable">
-              <table>
-                <tbody>
-                  {Object.entries(ficha.habilidades).map(([h, v]) => (
-                    <tr key={h}>
-                      <td>{h}</td>
-                      <td className="num">
-                        <strong>{v}</strong>
-                      </td>
-                      <td className="num">
-                        <small style={{ color: 'var(--texto-debil)' }}>
-                          {e.bonosHabilidad[h] ? `${e.bonosHabilidad[h]} × +10` : ''}
-                        </small>
-                      </td>
-                      <td>
-                        <button className="accion" onClick={() => bonificar(h, 1)}>
-                          +10
-                        </button>{' '}
-                        <button className="accion" onClick={() => bonificar(h, -1)}>
-                          −10
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="columnas anchas">
+            <div>
+              <h3>Características</h3>
+              <Ayuda>
+                Las de su elemento. Cada vez que <em>tú</em> subes de nivel puedes sumarle +1 a una: una por nivel, no
+                una cada dos.
+              </Ayuda>
+              <ul className="subibles">
+                {Object.entries(ficha.caracteristicas).map(([c, v]) => (
+                  <Subible
+                    key={c}
+                    nombre={NOMBRE_CARACTERISTICA[c as Caracteristica] ?? c}
+                    valor={v}
+                    nota={e.subidasCaracteristica[c] ? `+${e.subidasCaracteristica[c]} de tus niveles` : undefined}
+                    onSubir={() => mover('subidasCaracteristica', c, 1)}
+                    onBajar={e.subidasCaracteristica[c] ? () => mover('subidasCaracteristica', c, -1) : undefined}
+                  />
+                ))}
+              </ul>
             </div>
-          </section>
-
-          <section className="panel" style={{ marginBottom: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Mejoras</h3>
-            <Ayuda>
-              Las de Esotéricas, Forma de Alma, Magia y Potenciación valen para cualquier
-              Sheele; las demás sólo para las de su elemento. {disponibles.length} disponibles
-              para una de {e.tipo}.
-            </Ayuda>
-            <div style={{ display: 'grid', gap: 2 }}>
-              {disponibles.map((m) => {
-                const nombre = String(m.mejora ?? '');
-                const elegida = (e.mejoras ?? []).includes(nombre);
-                return (
-                  <label className="opcion" key={`${m.grupo}-${nombre}`}>
-                    <input type="checkbox" checked={elegida} onChange={() => marcarMejora(nombre)} />
-                    <span>
-                      {nombre}
-                      <small style={{ display: 'block', color: 'var(--texto-debil)' }}>
-                        {String(m.grupo ?? '')}
-                        {m.zeon && m.zeon !== '-' ? ` · Zeon ${m.zeon}` : ''}
-                        {m.proyeccion && m.proyeccion !== '-' ? ` · Proyección ${m.proyeccion}` : ''}
-                        {m.dano && m.dano !== '-' ? ` · Daño ${m.dano}` : ''}
-                        {m.efecto ? ` · ${m.efecto}` : ''}
-                      </small>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="panel">
-            <h3 style={{ marginTop: 0 }}>En la mesa</h3>
-            <label className="opcion" style={{ marginBottom: 10 }}>
-              <input
-                type="checkbox"
-                checked={Boolean(e.formaDeAlma)}
-                onChange={() => set({ formaDeAlma: !e.formaDeAlma })}
-              />
-              <span>
-                Está en Forma de Alma{' '}
-                <span style={{ color: 'var(--texto-debil)' }}>
-                  (la Potenciación Mística le rinde la mitad)
-                </span>
-              </span>
-            </label>
-
-            <div className="rejilla">
-              <div className="campo">
-                <label htmlFor="sheele-zeon">Zeon en Potenciación Mística</label>
-                <input
-                  id="sheele-zeon"
-                  type="number"
-                  min={0}
-                  value={zeonPotenciacion}
-                  onChange={(ev) => setZeonPotenciacion(Number(ev.target.value) || 0)}
-                />
-              </div>
-              <div className="campo">
-                <label htmlFor="sheele-act">ACT que le cedes</label>
-                <input
-                  id="sheele-act"
-                  type="number"
-                  min={0}
-                  value={actCedido}
-                  onChange={(ev) => setActCedido(Number(ev.target.value) || 0)}
-                />
-              </div>
-            </div>
-
-            <div className="recursos tira">
-              <Cuenta
-                titulo="Bono a su acción"
-                valor={`+${pot.bono}`}
-                sufijo={`tope ${pot.tope} por Controlar ${senor.controlar}`}
-              />
-              <Cuenta titulo="Tu ACT" valor={act.senor} sufijo={`de ${actDelSenor}`} />
-              <Cuenta titulo="ACT de la Sheele" valor={act.sheele} sufijo="acumula por su cuenta" />
-            </div>
-            {pot.avisos.map((a) => (
-              <p key={a} style={{ color: 'var(--texto-debil)', fontSize: '0.82rem', margin: '4px 0 0' }}>
-                {a}
+            <div>
+              <h3>Secundarias</h3>
+              <p className="tenue menor">
+                Bonos de +10: {ficha.bonosRepartidos} de {ficha.bonosDisponibles}, a {BONOS_POR_NIVEL} por nivel tuyo.
               </p>
-            ))}
-            <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginBottom: 0 }}>
-              Es la Sheele quien lanza el conjuro, así que usa su propia Proyección Mágica y
-              sólo puede lanzar lo que ella conozca, aunque tú sepas más.
-            </p>
-          </section>
+              <Ayuda>
+                Nunca suman el bono de característica, y ninguna basada en el conocimiento puede pasar de lo que tú
+                sepas en esa misma habilidad.
+              </Ayuda>
+              <ul className="subibles">
+                {Object.entries(ficha.habilidades).map(([h, v]) => (
+                  <Subible
+                    key={h}
+                    nombre={h}
+                    valor={v}
+                    nota={e.bonosHabilidad[h] ? cuenta(e.bonosHabilidad[h], 'bono', 'bonos') : undefined}
+                    onSubir={() => mover('bonosHabilidad', h, 1)}
+                    onBajar={e.bonosHabilidad[h] ? () => mover('bonosHabilidad', h, -1) : undefined}
+                  />
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <h3>Mejoras</h3>
+          <Selector
+            opciones={disponibles}
+            claveDe={(m) => String(m.mejora ?? '')}
+            grupoDe={(m) => String(m.grupo ?? '')}
+            detalleDe={(m) => (conValor(m.zeon) ? `${m.zeon} Zeón` : '')}
+            explicaDe={(m) =>
+              [
+                conValor(m.proyeccion) ? `Proyección ${m.proyeccion}` : '',
+                conValor(m.dano) ? `Daño ${m.dano}` : '',
+                m.efecto ? String(m.efecto) : '',
+              ].filter(Boolean).join('. ') || undefined
+            }
+            seleccionadas={suyas}
+            onCambiar={(v) => set({ mejoras: v })}
+            etiquetaBusqueda="Buscar mejora"
+          />
+
+          <h3>En la mesa</h3>
+          <label className="opcion">
+            <input type="checkbox" checked={Boolean(e.formaDeAlma)} onChange={() => set({ formaDeAlma: !e.formaDeAlma })} />
+            <span>
+              Está en Forma de Alma
+              <small>La Potenciación Mística le rinde la mitad.</small>
+            </span>
+          </label>
+          <div className="rejilla">
+            <CampoNumero
+              id="sheele-zeon"
+              etiqueta="Zeón en Potenciación Mística"
+              nota={`+${pot.bono} a su acción, con tope ${pot.tope} por Controlar ${senor.controlar}`}
+              min={0}
+              step={10}
+              valor={zeonPotenciacion}
+              onCambiar={setZeonPotenciacion}
+            />
+            <CampoNumero
+              id="sheele-act"
+              etiqueta="ACT que le cedes"
+              nota={`Tú acumulas ${act.senor} y ella ${act.sheele}`}
+              min={0}
+              max={actDelSenor}
+              valor={actCedido}
+              onCambiar={setActCedido}
+            />
+          </div>
+          {pot.avisos.map((a) => <p key={a} className="menor tenue">{a}</p>)}
+          <p className="menor debil">
+            Es la Sheele quien lanza el conjuro, así que usa su propia Proyección Mágica y sólo puede lanzar lo que ella
+            conozca, aunque tú sepas más.
+          </p>
         </>
       )}
-    </>
+    </Seccion>
   );
 }

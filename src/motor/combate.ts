@@ -474,6 +474,11 @@ export interface Atacante {
   suerte?: Suerte;
   /** Bono al nivel del crítico que dan artes marciales, técnicas o puntos vitales. */
   bonoCritico?: number;
+  /**
+   * El total que ya ha cantado quien ataca. Con él no se tira su dado: es lo que pasa cuando
+   * el Director ataca con los suyos y al jugador sólo le toca defenderse.
+   */
+  totalCantado?: number;
 }
 
 export interface Defensor {
@@ -491,7 +496,20 @@ export interface Defensor {
   numeroDefensa?: number;
   /** Resistencia Física, para tirar contra el crítico. Sin ella sólo se da su nivel. */
   RF?: number;
+  /** El total que ya ha cantado quien se defiende, con todo lo suyo puesto. */
+  totalCantado?: number;
 }
+
+/**
+ * Cómo le llega el ataque a quien se defiende. Los números son los que sufre **él**, tanto si
+ * se defiende como si ataca mientras lo tienen así (`docs/REGLAS-DE-MESA.md`).
+ */
+export const SITUACIONES: readonly { clave: string; nombre: string; defensa: number; ataque: number }[] = [
+  { clave: 'frente', nombre: 'De frente', defensa: 0, ataque: 0 },
+  { clave: 'flanco', nombre: 'De flanco', defensa: -30, ataque: -10 },
+  { clave: 'espalda', nombre: 'Por la espalda', defensa: -80, ataque: -30 },
+  { clave: 'sorpresa', nombre: 'Por sorpresa', defensa: -90, ataque: 0 },
+];
 
 /** Lo que pasa después de un crítico. */
 export interface ResultadoCritico {
@@ -572,16 +590,26 @@ export function resolverAsalto(
   reglamento: Reglamento = REGLAMENTO_OFICIAL,
   azar: Aleatorio = azarReal,
 ): ResultadoAsalto {
-  const tiradaAtaque = tirarD100(
-    { habilidad: atacante.habilidadAtaque, suerte: atacante.suerte, reglamento }, azar);
-  const tiradaDefensa = tirarD100(
-    { habilidad: defensor.habilidadDefensa, suerte: defensor.suerte, reglamento }, azar);
+  // De un total cantado no se sabe el dado: sólo cuánto es.
+  const sinDado = (total: number): Tirada =>
+    ({ total, dados: [], abierta: false, pifia: false, nivelPifia: 0 });
+  const cantado = atacante.totalCantado;
+  const tiradaAtaque = cantado !== undefined
+    ? sinDado(cantado - atacante.habilidadAtaque)
+    : tirarD100({ habilidad: atacante.habilidadAtaque, suerte: atacante.suerte, reglamento }, azar);
+  const defensaCantada = defensor.totalCantado;
+  const tiradaDefensa = defensaCantada !== undefined
+    ? sinDado(defensaCantada - defensor.habilidadDefensa)
+    : tirarD100({ habilidad: defensor.habilidadDefensa, suerte: defensor.suerte, reglamento }, azar);
 
-  const penalizadorDefensa = reglamento.aplicar('defensaAdicional', {
-    numero: defensor.numeroDefensa ?? 1,
-  });
-  const totalAtaque = atacante.habilidadAtaque + (atacante.modificador ?? 0) + tiradaAtaque.total;
+  // Quien canta su defensa ya ha restado lo que le toque por defenderse más de una vez.
+  const penalizadorDefensa = defensaCantada !== undefined
+    ? 0
+    : reglamento.aplicar('defensaAdicional', { numero: defensor.numeroDefensa ?? 1 });
+  const totalAtaque =
+    cantado ?? atacante.habilidadAtaque + (atacante.modificador ?? 0) + tiradaAtaque.total;
   const totalDefensa =
+    defensaCantada ??
     defensor.habilidadDefensa + (defensor.modificador ?? 0) + penalizadorDefensa + tiradaDefensa.total;
   const resultado = totalAtaque - totalDefensa;
 
@@ -603,7 +631,7 @@ export function resolverAsalto(
       descripcion:
         `${atacante.nombre} pifia y falla sin remedio. ${defensor.nombre} puede contraatacar` +
         (bonoContraataque > 0 ? ` con +${bonoContraataque}` : '') +
-        (bonoContraataque > 80 ? '. Una pifia de más de 80 tiene consecuencias: las decide el Director.' : '.'),
+        (bonoContraataque > 80 ? '. Una pifia de más de 80 tiene consecuencias: las decide el máster.' : '.'),
     };
   }
 

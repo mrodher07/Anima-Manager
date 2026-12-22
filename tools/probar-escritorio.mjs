@@ -36,7 +36,7 @@ async function abrir() {
   caps.setBrowserName('wry');
   caps.set('tauri:options', { application: APP });
   const d = await new Builder().usingServer('http://127.0.0.1:4444/').withCapabilities(caps).build();
-  await d.wait(until.elementLocated(By.css('header')), 30000);
+  await d.wait(until.elementLocated(By.css('nav.carril')), 30000);
   return d;
 }
 const pulsar = async (d, texto, dentro = '') => {
@@ -70,16 +70,23 @@ const xdotool = (...a) => execFileSync('xdotool', a).toString().trim();
 let d = await abrir();
 try {
   console.log('== Arranque');
-  ok((await d.getTitle()) === 'Anima Manager', 'La ventana se llama Anima Manager');
+  ok(/Anima Manager$/.test(await d.getTitle()), 'La ventana se llama Anima Manager');
   // Lo que la CSP bloquee y los errores de JavaScript, desde aquí hasta el final.
   await d.executeScript(`window.__problemas = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__problemas.push('CSP: ' + e.violatedDirective + ' ' + e.blockedURI));
     window.addEventListener('error', (e) => window.__problemas.push('JS: ' + e.message));
     window.addEventListener('unhandledrejection', (e) => window.__problemas.push('Promesa: ' + e.reason));`);
-  const [hojas, cabecera, puente] = await d.executeScript(
-    "return [document.styleSheets.length, getComputedStyle(document.querySelector('header')).backgroundColor, typeof window.__TAURI_INTERNALS__]",
-  );
-  ok(hojas > 0 && cabecera !== 'rgba(0, 0, 0, 0)', 'Los estilos cargan con la CSP puesta');
+  const [hojas, tema, fondo, letra, puente] = await d.executeScript(`return [
+    document.styleSheets.length,
+    document.documentElement.dataset.tema,
+    getComputedStyle(document.body).backgroundColor,
+    [...document.fonts].filter((f) => f.status === 'loaded').length,
+    typeof window.__TAURI_INTERNALS__,
+  ]`);
+  ok(hojas > 0 && fondo !== 'rgba(0, 0, 0, 0)', 'Los estilos cargan con la CSP puesta');
+  // El tema lo pone un script suelto antes de pintar, y las letras van dentro del programa.
+  ok(tema === 'oscuro', 'El tema se pone antes de pintar');
+  ok(letra > 0, 'Las letras de la aplicación cargan, sin internet');
   ok(puente === 'object', 'La página ve el puente con Tauri');
   await foto(d, '1-inicio');
 
@@ -108,7 +115,7 @@ try {
   await elegir((await d.findElements(By.css('.campos-arma select')))[3], 'Saetas');
   await escribir(d, By.xpath("//div[label[normalize-space()='Calidad munición']]/input"), '5');
   await d.sleep(400);
-  const linea = await (await d.findElement(By.css('.regla p'))).getText();
+  const linea = await (await d.findElement(By.css('.cuentas-arma'))).getText();
   ok(/Daño 60/.test(linea), 'Ballesta con Saetas de calidad +5: daño 60, como la hoja');
   await foto(d, '2-equipo');
 

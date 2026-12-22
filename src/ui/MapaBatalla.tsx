@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Puntero } from 'react';
+import { listarImagenes, type ImagenInfo } from '../almacen/imagenes';
+import type { CosaMapa } from '../datos/tipos';
+import { actuando, type Combate, type Participante } from '../motor/combatePorTurnos';
 import {
   COLORES_MARCA,
-  COLUMNAS_MAXIMAS,
-  COLUMNAS_MINIMAS,
   ELEMENTOS_DE_SIEMPRE,
   MAPA_VACIO,
+  alDiaConPlantillas,
+  cambiarElemento,
   camino,
   casillaDesde,
   clave,
@@ -15,146 +18,52 @@ import {
   distancia,
   elementoEn,
   filasDe,
-  alDiaConPlantillas,
-  cambiarElemento,
-  fichaParaElMapa,
   moverElemento,
   nuevaCosa,
   quitarElemento,
   type Casilla,
   type CosaParaPoner,
-  type ElementoMapa,
-  type FichaDeCosa,
   type Mapa,
 } from '../motor/mapaBatalla';
-import type { CosaMapa } from '../datos/tipos';
-import type { Combate } from '../motor/combatePorTurnos';
-import { actuando } from '../motor/combatePorTurnos';
-import { listarImagenes, obtenerImagen, type ImagenInfo } from '../almacen/imagenes';
 import { nuevoId } from './estado';
-import { cliente } from '../nube/supabase';
-import { imagenRemota } from '../nube/imagenesNube';
-
-/**
- * Una imagen para enseñar: la de este aparato si está, y si no, la del servidor.
- *
- * Lo segundo es lo normal en la pantalla de un jugador: el mapa lo subió el máster y los
- * retratos, cada uno el suyo.
- */
-async function buscarImagen(
-  id: string,
-): Promise<{ url: string; local: boolean; anchura: number; altura: number } | null> {
-  const img = await obtenerImagen(id);
-  if (img) return { url: URL.createObjectURL(img.datos), local: true, anchura: img.anchura, altura: img.altura };
-  const supa = cliente();
-  const remota = supa ? await imagenRemota(supa, id) : null;
-  return remota ? { ...remota, local: false } : null;
-}
+import { Icono } from './Icono';
+import { useImagen, useImagenes } from './imagenes';
+import { FichaDeCosa } from './mapa/FichaDeCosa';
+import { MandosMapa, type Modo } from './mapa/MandosMapa';
 
 interface Props {
   combate: Combate;
   campanaId: string | null;
-  /** El máster: mueve todo, pinta niebla y marcas. */
+  /** El máster: mueve todo, tapa, marca y pone cosas. */
   editable: boolean;
-  /** Para marcar cuál es la tuya cuando lo mira un jugador. */
+  /** De quién es la pantalla, para marcar cuál es la suya. */
   personajeId?: string;
-  onCambiar?: (c: Combate) => void;
+  onCambiar?: (cambio: (c: Combate) => Combate) => void;
   /**
-   * Un jugador moviendo su propia ficha. No escribe el combate —no puede— sino que apunta
-   * a dónde se ha ido y el máster lo recoge.
+   * Un jugador moviendo su propia ficha. No escribe el combate —no puede— sino que apunta a
+   * dónde se ha ido y el máster lo recoge.
    */
   onMoverMiFicha?: (destino: Casilla, desde: Casilla | undefined) => void;
-  /** Las cosas propias de la mesa, de su contenido propio, para ponerlas y enseñar su ficha. */
+  /** Las cosas propias de la mesa, para ponerlas y enseñar su ficha. */
   cosasPropias?: CosaMapa[];
 }
 
-/** Qué hace el ratón sobre el tablero. Sólo el máster tiene más de uno. */
-type Modo = 'mover' | 'niebla' | 'marcar' | 'cosas';
+const enCasilla = (x: number, y: number) => ({ '--x': x, '--y': y }) as CSSProperties;
 
-/** Lo que se está poniendo en el suelo: de los de siempre, de la mesa o una imagen suelta. */
-type CosaElegida = CosaParaPoner;
+const PASOS: Record<string, Casilla> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
 
-/** La imagen del mapa, como URL de objeto. Se revoca al cambiar para no filtrar memoria. */
-function useUrlImagen(id: string | null | undefined) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [medidas, setMedidas] = useState<{ anchura: number; altura: number } | null>(null);
-
-  useEffect(() => {
-    if (!id) { setUrl(null); setMedidas(null); return; }
-    let vigente = true;
-    let creada: string | null = null;
-    void buscarImagen(id).then((img) => {
-      if (!img) return;
-      if (img.local) creada = img.url;
-      if (!vigente) { if (creada) URL.revokeObjectURL(creada); return; }
-      setUrl(img.url);
-      setMedidas({ anchura: img.anchura, altura: img.altura });
-    });
-    return () => {
-      vigente = false;
-      if (creada) URL.revokeObjectURL(creada);
-    };
-  }, [id]);
-
-  return { url, medidas };
+/** Lo pintado en un trazo. Se enseña mientras dura y se guarda al soltar. */
+interface Borrador {
+  niebla: string[];
+  marcas: Record<string, string>;
 }
 
-/**
- * Varias imágenes a la vez —los retratos de las fichas y los dibujos del suelo—, cada una
- * como URL de objeto.
- *
- * Se guardan en un `ref` y no en el estado porque lo caro es crearlas: si se rehicieran
- * cada vez que entra alguien en el combate, todos los retratos parpadearían por uno nuevo.
- * Sólo se pide lo que falta, y se sueltan todas al desmontar para no dejar memoria colgada.
- */
-function useUrlesImagenes(ids: (string | null | undefined)[]): Map<string, string> {
-  const guardadas = useRef(new Map<string, string>());
-  const [, repintar] = useState(0);
-  /*
-   * Lo que no se encuentra se vuelve a pedir un rato después, unas pocas veces: el
-   * retrato de un jugador que acaba de unirse puede no haber llegado al servidor todavía
-   * cuando el máster abre el mapa, y sin esto se quedaba con dos letras toda la noche.
-   */
-  const [intento, setIntento] = useState(0);
-  // Una clave de texto: así el efecto no se dispara porque el array sea otro array.
-  const pedidas = [...new Set(ids.filter(Boolean) as string[])].sort();
-  const clave = pedidas.join('|');
-
-  useEffect(() => {
-    const faltan = (clave ? clave.split('|') : []).filter((id) => !guardadas.current.has(id));
-    if (faltan.length === 0) return;
-    let vigente = true;
-    void Promise.all(faltan.map(async (id) => [id, await buscarImagen(id)] as const)).then((pares) => {
-      if (!vigente) {
-        for (const [, img] of pares) if (img?.local) URL.revokeObjectURL(img.url);
-        return;
-      }
-      let alguna = false;
-      for (const [id, img] of pares) {
-        if (!img || guardadas.current.has(id)) continue;
-        guardadas.current.set(id, img.url);
-        alguna = true;
-      }
-      if (alguna) repintar((n) => n + 1);
-      if (pares.some(([, img]) => !img) && intento < 6) {
-        reintento = setTimeout(() => setIntento((n) => n + 1), 10000);
-      }
-    });
-    let reintento: ReturnType<typeof setTimeout> | undefined;
-    return () => { vigente = false; clearTimeout(reintento); };
-  }, [clave, intento]);
-
-  useEffect(() => {
-    const mapa = guardadas.current;
-    return () => {
-      for (const url of mapa.values()) URL.revokeObjectURL(url);
-      mapa.clear();
-    };
-  }, []);
-
-  return guardadas.current;
-}
-
+/** El campo de batalla: un fondo, una cuadrícula, lo que hay en el suelo y quién está dónde. */
 export function MapaBatalla({
   combate,
   campanaId,
@@ -165,905 +74,415 @@ export function MapaBatalla({
   cosasPropias = [],
 }: Props) {
   const mapa: Mapa = combate.mapa ?? MAPA_VACIO;
-  const { url, medidas } = useUrlImagen(mapa.imagenId);
-  const [mapas, setMapas] = useState<ImagenInfo[]>([]);
-  const [arrastrando, setArrastrando] = useState<string | null>(null);
-  /** Por dónde va el dedo mientras arrastra, para poder enseñar cuánto lleva recorrido. */
-  const [encima, setEncima] = useState<Casilla | null>(null);
+  const fondo = useImagen(mapa.imagenId);
+  const [galeria, setGaleria] = useState<ImagenInfo[]>([]);
   const [modo, setModo] = useState<Modo>('mover');
   const [color, setColor] = useState<string>(COLORES_MARCA[0].id);
-  /** Lo que se pone al pulsar en el suelo, y de qué tamaño. */
-  const [cosa, setCosa] = useState<CosaElegida>(ELEMENTOS_DE_SIEMPRE[0]);
+  const [cosa, setCosa] = useState<CosaParaPoner>(ELEMENTOS_DE_SIEMPRE[0]);
   const [tamano, setTamano] = useState({ ancho: 1, alto: 1 });
-  /** El barril que se está arrastrando, si hay alguno. */
-  const [cogiendoCosa, setCogiendoCosa] = useState<string | null>(null);
-  /** La cosa del suelo cuya ficha se está mirando. */
+  /** La ficha o la cosa que se está arrastrando. */
+  const [cogido, setCogido] = useState<{ que: 'ficha' | 'cosa'; id: string } | null>(null);
+  /** Por dónde va el dedo, para enseñar cuánto lleva recorrido. */
+  const [encima, setEncima] = useState<Casilla | null>(null);
+  /** La cosa cuya ficha se está mirando. */
   const [mirando, setMirando] = useState<string | null>(null);
-  /*
-   * Si esto fuera estado de React, el `pointermove` que llega justo detrás del
-   * `pointerdown` lo leería todavía en `false` y el arrastre no pintaría. No hace falta
-   * que sea estado: no se usa para pintar la pantalla, sólo para saber si el botón sigue
-   * apretado.
-   */
-  const pintando = useRef(false);
-  /** El mismo dato en estado, sólo para que el efecto que engancha la ventana se entere. */
-  const [pintandoAhora, setPintandoAhora] = useState(false);
-  /** Lo pintado en este arrastre. Se enseña mientras dura y se guarda al soltar. */
-  const [borrador, setBorrador] = useState<{ niebla: string[]; marcas: Record<string, string> } | null>(null);
+  const [borrador, setBorrador] = useState<Borrador | null>(null);
+  const [pintando, setPintando] = useState(false);
+  /** Qué se decidió al empezar el trazo: pintar o borrar. */
+  const pone = useRef(true);
+  const ultimaPintada = useRef<Casilla | null>(null);
+  /** El mismo borrador, sin esperar a que se repinte: el dedo se puede levantar antes. */
+  const trazo = useRef<Borrador | null>(null);
   const tablero = useRef<HTMLDivElement>(null);
+  const marco = useRef<HTMLDivElement>(null);
+  /** Con las casillas grandes, que en un móvil no se aciertan de otro modo. Se recorre con el dedo. */
+  const [ampliado, setAmpliado] = useState(false);
 
+  const medidas = mapa.medidas ?? (fondo?.anchura ? fondo : undefined);
   const columnas = columnasValidas(mapa.columnas);
-  /** Lo que se ve: el borrador mientras se pinta, y lo guardado el resto del tiempo. */
+  const filas = filasDe(columnas, medidas?.anchura, medidas?.altura);
+  /** Mientras no se sepa lo que mide el fondo, no se puede decir que nadie se salga de él. */
+  const medido = !mapa.imagenId || Boolean(medidas);
   const niebla = borrador?.niebla ?? mapa.niebla ?? [];
   const marcas = borrador?.marcas ?? mapa.marcas ?? {};
-  const filas = filasDe(columnas, medidas?.anchura, medidas?.altura);
   const elementos = mapa.elementos ?? [];
-
-  /*
-   * Los retratos de las fichas y los dibujos del suelo, todos de una vez.
-   *
-   * Los retratos salen del combate y no de las fichas a propósito: la pantalla de un
-   * jugador no tiene las fichas de los demás, así que si se miraran ahí sólo su propia
-   * ficha tendría cara. Quien no tenga retrato se queda con sus dos letras de siempre.
-   */
-  const urles = useUrlesImagenes([
-    ...combate.participantes.map((p) => p.retratoId),
-    ...elementos.map((e) => e.imagenId),
-    // Las de la paleta, sólo para quien la ve: un jugador no tiene paleta.
-    ...(editable ? cosasPropias.map((c) => c.imagenId) : []),
-  ]);
-
-  useEffect(() => {
-    if (!editable) return;
-    void listarImagenes(campanaId).then((todas) =>
-      // Los mapas primero, pero no sólo: un máster puede querer usar de tablero un dibujo
-      // que subió como «otro», y obligarle a reetiquetarlo sería por gusto.
-      setMapas([...todas].sort((a, b) => (a.tipo === 'mapa' ? -1 : 0) - (b.tipo === 'mapa' ? -1 : 0))),
-    );
-  }, [campanaId, editable]);
-
   const enPie = combate.participantes.filter((p) => p.activo);
   const leToca = actuando(combate);
 
   /*
-   * A quien todavía no tiene sitio se le coloca solo: jugadores a la izquierda, enemigos a
-   * la derecha. Sólo lo hace el máster —es quien puede escribir el combate— y sólo una vez,
-   * porque después se respeta donde estén.
+   * Los retratos salen del combate y no de las fichas: la pantalla de un jugador no tiene las
+   * de los demás. Quien no tenga retrato se queda con sus dos letras.
    */
-  useEffect(() => {
-    if (!editable || !onCambiar) return;
-    const sinSitio = enPie.filter((p) => p.x === undefined || p.y === undefined);
-    /*
-     * Y los que se han quedado fuera del tablero: al reducir las casillas de ancho, quien
-     * estaba en la columna 19 de un mapa de 20 se sale de uno de 16. Se le mete dentro en
-     * vez de dejarle pintado en el aire, que es lo que pasaba.
-     */
-    const fuera = enPie.filter(
-      (p) => (p.x !== undefined && p.x >= columnas) || (p.y !== undefined && p.y >= filas),
-    );
-    if (sinSitio.length === 0 && fuera.length === 0) return;
+  const dibujos = useImagenes([
+    ...combate.participantes.map((p) => p.retratoId),
+    ...elementos.map((e) => e.imagenId),
+    // Las de la paleta, sólo para quien la ve.
+    ...(editable ? cosasPropias.map((c) => c.imagenId) : []),
+  ]);
 
-    const recortados = combate.participantes.map((p) =>
-      fuera.some((f) => f.id === p.id)
-        ? { ...p, x: Math.min(p.x ?? 0, columnas - 1), y: Math.min(p.y ?? 0, filas - 1) }
-        : p,
-    );
-    const puestas = colocacionInicial(
-      recortados.filter((p) => p.activo),
-      columnas,
-      filas,
-    );
-    onCambiar({
-      ...combate,
-      participantes: recortados.map((p) => {
-        const sitio = puestas.get(p.id);
-        return sitio ? { ...p, ...sitio } : p;
-      }),
-      actualizadoEn: new Date().toISOString(),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [combate.participantes.length, columnas, filas, editable]);
-
-  /* Y lo mismo con los barriles: al encoger el mapa se meten dentro en vez de perderse. */
   useEffect(() => {
-    if (!editable || !onCambiar) return;
-    const metidos = dentroDelMapa(mapa.elementos, columnas, filas);
-    if (metidos === mapa.elementos) return;
-    onCambiar({
-      ...combate,
-      mapa: { ...mapa, elementos: metidos },
-      actualizadoEn: new Date().toISOString(),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapa.elementos, columnas, filas, editable]);
-
-  /*
-   * Si el máster corrige una cosa en Contenido propio —otra imagen, otra Entereza—, las
-   * que ya están puestas se corrigen solas. Lo hace su pantalla porque es la que puede
-   * escribir el combate, y así a los jugadores les llega con él, en segundos.
-   */
-  useEffect(() => {
-    if (!editable || !onCambiar || cosasPropias.length === 0) return;
-    const alDia = alDiaConPlantillas(mapa.elementos, cosasPropias);
-    if (alDia === mapa.elementos) return;
-    onCambiar({ ...combate, mapa: { ...mapa, elementos: alDia }, actualizadoEn: new Date().toISOString() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapa.elementos, cosasPropias, editable]);
+    if (editable) void listarImagenes(campanaId).then(setGaleria);
+  }, [campanaId, editable]);
 
   const cambiarMapa = (cambios: Partial<Mapa>) =>
-    onCambiar?.({ ...combate, mapa: { ...mapa, ...cambios }, actualizadoEn: new Date().toISOString() });
+    onCambiar?.((c) => ({ ...c, mapa: { ...(c.mapa ?? MAPA_VACIO), ...cambios } }));
 
-  const casillaDelPuntero = (clienteX: number, clienteY: number): Casilla | null => {
+  // ── Lo que el mapa del máster arregla solo ──────────────────────────────
+
+  useEffect(() => {
+    if (!editable || !mapa.imagenId || mapa.medidas || !fondo?.anchura) return;
+    cambiarMapa({ medidas: { anchura: fondo.anchura, altura: fondo.altura } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editable, mapa.imagenId, mapa.medidas, fondo]);
+
+  /*
+   * A quien no tiene sitio se le coloca —jugadores a la izquierda, enemigos a la derecha— y a
+   * quien se ha quedado fuera al quitar casillas se le mete dentro. Después se respeta donde
+   * estén.
+   */
+  useEffect(() => {
+    if (!editable || !onCambiar || !medido) return;
+    const seSale = (p: Participante) => (p.x ?? 0) >= columnas || (p.y ?? 0) >= filas;
+    if (!enPie.some((p) => p.x === undefined || p.y === undefined || seSale(p))) return;
+    onCambiar((c) => {
+      const dentro = c.participantes.map((p) =>
+        p.activo && seSale(p) ? { ...p, x: Math.min(p.x ?? 0, columnas - 1), y: Math.min(p.y ?? 0, filas - 1) } : p);
+      const puestas = colocacionInicial(dentro.filter((p) => p.activo), columnas, filas);
+      return { ...c, participantes: dentro.map((p) => ({ ...p, ...puestas.get(p.id) })) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enPie.length, columnas, filas, editable, medido]);
+
+  /*
+   * Con las cosas, lo mismo. Y si el máster corrige una en Contenido propio —otra imagen,
+   * otra Entereza—, las que ya están puestas se corrigen solas.
+   */
+  useEffect(() => {
+    if (!editable || !medido || !mapa.elementos?.length) return;
+    const metidos = dentroDelMapa(mapa.elementos, columnas, filas);
+    const alDia = cosasPropias.length > 0 ? alDiaConPlantillas(metidos, cosasPropias) : metidos;
+    if (alDia !== mapa.elementos) cambiarMapa({ elementos: alDia });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapa.elementos, columnas, filas, cosasPropias, editable, medido]);
+
+  // ── Mover ─────────────────────────────────────────────────────────────────
+
+  const casillaDelPuntero = (e: { clientX: number; clientY: number }): Casilla | null => {
     const caja = tablero.current?.getBoundingClientRect();
     if (!caja || caja.width === 0) return null;
-    return casillaDesde(
-      (clienteX - caja.left) / caja.width,
-      (clienteY - caja.top) / caja.height,
-      columnas,
-      filas,
-    );
+    return casillaDesde((e.clientX - caja.left) / caja.width, (e.clientY - caja.top) / caja.height, columnas, filas);
   };
 
-  const mover = (id: string, clienteX: number, clienteY: number) => {
-    const sitio = casillaDelPuntero(clienteX, clienteY);
-    if (!sitio) return;
+  const moverFicha = (id: string, sitio: Casilla) => {
     const quien = combate.participantes.find((p) => p.id === id);
-
-    // Un jugador no puede escribir el combate del máster: apunta a dónde se ha ido y él lo
-    // recoge, igual que con la iniciativa.
-    if (!editable) {
-      const desde = quien && quien.x !== undefined && quien.y !== undefined
-        ? { x: quien.x, y: quien.y }
-        : undefined;
-      onMoverMiFicha?.(sitio, desde);
-      return;
+    if (!quien || (quien.x === sitio.x && quien.y === sitio.y)) return;
+    if (editable) {
+      onCambiar?.((c) => ({ ...c, participantes: c.participantes.map((p) => (p.id === id ? { ...p, ...sitio } : p)) }));
+    } else {
+      onMoverMiFicha?.(sitio, quien.x !== undefined && quien.y !== undefined ? { x: quien.x, y: quien.y } : undefined);
     }
-    onCambiar?.({
-      ...combate,
-      participantes: combate.participantes.map((p) => (p.id === id ? { ...p, ...sitio } : p)),
-      actualizadoEn: new Date().toISOString(),
-    });
   };
 
-  /**
-   * Pone una cosa en el suelo, o la quita si ya había una ahí.
-   *
-   * Poner y quitar con el mismo gesto porque es lo que espera cualquiera al mirar un
-   * tablero: pulsas donde quieres el barril, y vuelves a pulsar encima cuando ya no lo
-   * quieres. Nada de esto tiene reglas: un barril no tapa el paso ni da cobertura, lo que
-   * signifique lo decide la mesa.
-   */
-  const ponerCosa = (clienteX: number, clienteY: number) => {
-    if (!editable || !onCambiar) return;
-    const c = casillaDelPuntero(clienteX, clienteY);
-    if (!c) return;
-    const ya = elementoEn(elementos, c.x, c.y);
-    if (ya) {
-      cambiarMapa({ elementos: quitarElemento(elementos, ya.id) });
-      return;
-    }
-    cambiarMapa({ elementos: [...elementos, nuevaCosa(nuevoId(), cosa, c, tamano, columnas, filas)] });
-  };
-
-  /**
-   * Suelta una cosa que se estaba arrastrando. Si se suelta en la misma casilla es que no
-   * se quería mover sino **mirarla**: se abre su ficha. Es el mismo gesto que en una mesa de
-   * verdad, coger la ficha para moverla o señalarla para preguntar qué es.
-   */
-  const moverCosa = (id: string, clienteX: number, clienteY: number) => {
-    const sitio = casillaDelPuntero(clienteX, clienteY);
-    const antes = elementos.find((e) => e.id === id);
-    if (!sitio || !editable || !antes) return;
-    if (sitio.x === antes.x && sitio.y === antes.y) { setMirando(id); return; }
+  const moverCosa = (id: string, sitio: Casilla) =>
     cambiarMapa({ elementos: dentroDelMapa(moverElemento(elementos, id, sitio), columnas, filas) });
+
+  const coger = (e: Puntero<HTMLElement>, que: 'ficha' | 'cosa', id: string, desde: Casilla) => {
+    e.stopPropagation();
+    // El dedo se sale de la ficha siempre: con la captura no se pierde el arrastre.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setCogido({ que, id });
+    setEncima(desde);
   };
 
-  /** Elegir en la paleta una cosa propia: trae su tamaño, que es parte de lo que es. */
-  const elegirPropia = (c: CosaMapa) => {
-    setCosa({
-      nombre: c.cosa,
-      icono: c.icono || undefined,
-      imagenId: c.imagenId ?? null,
-      plantilla: c.cosa,
-      ficha: fichaParaElMapa(c),
-    });
-    setTamano({ ancho: Math.max(1, c.ancho || 1), alto: Math.max(1, c.alto || 1) });
-  };
+  const dejar = () => { setCogido(null); setEncima(null); };
 
-  /**
-   * Pinta una casilla, según el modo. Sólo el máster.
-   *
-   * `poner` decide si se añade o se quita, y **se decide una sola vez al empezar el
-   * arrastre**, mirando la primera casilla. Antes alternaba en cada casilla, con dos
-   * consecuencias: arrastrar por encima de casillas mezcladas invertía cada una en vez de
-   * pintarlas todas, y como el manejador saltaba en cada píxel, quedarse quieto dentro de
-   * una casilla la encendía y la apagaba decenas de veces por segundo. El resultado era
-   * que arrastrar no pintaba nada.
-   */
-  /**
-   * Pinta el tramo recorrido desde la última casilla, sobre un **borrador local**.
-   *
-   * No se guarda el combate en cada movimiento, y ese fue el fallo gordo: guardar escribe
-   * en IndexedDB y repinta, el hilo principal se atasca, y Chrome empieza a **fusionar los
-   * `pointermove`** para no acumular retraso. Con el hilo atascado llegaban dos avisos de
-   * veinte y el pincel se saltaba media línea. Ahora durante el arrastre sólo se toca el
-   * borrador —barato, sin disco— y se guarda una vez al soltar.
-   *
-   * Aun así se rellena el tramo entre la última casilla y la de ahora: aunque el navegador
-   * fusione avisos, la raya sale entera.
-   *
-   * `poner` decide si se añade o se quita, y **se decide una sola vez al empezar**: si
-   * alternara casilla a casilla, arrastrar sobre casillas mezcladas invertiría cada una en
-   * vez de pintarlas todas.
-   */
-  const pintar = (clienteX: number, clienteY: number, poner: boolean) => {
-    if (!editable || !onCambiar) return;
-    const c = casillaDelPuntero(clienteX, clienteY);
-    if (!c) return;
-    if (c.x === ultimaPintada.current?.x && c.y === ultimaPintada.current?.y) return;
-
-    const desde = ultimaPintada.current;
-    const tramo = desde ? camino(desde, c) : [c];
-    ultimaPintada.current = c;
-
-    setBorrador((antes) => {
-      const b = antes ?? { niebla: [...(mapa.niebla ?? [])], marcas: { ...(mapa.marcas ?? {}) } };
-      let niebla = b.niebla;
-      const marcas = { ...b.marcas };
-      for (const casilla of tramo) {
-        const k = clave(casilla.x, casilla.y);
-        if (modo === 'niebla') {
-          const yaEsta = niebla.includes(k);
-          if (yaEsta === poner) continue;
-          niebla = poner ? [...niebla, k] : niebla.filter((x) => x !== k);
-        } else if (poner) {
-          marcas[k] = color;
-        } else {
-          delete marcas[k];
-        }
-      }
-      return { niebla, marcas };
-    });
-  };
-
-  /** Qué se decidió al empezar el arrastre: pintar o borrar. */
-  const pintandoPone = useRef<boolean>(true);
-  const ultimaPintada = useRef<Casilla | null>(null);
-
-  // Un solo manejador en el tablero en vez de uno por ficha: con `setPointerCapture` el
-  // dedo puede salirse de la ficha —y se sale siempre— sin que se pierda el arrastre.
-  const alSoltar = (e: React.PointerEvent) => {
-    if (cogiendoCosa) {
-      moverCosa(cogiendoCosa, e.clientX, e.clientY);
-      setCogiendoCosa(null);
-      return;
+  const alSoltar = (e: Puntero) => {
+    if (!cogido) return;
+    const sitio = casillaDelPuntero(e);
+    if (sitio && cogido.que === 'ficha') moverFicha(cogido.id, sitio);
+    if (sitio && cogido.que === 'cosa') {
+      const antes = elementos.find((x) => x.id === cogido.id);
+      // Soltarla donde estaba es señalarla para preguntar qué es.
+      if (antes?.x === sitio.x && antes.y === sitio.y) setMirando(mirando === cogido.id ? null : cogido.id);
+      else moverCosa(cogido.id, sitio);
     }
-    // Lo de pintar lo cierra el escuchador de la ventana; aquí sólo se suelta la ficha.
-    if (!arrastrando) return;
-    mover(arrastrando, e.clientX, e.clientY);
-    setArrastrando(null);
-    setEncima(null);
+    dejar();
   };
 
-  const alMover = (e: React.PointerEvent) => {
-    if (!arrastrando) return;
-    const c = casillaDelPuntero(e.clientX, e.clientY);
+  const alMover = (e: Puntero) => {
+    if (!cogido) return;
+    const c = casillaDelPuntero(e);
     // Sólo se repinta cuando cambia de casilla, no en cada píxel.
     if (c && (c.x !== encima?.x || c.y !== encima?.y)) setEncima(c);
   };
 
+  /** Con el teclado, de casilla en casilla. */
+  const conFlechas = (e: KeyboardEvent, desde: Casilla, mover: (c: Casilla) => void) => {
+    const d = PASOS[e.key];
+    if (!d) return;
+    e.preventDefault();
+    mover({
+      x: Math.max(0, Math.min(columnas - 1, desde.x + d.x)),
+      y: Math.max(0, Math.min(filas - 1, desde.y + d.y)),
+    });
+  };
+
+  // ── Pintar niebla y marcas ────────────────────────────────────────────────
+
+  /**
+   * Pinta lo recorrido desde la última casilla, sobre un borrador. Guardar en cada paso atasca
+   * el hilo principal, el navegador empieza a juntar avisos y el trazo sale con huecos: por
+   * eso no se escribe hasta soltar, y por eso se rellena el tramo entre una casilla y otra.
+   */
+  const pintar = (e: { clientX: number; clientY: number }) => {
+    const c = casillaDelPuntero(e);
+    const desde = ultimaPintada.current;
+    if (!c || (c.x === desde?.x && c.y === desde.y)) return;
+    ultimaPintada.current = c;
+    const tramo = (desde ? camino(desde, c) : [c]).map((x) => clave(x.x, x.y));
+    const b = trazo.current ?? { niebla: mapa.niebla ?? [], marcas: mapa.marcas ?? {} };
+    if (modo === 'niebla') {
+      const resto = b.niebla.filter((k) => !tramo.includes(k));
+      trazo.current = { ...b, niebla: pone.current ? [...resto, ...tramo] : resto };
+    } else {
+      const nuevas = { ...b.marcas };
+      for (const k of tramo) {
+        if (pone.current) nuevas[k] = color;
+        else delete nuevas[k];
+      }
+      trazo.current = { ...b, marcas: nuevas };
+    }
+    setBorrador(trazo.current);
+  };
+
+  const empezarTrazo = (e: Puntero) => {
+    const c = casillaDelPuntero(e);
+    if (!c) return;
+    // Lo que haga la primera casilla lo hace el trazo entero: si alternara, arrastrar sobre
+    // casillas mezcladas invertiría cada una en vez de pintarlas todas.
+    const k = clave(c.x, c.y);
+    pone.current = modo === 'niebla' ? !niebla.includes(k) : marcas[k] !== color;
+    ultimaPintada.current = null;
+    trazo.current = null;
+    setPintando(true);
+    pintar(e);
+  };
+
   /*
-   * El pincel escucha en la ventana, no en el tablero.
-   *
-   * Con `setPointerCapture` sobre el tablero funcionaba en un mapa vacío y no en uno con
-   * imagen: en cuanto se pintaba la primera casilla, React repintaba, la captura se perdía
-   * y no llegaba ni un `pointermove` más — ni siquiera el `pointerup`. Escuchando en la
-   * ventana el arrastre no depende de que ningún nodo sobreviva al repintado, que es como
-   * se hace cualquier herramienta de pintar.
+   * El trazo se escucha en la ventana, no en el tablero: al repintar la primera casilla se
+   * pierde la captura del puntero y no llegaría ni un movimiento más.
    */
   useEffect(() => {
-    if (!pintandoAhora) return;
-    const alArrastrar = (e: PointerEvent) => pintar(e.clientX, e.clientY, pintandoPone.current);
-    const alLevantar = () => {
-      setPintandoAhora(false);
-      pintando.current = false;
-      ultimaPintada.current = null;
-      // Una sola escritura por trazo, al levantar el dedo.
-      if (borrador) cambiarMapa({ niebla: borrador.niebla, marcas: borrador.marcas });
+    if (!pintando) return;
+    const terminar = () => {
+      setPintando(false);
+      if (trazo.current) cambiarMapa(trazo.current);
+      trazo.current = null;
       setBorrador(null);
     };
-    window.addEventListener('pointermove', alArrastrar);
-    window.addEventListener('pointerup', alLevantar);
-    window.addEventListener('pointercancel', alLevantar);
+    window.addEventListener('pointermove', pintar);
+    window.addEventListener('pointerup', terminar);
+    window.addEventListener('pointercancel', terminar);
     return () => {
-      window.removeEventListener('pointermove', alArrastrar);
-      window.removeEventListener('pointerup', alLevantar);
-      window.removeEventListener('pointercancel', alLevantar);
+      window.removeEventListener('pointermove', pintar);
+      window.removeEventListener('pointerup', terminar);
+      window.removeEventListener('pointercancel', terminar);
     };
   });
 
-  const proporcion = `${columnas} / ${filas}`;
+  /** Pone lo elegido, o quita lo que hubiera: el mismo gesto para las dos cosas. */
+  const ponerCosa = (e: Puntero) => {
+    const c = casillaDelPuntero(e);
+    if (!c) return;
+    const ya = elementoEn(elementos, c.x, c.y);
+    cambiarMapa({
+      elementos: ya
+        ? quitarElemento(elementos, ya.id)
+        : [...elementos, nuevaCosa(nuevoId(), cosa, c, tamano, columnas, filas)],
+    });
+  };
 
-  /** El máster mueve todo; un jugador, sólo la suya, y sólo si le han dado con qué. */
-  const puedoMoverA = (p: (typeof enPie)[number]) =>
-    editable || Boolean(onMoverMiFicha && p.tipo === 'personaje' && p.refId === personajeId);
-  const puedeMover = enPie.some(puedoMoverA);
+  // ── Lo que se ve ──────────────────────────────────────────────────────────
 
-  // Mientras se arrastra, por dónde va y cuánto lleva.
-  const cogida = arrastrando ? combate.participantes.find((p) => p.id === arrastrando) : undefined;
-  const origen: Casilla | undefined =
-    cogida && cogida.x !== undefined && cogida.y !== undefined ? { x: cogida.x, y: cogida.y } : undefined;
+  const tapada = (x?: number, y?: number) => x !== undefined && y !== undefined && niebla.includes(clave(x, y));
+  const esMia = (p: Participante) => p.tipo === 'personaje' && p.refId === personajeId;
+  const puedoMoverla = (p: Participante) => (editable ? modo === 'mover' : Boolean(onMoverMiFicha) && esMia(p));
+
+  const cogida = cogido?.que === 'ficha' ? combate.participantes.find((p) => p.id === cogido.id) : undefined;
+  const origen = cogida?.x !== undefined && cogida.y !== undefined ? { x: cogida.x, y: cogida.y } : undefined;
   const rastro = origen && encima ? camino(origen, encima) : [];
-  const recorrido = origen && encima ? distancia(origen, encima) : null;
 
-  /** Lo que los jugadores no ven: lo que está bajo la niebla. */
-  const tapada = (x?: number, y?: number) =>
-    x !== undefined && y !== undefined && niebla.includes(clave(x, y));
+  const clases = [
+    'tablero',
+    editable ? `del-master modo-${modo}` : '',
+  ].filter(Boolean).join(' ');
+
+  const mirada = elementos.find((x) => x.id === mirando);
+
+  // Al ampliar, se empieza por la ficha de uno; en la mesa del máster, por quien actúa.
+  useLayoutEffect(() => {
+    const m = marco.current;
+    if (!ampliado || !m) return;
+    const quien = enPie.find(esMia) ?? leToca;
+    const lado = m.scrollWidth / columnas;
+    m.scrollLeft = ((quien?.x ?? columnas / 2) + 0.5) * lado - m.clientWidth / 2;
+    m.scrollTop = ((quien?.y ?? filas / 2) + 0.5) * lado - m.clientHeight / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ampliado]);
 
   return (
     <div className="mapa-batalla">
       {editable && (
-        <div className="mapa-mandos">
-          <div className="campo">
-            <label htmlFor={`mapa-img-${combate.id}`}>Imagen</label>
-            <select
-              id={`mapa-img-${combate.id}`}
-              value={mapa.imagenId ?? ''}
-              onChange={(e) => cambiarMapa({ imagenId: e.target.value || null })}
-            >
-              <option value="">Sólo cuadrícula</option>
-              {mapas.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}{m.tipo !== 'mapa' ? ` · ${m.tipo}` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="campo">
-            <label htmlFor={`mapa-col-${combate.id}`}>Casillas de ancho</label>
-            <input
-              id={`mapa-col-${combate.id}`}
-              type="number"
-              min={COLUMNAS_MINIMAS}
-              max={COLUMNAS_MAXIMAS}
-              value={mapa.columnas}
-              onChange={(e) => cambiarMapa({ columnas: columnasValidas(Number(e.target.value)) })}
-            />
-          </div>
-          <div className="campo">
-            <label htmlFor={`mapa-metros-${combate.id}`}>Metros por casilla</label>
-            <input
-              id={`mapa-metros-${combate.id}`}
-              type="number"
-              min={0}
-              step={0.5}
-              placeholder="sin poner"
-              value={mapa.metrosPorCasilla ?? ''}
-              onChange={(e) =>
-                cambiarMapa({
-                  metrosPorCasilla: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
-                })
-              }
-            />
-            <small style={{ color: 'var(--texto-debil)' }}>
-              Ánima no usa cuadrícula, así que esto lo decidís vosotros. En blanco se cuenta
-              en casillas y ya.
-            </small>
-          </div>
+        <MandosMapa
+          mapa={mapa}
+          filas={filas}
+          modo={modo}
+          onModo={setModo}
+          color={color}
+          onColor={setColor}
+          cosa={cosa}
+          onCosa={setCosa}
+          tamano={tamano}
+          onTamano={setTamano}
+          imagenes={galeria}
+          dibujos={dibujos}
+          cosasPropias={cosasPropias}
+          onCambiar={cambiarMapa}
+          onQuitar={() => onCambiar?.((c) => ({ ...c, mapa: undefined }))}
+        />
+      )}
 
-          <div className="mapa-modos" role="group" aria-label="Qué hace el ratón">
-            {([
-              ['mover', 'Mover'],
-              ['niebla', 'Tapar'],
-              ['marcar', 'Marcar'],
-              ['cosas', 'Cosas'],
-            ] as const).map(([id, texto]) => (
+      <div ref={marco} className={ampliado ? 'marco-tablero ampliado' : 'marco-tablero'}>
+        <div
+          ref={tablero}
+          className={clases}
+          style={{ '--columnas': columnas, '--filas': filas } as CSSProperties}
+          onPointerDown={(e) => {
+            if (!editable || modo === 'mover') return;
+            if (modo === 'cosas') ponerCosa(e);
+            else empezarTrazo(e);
+          }}
+          onPointerMove={alMover}
+          onPointerUp={alSoltar}
+          onPointerCancel={dejar}
+        >
+          {/* Sin `draggable={false}`, el navegador arranca su propio gesto de arrastrar imágenes
+              y corta el trazo. */}
+          {fondo && <img src={fondo.url} alt="" className="fondo" draggable={false} />}
+          <div className="cuadricula" aria-hidden="true" />
+
+          {/* Las marcas debajo de todo lo demás: son el suelo, no un objeto. */}
+          {Object.entries(marcas).map(([k, c]) => {
+            const [x, y] = k.split(',').map(Number);
+            const css = COLORES_MARCA.find((m) => m.id === c)?.css;
+            if (!css || x >= columnas || y >= filas) return null;
+            return <i key={k} className="casilla marcada" style={{ ...enCasilla(x, y), background: css }} />;
+          })}
+
+          {niebla.map((k) => {
+            const [x, y] = k.split(',').map(Number);
+            if (x >= columnas || y >= filas) return null;
+            return <i key={k} className="casilla niebla" style={enCasilla(x, y)} />;
+          })}
+
+          {/* Las cosas van debajo de las fichas: un barril no puede tapar a quien le toca. */}
+          {elementos.map((e) => {
+            if (!editable && tapada(e.x, e.y)) return null;
+            const dibujo = e.imagenId ? dibujos.get(e.imagenId)?.url : undefined;
+            const sitio = { x: e.x, y: e.y };
+            return (
               <button
-                key={id}
-                className="accion"
-                aria-pressed={modo === id}
-                onClick={() => setModo(id)}
+                key={e.id}
+                type="button"
+                className={[
+                  'cosa',
+                  cogido?.id === e.id ? 'cogida' : '',
+                  editable && tapada(e.x, e.y) ? 'bajo-niebla' : '',
+                  e.roto ? 'rota' : '',
+                  mirando === e.id ? 'mirada' : '',
+                ].filter(Boolean).join(' ')}
+                style={{
+                  ...enCasilla(e.x, e.y),
+                  '--ancho': Math.max(1, e.ancho ?? 1),
+                  '--alto': Math.max(1, e.alto ?? 1),
+                } as CSSProperties}
+                aria-label={`${e.nombre}${e.roto ? ', rota' : ''}`}
+                onClick={() => { if (!editable) setMirando(mirando === e.id ? null : e.id); }}
+                onPointerDown={(ev) => { if (editable && modo === 'mover') coger(ev, 'cosa', e.id, sitio); }}
+                onKeyDown={(ev) => {
+                  if (!editable) return;
+                  if (ev.key === 'Enter') setMirando(mirando === e.id ? null : e.id);
+                  if (ev.key === 'Delete') cambiarMapa({ elementos: quitarElemento(elementos, e.id) });
+                  conFlechas(ev, sitio, (c) => moverCosa(e.id, c));
+                }}
               >
-                {texto}
+                {dibujo
+                  ? <img src={dibujo} alt="" draggable={false} />
+                  : <span className="emoji" aria-hidden="true">{e.icono ?? '⬛'}</span>}
+                <span className="nombre">{e.nombre}</span>
               </button>
-            ))}
-            {modo === 'marcar' && (
-              <span className="colores">
-                {COLORES_MARCA.map((c) => (
-                  <button
-                    key={c.id}
-                    className={`color${color === c.id ? ' elegido' : ''}`}
-                    style={{ background: c.css }}
-                    aria-label={c.nombre}
-                    aria-pressed={color === c.id}
-                    onClick={() => setColor(c.id)}
-                  />
-                ))}
-              </span>
-            )}
-            {modo === 'niebla' && niebla.length > 0 && (
-              <button className="accion" onClick={() => cambiarMapa({ niebla: [] })}>
-                Destapar todo
-              </button>
-            )}
-            {modo === 'marcar' && Object.keys(marcas).length > 0 && (
-              <button className="accion" onClick={() => cambiarMapa({ marcas: {} })}>
-                Quitar marcas
-              </button>
-            )}
-            {modo === 'cosas' && elementos.length > 0 && (
-              <button className="accion" onClick={() => cambiarMapa({ elementos: [] })}>
-                Vaciar el suelo
-              </button>
-            )}
-          </div>
+            );
+          })}
 
-          {/*
-            * La caja de las cosas. Sale sólo en su modo: son dieciséis dibujos y un par de
-            * mandos, y tenerlos siempre delante le quita sitio al mapa, que es lo que hay
-            * que mirar.
-            */}
-          {modo === 'cosas' && (
-            <div className="paleta-cosas">
-              {/*
-                * Las de la mesa primero: si el máster se ha tomado la molestia de hacer su
-                * barril, es ése el que quiere poner. Se crean en Contenido propio.
-                */}
-              {cosasPropias.length > 0 && (
-                <>
-                  <p className="titulo-paleta">De tu mesa</p>
-                  <div className="cacharros propias" role="group" aria-label="Cosas de tu mesa">
-                    {cosasPropias.map((c) => {
-                      const dibujo = c.imagenId ? urles.get(c.imagenId) : null;
-                      const elegida = cosa.plantilla === c.cosa;
-                      return (
-                        <button
-                          key={c.cosa}
-                          type="button"
-                          className={`cacharro${elegida ? ' elegido' : ''}`}
-                          aria-pressed={elegida}
-                          title={c.cosa}
-                          onClick={() => elegirPropia(c)}
-                        >
-                          {dibujo ? (
-                            <img src={dibujo} alt="" draggable={false} />
-                          ) : (
-                            <span aria-hidden>{c.icono || '⬛'}</span>
-                          )}
-                          <span className="como-se-llama">{c.cosa}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="titulo-paleta">Las de siempre</p>
-                </>
-              )}
-              <div className="cacharros" role="group" aria-label="Qué poner en el suelo">
-                {ELEMENTOS_DE_SIEMPRE.map((c) => (
-                  <button
-                    key={c.nombre}
-                    type="button"
-                    className={`cacharro${!cosa.imagenId && !cosa.plantilla && cosa.nombre === c.nombre ? ' elegido' : ''}`}
-                    aria-pressed={!cosa.imagenId && !cosa.plantilla && cosa.nombre === c.nombre}
-                    title={c.nombre}
-                    onClick={() => setCosa({ nombre: c.nombre, icono: c.icono })}
-                  >
-                    <span aria-hidden>{c.icono}</span>
-                    <span className="como-se-llama">{c.nombre}</span>
-                  </button>
-                ))}
-              </div>
+          {rastro.map((c, i) => <i key={i} className="casilla rastro" style={enCasilla(c.x, c.y)} />)}
 
-              <div className="mandos-cosas">
-                <div className="campo">
-                  <label htmlFor={`cosa-img-${combate.id}`}>O una imagen tuya</label>
-                  <select
-                    id={`cosa-img-${combate.id}`}
-                    value={cosa.plantilla ? '' : (cosa.imagenId ?? '')}
-                    onChange={(e) => {
-                      const elegida = mapas.find((m) => m.id === e.target.value);
-                      setCosa(
-                        elegida
-                          ? { nombre: elegida.nombre, imagenId: elegida.id }
-                          : ELEMENTOS_DE_SIEMPRE[0],
-                      );
-                    }}
-                  >
-                    <option value="">— de los de siempre —</option>
-                    {/* Aquí los objetos primero, que es lo que se busca cuando se pone algo
-                        en el suelo; en el desplegable del fondo van los mapas primero. */}
-                    {[...mapas]
-                      .sort((a, b) => (a.tipo === 'objeto' ? -1 : 0) - (b.tipo === 'objeto' ? -1 : 0))
-                      .map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nombre}{m.tipo !== 'objeto' ? ` · ${m.tipo}` : ''}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div className="campo estrecho">
-                  <label htmlFor={`cosa-ancho-${combate.id}`}>Ancho</label>
-                  <input
-                    id={`cosa-ancho-${combate.id}`}
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={tamano.ancho}
-                    onChange={(e) =>
-                      setTamano((t) => ({ ...t, ancho: Math.max(1, Math.min(8, Number(e.target.value) || 1)) }))
-                    }
-                  />
-                </div>
-                <div className="campo estrecho">
-                  <label htmlFor={`cosa-alto-${combate.id}`}>Alto</label>
-                  <input
-                    id={`cosa-alto-${combate.id}`}
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={tamano.alto}
-                    onChange={(e) =>
-                      setTamano((t) => ({ ...t, alto: Math.max(1, Math.min(8, Number(e.target.value) || 1)) }))
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+          {enPie.map((p) => {
+            if (p.x === undefined || p.y === undefined) return null;
+            // Bajo la niebla no hay nadie para quien no la levanta. Tu propia ficha sí: saber
+            // dónde estás tú no es algo que el máster esté escondiendo.
+            if (!editable && !esMia(p) && tapada(p.x, p.y)) return null;
+            const mueve = puedoMoverla(p);
+            const retrato = p.retratoId ? dibujos.get(p.retratoId)?.url : undefined;
+            const sitio = { x: p.x, y: p.y };
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={[
+                  'peon',
+                  p.tipo,
+                  leToca?.id === p.id ? 'actua' : '',
+                  esMia(p) ? 'mio' : '',
+                  mueve ? 'se-mueve' : '',
+                  cogido?.id === p.id ? 'cogida' : '',
+                  editable && tapada(p.x, p.y) ? 'bajo-niebla' : '',
+                ].filter(Boolean).join(' ')}
+                style={enCasilla(p.x, p.y)}
+                aria-label={`${p.nombre}, casilla ${p.x + 1}, ${p.y + 1}${leToca?.id === p.id ? ', le toca' : ''}`}
+                onPointerDown={(e) => { if (mueve) coger(e, 'ficha', p.id, sitio); }}
+                onKeyDown={(e) => { if (editable) conFlechas(e, sitio, (c) => moverFicha(p.id, c)); }}
+              >
+                {retrato
+                  ? <img src={retrato} alt="" draggable={false} />
+                  : <span className="iniciales">{p.nombre.slice(0, 2)}</span>}
+                <span className="nombre">{p.nombre}</span>
+              </button>
+            );
+          })}
+
+          {origen && encima && (
+            <span className="casilla recorrido" style={enCasilla(encima.x, encima.y)} role="status">
+              <span>{describeDistancia(distancia(origen, encima), mapa.metrosPorCasilla)}</span>
+            </span>
           )}
-
-          <p className="mapa-nota">
-            {mapas.length === 0 && !mapa.imagenId
-              ? 'Sube mapas en Galería y aparecerán aquí.'
-              : modo === 'mover'
-                ? `${columnas} × ${filas} casillas. Arrastra las fichas.`
-                : modo === 'niebla'
-                  ? 'Arrastra para tapar lo que los jugadores no deben ver.'
-                  : modo === 'marcar'
-                    ? 'Arrastra para marcar casillas. Lo que signifiquen, lo decidís vosotros.'
-                    : 'Pulsa en una casilla para poner lo elegido, y encima de algo para quitarlo. En «Mover» se arrastran como las fichas.'}
-          </p>
         </div>
-      )}
-
-      <div
-        ref={tablero}
-        className={[
-          'tablero',
-          puedeMover ? 'editable' : '',
-          editable && (modo === 'niebla' || modo === 'marcar') ? 'pintando' : '',
-          editable && modo === 'cosas' ? 'poniendo' : '',
-        ].filter(Boolean).join(' ')}
-        style={{ aspectRatio: proporcion, ['--columnas' as string]: columnas, ['--filas' as string]: filas }}
-        onPointerDown={(e) => {
-          if (!editable || modo === 'mover') return;
-          // Las cosas del suelo se ponen de una en una: no hay trazo que arrastrar.
-          if (modo === 'cosas') { ponerCosa(e.clientX, e.clientY); return; }
-          // Lo que haga la primera casilla es lo que hará el arrastre entero.
-          const c = casillaDelPuntero(e.clientX, e.clientY);
-          pintandoPone.current = c
-            ? modo === 'niebla'
-              ? !niebla.includes(clave(c.x, c.y))
-              : marcas[clave(c.x, c.y)] !== color
-            : true;
-          ultimaPintada.current = null;
-          setBorrador(null);
-          pintando.current = true;
-          setPintandoAhora(true);
-          pintar(e.clientX, e.clientY, pintandoPone.current);
-        }}
-        onPointerMove={alMover}
-        onPointerUp={alSoltar}
-        onPointerCancel={() => {
-          setArrastrando(null);
-          setCogiendoCosa(null);
-          pintando.current = false;
-          setEncima(null);
-          ultimaPintada.current = null;
-        }}
-      >
-        {/*
-          * `draggable={false}` no es cosmético: sin él, al apretar sobre el mapa el
-          * navegador arranca **su** gesto de arrastrar imágenes y manda un `pointercancel`
-          * que corta el trazo en seco. Se pintaba una casilla y ahí se acababa.
-          */}
-        {url && <img src={url} alt="" className="mapa-fondo" draggable={false} />}
-        <div className="rejilla-mapa" aria-hidden />
-
-        {/* Las marcas debajo de todo lo demás: son el suelo, no un objeto. */}
-        {Object.entries(marcas).map(([k, c]) => {
-          const [x, y] = k.split(',').map(Number);
-          const css = COLORES_MARCA.find((m) => m.id === c)?.css;
-          if (!css || x >= columnas || y >= filas) return null;
-          return (
-            <div
-              key={`m${k}`}
-              className="marca-casilla"
-              style={{ left: `${(x * 100) / columnas}%`, top: `${(y * 100) / filas}%`, background: css }}
-              aria-hidden
-            />
-          );
-        })}
-
-        {/*
-          * La niebla. Para el máster es un velo que deja adivinar lo que hay debajo —tiene
-          * que saber qué está tapando—; para el jugador es opaca de verdad.
-          */}
-        {niebla.map((k) => {
-          const [x, y] = k.split(',').map(Number);
-          if (x >= columnas || y >= filas) return null;
-          return (
-            <div
-              key={`n${k}`}
-              className="niebla-casilla"
-              style={{ left: `${(x * 100) / columnas}%`, top: `${(y * 100) / filas}%` }}
-              aria-hidden
-            />
-          );
-        })}
-
-        {/*
-          * Lo que hay en el suelo, debajo de las fichas: si un barril tapara a quien está
-          * detrás, habría que moverlo para ver de quién es el turno.
-          *
-          * Bajo la niebla tampoco se ve, igual que las fichas: si el máster ha tapado media
-          * sala, enseñar los barriles de dentro sería decir lo que hay ahí.
-          */}
-        {elementos.map((e) => {
-          if (!editable && tapada(e.x, e.y)) return null;
-          const dibujo = e.imagenId ? urles.get(e.imagenId) : null;
-          const seMueve = editable && modo === 'mover';
-          const seQuita = editable && modo === 'cosas';
-          // Un jugador no la mueve, pero sí puede pulsarla para ver qué es.
-          const seMira = !editable;
-          return (
-            <button
-              key={e.id}
-              type="button"
-              className={[
-                'cosa-mapa',
-                cogiendoCosa === e.id ? 'cogida' : '',
-                editable && tapada(e.x, e.y) ? 'bajo-niebla' : '',
-                e.roto ? 'rota' : '',
-                mirando === e.id ? 'mirada' : '',
-                seMira ? 'se-mira' : '',
-              ].filter(Boolean).join(' ')}
-              style={{
-                left: `${(e.x * 100) / columnas}%`,
-                top: `${(e.y * 100) / filas}%`,
-                width: `calc(${Math.max(1, e.ancho ?? 1)} * 100% / ${columnas})`,
-                height: `calc(${Math.max(1, e.alto ?? 1)} * 100% / ${filas})`,
-              }}
-              title={
-                seQuita ? `${e.nombre} · pulsa para quitarlo`
-                  : `${e.nombre}${e.roto ? ' · rota' : ''} · pulsa para ver su ficha`
-              }
-              aria-label={`${e.nombre}${e.roto ? ', rota' : ''}`}
-              disabled={!seMueve && !seQuita && !seMira}
-              onClick={() => { if (seMira) setMirando(mirando === e.id ? null : e.id); }}
-              onPointerDown={(ev) => {
-                if (seQuita) {
-                  ev.stopPropagation();
-                  cambiarMapa({ elementos: quitarElemento(elementos, e.id) });
-                  return;
-                }
-                if (!seMueve) return;
-                ev.stopPropagation();
-                (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId);
-                setCogiendoCosa(e.id);
-              }}
-              onPointerUp={(ev) => {
-                if (!cogiendoCosa) return;
-                ev.stopPropagation();
-                moverCosa(cogiendoCosa, ev.clientX, ev.clientY);
-                setCogiendoCosa(null);
-              }}
-            >
-              {dibujo ? (
-                <img src={dibujo} alt="" className="dibujo" draggable={false} />
-              ) : (
-                <span className="dibujo emoji" aria-hidden>{e.icono ?? '⬛'}</span>
-              )}
-              <span className="nombre-ficha">{e.nombre}</span>
-            </button>
-          );
-        })}
-
-        {/* El rastro de lo que se está arrastrando, con la cuenta al final. */}
-        {rastro.map((c, i) => (
-          <div
-            key={`r${i}`}
-            className="paso-rastro"
-            style={{ left: `${(c.x * 100) / columnas}%`, top: `${(c.y * 100) / filas}%` }}
-            aria-hidden
-          />
-        ))}
-        {encima && recorrido !== null && (
-          <div
-            className="cuenta-casillas"
-            style={{ left: `${(encima.x * 100) / columnas}%`, top: `${(encima.y * 100) / filas}%` }}
-            role="status"
-          >
-            <span>{describeDistancia(recorrido, mapa.metrosPorCasilla)}</span>
-          </div>
-        )}
-
-        {enPie.map((p) => {
-          if (p.x === undefined || p.y === undefined) return null;
-          const mia = p.tipo === 'personaje' && p.refId === personajeId;
-          // Bajo la niebla no hay nadie, para quien no la levanta. Tu propia ficha sí se
-          // ve: saber dónde estás tú no es información que el máster esté escondiendo.
-          if (!editable && !mia && tapada(p.x, p.y)) return null;
-          const mueve = puedoMoverA(p) && (!editable || modo === 'mover');
-          // Si el retrato no está en este aparato se cae en las dos letras de siempre.
-          const retrato = p.retratoId ? urles.get(p.retratoId) : null;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className={[
-                'ficha-mapa',
-                p.tipo === 'enemigo' ? 'enemigo' : 'jugador',
-                leToca?.id === p.id ? 'actua' : '',
-                mia ? 'mia' : '',
-                arrastrando === p.id ? 'cogida' : '',
-                editable && tapada(p.x, p.y) ? 'bajo-niebla' : '',
-              ].filter(Boolean).join(' ')}
-              style={{ left: `${(p.x * 100) / columnas}%`, top: `${(p.y * 100) / filas}%` }}
-              title={`${p.nombre}${p.iniciativa !== undefined ? ` · iniciativa ${p.iniciativa}` : ''}`}
-              disabled={!mueve}
-              onPointerDown={(e) => {
-                if (!mueve) return;
-                e.stopPropagation();
-                (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-                setArrastrando(p.id);
-                setEncima({ x: p.x!, y: p.y! });
-              }}
-              onPointerUp={(e) => {
-                if (!mueve || !arrastrando) return;
-                e.stopPropagation();
-                mover(arrastrando, e.clientX, e.clientY);
-                setArrastrando(null);
-                setEncima(null);
-              }}
-            >
-              {retrato ? (
-                <img src={retrato} alt="" className="inicial retrato" draggable={false} />
-              ) : (
-                <span className="inicial">{p.nombre.slice(0, 2)}</span>
-              )}
-              <span className="nombre-ficha">{p.nombre}</span>
-            </button>
-          );
-        })}
       </div>
+      <button type="button" className="accion callada ampliar" aria-pressed={ampliado} onClick={() => setAmpliado(!ampliado)}>
+        <Icono nombre="ampliar" /> {ampliado ? 'Ver el mapa entero' : 'Ampliar el mapa'}
+      </button>
 
-      {(() => {
-        const e = elementos.find((x) => x.id === mirando);
-        // Bajo la niebla tampoco se puede leer: sería decir qué hay ahí.
-        if (!e || (!editable && tapada(e.x, e.y))) return null;
-        return (
-          <FichaDeCosa
-            elemento={e}
-            plantilla={e.plantilla ? cosasPropias.find((c) => c.cosa === e.plantilla) : undefined}
-            dibujo={e.imagenId ? urles.get(e.imagenId) ?? null : null}
-            editable={editable}
-            onCambiar={(cambios) => cambiarMapa({ elementos: cambiarElemento(elementos, e.id, cambios) })}
-            onQuitar={() => { cambiarMapa({ elementos: quitarElemento(elementos, e.id) }); setMirando(null); }}
-            onCerrar={() => setMirando(null)}
-          />
-        );
-      })()}
+      {/* Bajo la niebla tampoco se puede leer: sería decir qué hay ahí. */}
+      {mirada && (editable || !tapada(mirada.x, mirada.y)) && (
+        <FichaDeCosa
+          elemento={mirada}
+          plantilla={mirada.plantilla ? cosasPropias.find((c) => c.cosa === mirada.plantilla) : undefined}
+          dibujo={mirada.imagenId ? dibujos.get(mirada.imagenId)?.url : undefined}
+          editable={editable}
+          onCambiar={(cambios) => cambiarMapa({ elementos: cambiarElemento(elementos, mirada.id, cambios) })}
+          onQuitar={() => { cambiarMapa({ elementos: quitarElemento(elementos, mirada.id) }); setMirando(null); }}
+          onCerrar={() => setMirando(null)}
+        />
+      )}
     </div>
-  );
-}
-
-/**
- * La ficha de una cosa del suelo: lo que es y cómo está.
- *
- * Arriba lo de su tipo —Entereza, Presencia y lo que la mesa le haya puesto, que viene de
- * Contenido propio—; abajo lo de **ésta**: si está rota y lo que el máster le haya apuntado.
- * Nada se calcula: un golpe no la rompe sola, la rompe el máster cuando la mesa lo decide.
- *
- * Si la cosa es secreta, el jugador ve que está ahí y cómo se llama, pero no sus datos: una
- * trampa que enseña su ficha deja de ser una trampa.
- */
-function FichaDeCosa({
-  elemento: e,
-  plantilla,
-  dibujo,
-  editable,
-  onCambiar,
-  onQuitar,
-  onCerrar,
-}: {
-  elemento: ElementoMapa;
-  plantilla: CosaMapa | undefined;
-  dibujo: string | null;
-  editable: boolean;
-  onCambiar: (c: Partial<Pick<ElementoMapa, 'roto' | 'notas'>>) => void;
-  onQuitar: () => void;
-  onCerrar: () => void;
-}) {
-  // El máster lee la plantilla viva y entera —también la de las secretas—; el jugador, la
-  // copia que viaja en el combate, que de una secreta no trae nada.
-  const ficha: FichaDeCosa | undefined = editable && plantilla
-    ? fichaParaElMapa({ ...plantilla, oculta: 'No' })
-    : e.ficha;
-  const secreta = plantilla ? plantilla.oculta === 'Sí' : Boolean(e.ficha?.secreta);
-  const veDatos = editable || !secreta;
-  const [notas, setNotas] = useState(e.notas ?? '');
-  // Si llega una nota nueva desde otra pantalla, se enseña la nueva.
-  useEffect(() => { setNotas(e.notas ?? ''); }, [e.id, e.notas]);
-  const caracteristicas = ficha?.caracteristicas ?? [];
-
-  return (
-    <section className={`ficha-cosa${e.roto ? ' rota' : ''}`} aria-label={`Ficha de ${e.nombre}`}>
-      <div className="cabecera-cosa">
-        {dibujo ? <img src={dibujo} alt="" /> : <span className="emoji" aria-hidden>{e.icono ?? '⬛'}</span>}
-        <div>
-          <h3>
-            {e.nombre}
-            {e.roto && <span className="marca-rota">rota</span>}
-          </h3>
-          <p className="tamano-cosa">
-            {Math.max(1, e.ancho ?? 1)} × {Math.max(1, e.alto ?? 1)} casillas
-            {editable && secreta && ' · sus datos no los ven los jugadores'}
-          </p>
-        </div>
-        <button type="button" className="accion" onClick={onCerrar} aria-label="Cerrar la ficha">
-          Cerrar
-        </button>
-      </div>
-
-      {!veDatos ? (
-        <p className="sin-datos">Sus características las lleva el máster.</p>
-      ) : !ficha ? (
-        <p className="sin-datos">
-          {editable
-            ? e.plantilla
-              ? `«${e.plantilla}» ya no está en el contenido propio de la mesa.`
-              : 'Es de las de siempre: no tiene ficha. Para darle características, créala en Campañas → Contenido propio → Cosas del mapa.'
-            : 'No tiene ficha.'}
-        </p>
-      ) : (
-        <>
-          {(ficha.entereza || ficha.presencia || caracteristicas.length > 0) && (
-            <dl className="datos-cosa">
-              {ficha.entereza ? <div><dt>Entereza</dt><dd>{ficha.entereza}</dd></div> : null}
-              {ficha.presencia ? <div><dt>Presencia</dt><dd>{ficha.presencia}</dd></div> : null}
-              {caracteristicas.map((c, i) => (
-                <div key={i}><dt>{c.nombre}</dt><dd>{c.valor}</dd></div>
-              ))}
-            </dl>
-          )}
-          {ficha.descripcion && <p className="descripcion-cosa">{ficha.descripcion}</p>}
-        </>
-      )}
-
-      {editable ? (
-        <div className="estado-cosa">
-          <label className="casilla">
-            <input type="checkbox" checked={Boolean(e.roto)} onChange={(ev) => onCambiar({ roto: ev.target.checked })} />
-            Rota
-          </label>
-          <div className="campo">
-            <label htmlFor={`notas-${e.id}`}>
-              Notas de ésta{secreta ? '' : ' · las ven los jugadores'}
-            </label>
-            <textarea
-              id={`notas-${e.id}`}
-              rows={2}
-              value={notas}
-              placeholder="Ya está vacía, la abrió Zhaira…"
-              onChange={(ev) => setNotas(ev.target.value)}
-              onBlur={() => { if (notas !== (e.notas ?? '')) onCambiar({ notas }); }}
-            />
-          </div>
-          <button type="button" className="accion peligro" onClick={onQuitar}>Quitar del mapa</button>
-        </div>
-      ) : (
-        veDatos && e.notas && <p className="notas-cosa">{e.notas}</p>
-      )}
-    </section>
   );
 }

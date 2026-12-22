@@ -15,6 +15,12 @@
     "escritorio:probar": "bash tools/probar-escritorio.sh"
   },
   "dependencies": {
+    "@fontsource-variable/alegreya": "^5.3.1",
+    "@fontsource-variable/besley": "^5.3.1",
+    "@fontsource-variable/eczar": "^5.3.1",
+    "@fontsource-variable/grenze-gotisch": "^5.3.1",
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "@fontsource/alegreya-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.112.0",
     "@tauri-apps/api": "^2.12.4",
     "react": "^18.3.1",

@@ -430,3 +430,17 @@ export function resumirCoste(ki: Partial<Record<CaracteristicaKi, number>>): str
     .map((c) => `${c} ${ki[c]}`)
     .join(' ');
 }
+
+/**
+ * Lo que cuesta una Técnica del compendio, sacado de su texto: «AGI 10 (2) DES 10 (2)» son
+ * 20 de Ki para usarla y 4 por asalto para mantenerla.
+ */
+export function leerCoste(texto: string): { ki: number; mantenimiento: number } {
+  let ki = 0;
+  let mantenimiento = 0;
+  for (const [, coste, mantener] of texto.matchAll(/[A-Z]{3}\s+(\d+)(?:\s*\((\d+)\))?/g)) {
+    ki += Number(coste);
+    mantenimiento += Number(mantener ?? 0);
+  }
+  return { ki, mantenimiento };
+}

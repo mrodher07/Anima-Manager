@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { evaluar, validar, analizar, ErrorDeFormula } from './expresiones';
-import { REGLAMENTO_OFICIAL, REGLAS, definicion } from './reglamento';
+import { REGLAMENTO_OFICIAL, REGLAS, Reglamento, definicion } from './reglamento';
 import tablasBase from '../../data/reglas/tablasBase.json';
 import armas from '../../data/reglas/armas.json';
 import razas from '../../data/reglas/razas.json';
@@ -313,6 +313,16 @@ describe('reglas caseras', () => {
       { clave: 'umbralCritico', nombre: 'Umbral de crítico', motivo: 'desactivada' },
     ]);
     expect(mesa.restablecerTodo().cambios()).toEqual([]);
+  });
+
+  it('restablecer las fórmulas no toca con qué empiezan las fichas', () => {
+    const mesa = new Reglamento({
+      formulas: { absorcion: '20 + 15 * TA' },
+      desactivadas: ['umbralCritico'],
+      creacion: { nivelInicial: 3 },
+    }).restablecerTodo();
+    expect(mesa.cambios()).toEqual([]);
+    expect(mesa.serializar().creacion).toEqual({ nivelInicial: 3 });
   });
 
   it('toda regla del catálogo tiene una fórmula válida y documentada', () => {

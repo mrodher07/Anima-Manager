@@ -124,7 +124,7 @@ describe('resolución de un asalto', () => {
     const r = resolverAsalto(atacante, torpe, undefined, azarFijo(2, 40, 4));
     expect(r.resultado).toBeGreaterThan(0);
     expect([r.impacta, r.contraataque, r.bonoContraataque]).toEqual([false, true, 40]);
-    expect(resolverAsalto(atacante, torpe, undefined, azarFijo(1, 90, 4)).descripcion).toContain('Director');
+    expect(resolverAsalto(atacante, torpe, undefined, azarFijo(1, 90, 4)).descripcion).toContain('máster');
   });
 
   it('una pifia al defender resta su nivel de la defensa', () => {
@@ -197,6 +197,31 @@ describe('resolución de un asalto', () => {
     const r = resolverAsalto(conEnergia, defensor, undefined, azarFijo(50, 40));
     expect(r.absorcion).toBe(20); // TA ENE 0 → la armadura no cubre la energía
     expect(r.danoInfligido).toBeGreaterThan(0);
+  });
+
+  describe('cuando el otro canta su ataque', () => {
+    it('no se tira su dado: sólo se defiende uno', () => {
+      // Le cantan 165; defensa 60 + 40 = 100 → resultado 65.
+      const r = resolverAsalto({ ...atacante, totalCantado: 165 }, defensor, undefined, azarFijo(40));
+      expect([r.totalAtaque, r.totalDefensa, r.resultado]).toEqual([165, 100, 65]);
+      expect(r.tiradaAtaque.dados).toEqual([]);
+    });
+
+    it('y si también canta su defensa el otro, no se tira nada', () => {
+      const r = resolverAsalto(
+        { ...atacante, totalCantado: 165 },
+        { ...defensor, totalCantado: 100, numeroDefensa: 3, modificador: -80 },
+        undefined,
+        () => { throw new Error('no había que tirar'); },
+      );
+      expect([r.totalAtaque, r.totalDefensa, r.penalizadorDefensa]).toEqual([165, 100, 0]);
+    });
+
+    it('si no llega a la defensa, se puede contraatacar igual', () => {
+      const r = resolverAsalto({ ...atacante, totalCantado: 60 }, defensor, undefined, azarFijo(40));
+      expect(r.contraataque).toBe(true);
+      expect(r.bonoContraataque).toBe(20);
+    });
   });
 });
 

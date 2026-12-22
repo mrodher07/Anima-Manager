@@ -1,69 +1,67 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Personaje } from '../motor/personaje';
 import type { Cuenta } from '../nube/cuenta';
+import { unirseACampana } from '../nube/mesa';
 import { NOMBRE_COLECCION } from '../nube/sincronizacion';
 import { cliente, SIN_NUBE } from '../nube/supabase';
-import { unirseACampana } from '../nube/mesa';
-import type { Personaje } from '../motor/personaje';
+import { DialogoClave } from './DialogoClave';
+import { Icono } from './Icono';
+import { ir } from './ruta';
+import { cuando } from './texto';
+
+interface Props {
+  cuenta: Cuenta;
+  onRecargar: () => void;
+  /** Al unirse a una mesa, esa pasa a ser la campaña activa. */
+  onUnirse: (campanaId: string) => void;
+  /** Mis fichas, para ofrecer llevar a la mesa las que ya tenía. */
+  fichas: Personaje[];
+  onGuardarFicha: (p: Personaje) => void;
+}
 
 /**
- * La pantalla de la cuenta.
- *
- * Tiene un trabajo poco lucido pero importante: que en todo momento se entienda **dónde
- * están los datos**. Sin cuenta, en este dispositivo. Con cuenta, aquí y en el servidor. La
- * gente confía en una herramienta cuando sabe qué pasa con lo suyo, y en una campaña de rol
- * lo que hay dentro son años de partidas.
+ * La cuenta. Su trabajo es que en todo momento se entienda **dónde están los datos**: sin
+ * cuenta, en este aparato; con ella, aquí y en el servidor. En una campaña de rol lo que hay
+ * dentro son años de partidas.
  */
-export function VistaCuenta({
-  cuenta,
-  onRecargar,
-  onUnirse,
-  fichas = [],
-  onGuardarFicha,
-}: {
-  cuenta: Cuenta;
-  onRecargar?: () => void;
-  onUnirse?: (campanaId: string) => void;
-  fichas?: Personaje[];
-  onGuardarFicha?: (p: Personaje) => void;
-}) {
+export function VistaCuenta(props: Props) {
+  const { cuenta } = props;
+  switch (cuenta.estado) {
+    case 'sin-configurar':
+      return (
+        <section className="panel">
+          <h2>Todo está en este aparato</h2>
+          <p>
+            Esta copia de la aplicación no tiene nube, y no le hace falta para llevar fichas ni
+            campañas. La nube sirve para abrirlas en otro sitio y para que tu máster vea la tuya.
+          </p>
+          <p className="tenue">Para no perder nada, guarda de vez en cuando una copia de seguridad.</p>
+          <details>
+            <summary>Si eres quien ha instalado la aplicación</summary>
+            <p className="menor tenue">{SIN_NUBE}</p>
+          </details>
+        </section>
+      );
+    case 'comprobando':
+      return <p className="debil">Comprobando la sesión…</p>;
+    case 'dentro':
+      return <Dentro {...props} />;
+    default:
+      return <Entrar cuenta={cuenta} />;
+  }
+}
+
+function Entrar({ cuenta }: { cuenta: Cuenta }) {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [modo, setModo] = useState<'entrar' | 'registrar'>('entrar');
   const [ocupado, setOcupado] = useState(false);
-  const [nombre, setNombre] = useState(cuenta.nombre);
-  const [codigo, setCodigo] = useState('');
-  const [avisoMesa, setAvisoMesa] = useState('');
-  /** La mesa a la que me acabo de unir, para ofrecer llevar a ella las fichas que ya tenía. */
-  const [recienUnida, setRecienUnida] = useState<{ id: string; nombre: string } | null>(null);
-
-  // El nombre llega del servidor después de pintar. Se copia al campo cuando llega, no
-  // antes: si no, el campo saldría vacío y parecería que no hay nombre puesto.
-  useEffect(() => setNombre(cuenta.nombre), [cuenta.nombre]);
-
-  if (cuenta.estado === 'sin-configurar') {
-    return (
-      <section className="panel">
-        <h2>Cuenta</h2>
-        <div className="aviso" style={{ marginBottom: 14 }}>{SIN_NUBE}</div>
-        <p style={{ color: 'var(--texto-tenue)' }}>
-          Mientras tanto no se pierde nada: todo se guarda en este navegador y puedes
-          llevártelo con la <strong>Copia de seguridad</strong>. La nube sólo añade poder
-          entrar desde otro dispositivo y que tu máster vea tu ficha.
-        </p>
-      </section>
-    );
-  }
-
-  if (cuenta.estado === 'comprobando') {
-    return (
-      <section className="panel">
-        <h2>Cuenta</h2>
-        <p style={{ color: 'var(--texto-tenue)' }}>Comprobando la sesión…</p>
-      </section>
-    );
-  }
+  const [aviso, setAviso] = useState('');
+  const campoCorreo = useRef<HTMLInputElement>(null);
+  const entrando = modo === 'entrar';
 
   const enviar = async (accion: () => Promise<void>) => {
+    setAviso('');
     setOcupado(true);
     try {
       await accion();
@@ -72,247 +70,23 @@ export function VistaCuenta({
     }
   };
 
-  if (cuenta.estado === 'dentro' && cuenta.usuario) {
-    return (
-      <section className="panel">
-        <h2>Cuenta</h2>
-        <p style={{ marginTop: 0 }}>
-          Has entrado como <strong>{cuenta.usuario.correo}</strong>.
-        </p>
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem' }}>
-          Tus fichas se guardan en este dispositivo y se copian al servidor. Se sincroniza
-          sola cada pocos minutos, al volver la conexión y al volver a esta pestaña; el botón
-          es por si tienes prisa.
-        </p>
-
-        <div className="campo" style={{ maxWidth: 380 }}>
-          <label htmlFor="cuenta-nombre">Cómo te ve el resto de la mesa</label>
-          <input
-            id="cuenta-nombre"
-            value={nombre}
-            maxLength={60}
-            placeholder="Tu nombre"
-            onChange={(e) => setNombre(e.target.value)}
-            onBlur={() => {
-              if (nombre.trim() !== cuenta.nombre) void cuenta.ponerNombre(nombre);
-            }}
-          />
-          <small style={{ color: 'var(--texto-debil)' }}>
-            Tu correo no lo ve nadie más. Esto es lo único que aparece junto a tus fichas.
-          </small>
-        </div>
-
-        <div className="acciones-regla" style={{ marginTop: 0 }}>
-          <button
-            className="accion primaria"
-            disabled={cuenta.sincronizando}
-            onClick={() => void cuenta.sincronizarAhora()}
-          >
-            {cuenta.sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
-          </button>
-          <button className="accion" disabled={ocupado} onClick={() => void enviar(cuenta.salir)}>
-            Salir de la cuenta
-          </button>
-        </div>
-
-        {cuenta.mensaje && (
-          <div
-            className={cuenta.ultima && !cuenta.ultima.ok ? 'aviso error' : 'aviso'}
-            style={{ marginTop: 14 }}
-          >
-            {cuenta.mensaje}
-          </div>
-        )}
-
-        {cuenta.ultima && (
-          <>
-            <h3 style={{ marginTop: 20 }}>Última sincronización</h3>
-            <p style={{ color: 'var(--texto-debil)', fontSize: '0.85rem', marginTop: 0 }}>
-              {new Date(cuenta.ultima.cuando).toLocaleString('es-ES')}
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th></th>
-                  <th className="num">Enviados</th>
-                  <th className="num">Recibidos</th>
-                  <th className="num">Borrados aquí</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cuenta.ultima.tiendas.map((t) => (
-                  <tr key={t.tienda}>
-                    <td>
-                      {NOMBRE_COLECCION[t.tienda] ?? t.tienda}
-                      {t.error && (
-                        <small style={{ display: 'block', color: 'var(--peligro, #c33)' }}>
-                          {t.error}
-                        </small>
-                      )}
-                    </td>
-                    <td className="num">{t.subidos + t.lapidasEnviadas}</td>
-                    <td className="num">{t.bajados}</td>
-                    <td className="num">{t.borradosAqui}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-
-        <h3 style={{ marginTop: 22 }}>Unirte a una mesa</h3>
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', marginTop: 0 }}>
-          Pídele el código a tu máster: lo genera en Campañas → Jugadores. Al canjearlo verás
-          las reglas caseras y los manuales de esa mesa, y tu máster podrá ver tus fichas de
-          esa campaña.
-        </p>
-        <form
-          className="acciones-regla"
-          style={{ marginTop: 0, alignItems: 'flex-end' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void enviar(async () => {
-              const supa = cliente();
-              if (!supa) return;
-              const r = await unirseACampana(supa, codigo.trim().toUpperCase());
-              if (!r.ok) {
-                setAvisoMesa(r.error ?? 'No se ha podido canjear el código.');
-                return;
-              }
-              setAvisoMesa(
-                (r.yaEstaba
-                  ? `Ya jugabas en «${r.nombre}».`
-                  : `Te has unido a «${r.nombre}».`) +
-                  ' Es tu campaña activa: las fichas que crees a partir de ahora serán de esta mesa.',
-              );
-              setCodigo('');
-              await cuenta.sincronizarAhora();
-              /*
-               * La mesa a la que te unes pasa a ser la activa. Antes no: había que ir a
-               * Campañas y pulsar «Activar», nadie lo sabía, y la ficha que se hacía justo
-               * después nacía sin campaña. El máster no la veía en ninguna parte.
-               */
-              if (r.campanaId) {
-                onUnirse?.(r.campanaId);
-                setRecienUnida({ id: r.campanaId, nombre: r.nombre ?? 'la campaña' });
-              }
-              onRecargar?.();
-            });
-          }}
-        >
-          <div className="campo" style={{ marginBottom: 0, maxWidth: 200 }}>
-            <label htmlFor="codigo-mesa">Código de invitación</label>
-            <input
-              id="codigo-mesa"
-              value={codigo}
-              maxLength={6}
-              placeholder="ABC234"
-              style={{ textTransform: 'uppercase', letterSpacing: '0.15em' }}
-              onChange={(e) => setCodigo(e.target.value)}
-            />
-          </div>
-          <button className="accion primaria" type="submit" disabled={!codigo.trim() || ocupado}>
-            Unirme
-          </button>
-        </form>
-        {avisoMesa && <div className="aviso" style={{ marginTop: 12 }}>{avisoMesa}</div>}
-
-        {/*
-          * Las fichas que ya tenías, para llevarlas a la mesa con un botón. Es lo normal:
-          * uno se une a una campaña con el personaje ya hecho, o importado del Excel, y esa
-          * ficha no sabe nada de la campaña. Sin esto el máster no la veía nunca.
-          */}
-        {recienUnida && onGuardarFicha && (() => {
-          const fuera = fichas.filter((p) => p.campanaId !== recienUnida.id);
-          const dentro = fichas.filter((p) => p.campanaId === recienUnida.id);
-          if (!fuera.length && !dentro.length) return null;
-          return (
-            <div className="llevar-fichas" style={{ marginTop: 12 }}>
-              <p style={{ margin: '0 0 6px' }}>
-                {fuera.length
-                  ? `¿Qué personajes juegas en «${recienUnida.nombre}»? Tu máster sólo ve los que estén en la campaña.`
-                  : `Tus personajes ya están en «${recienUnida.nombre}».`}
-              </p>
-              <div className="acciones-regla" style={{ marginTop: 0 }}>
-                {fuera.map((p) => (
-                  <button
-                    key={p.id}
-                    className="accion primaria"
-                    onClick={() => onGuardarFicha({ ...p, campanaId: recienUnida.id })}
-                  >
-                    Llevar «{p.nombre || 'Sin nombre'}» a la campaña
-                  </button>
-                ))}
-                {dentro.map((p) => (
-                  <span key={p.id} className="ya-en-campana">✓ {p.nombre || 'Sin nombre'}</span>
-                ))}
-              </div>
-            </div>
-          );
-        })()}
-
-        {cuenta.campanasAjenas.length > 0 && (
-          <>
-            <h3 style={{ marginTop: 22 }}>Mesas en las que juegas</h3>
-            <ul style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-              {cuenta.campanasAjenas.map((c) => (
-                <li key={c.id}>
-                  <strong>{c.nombre}</strong>
-                  {c.descripcion ? ` — ${c.descripcion}` : ''}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        <h3 style={{ marginTop: 22 }}>Qué se sube y qué no</h3>
-        <ul style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-          <li>
-            Se suben tus <strong>fichas, campañas, bestiario e imágenes</strong>, y el tema
-            que tengas puesto.
-          </li>
-          <li>
-            El máster de tu campaña puede <strong>ver</strong> tus fichas, pero no
-            cambiarlas. Tu ficha es tuya.
-          </li>
-          <li>
-            Los <strong>mapas de una campaña</strong> los ve toda la mesa. Las imágenes sin
-            campaña son sólo tuyas.
-          </li>
-          <li>
-            Gana siempre <strong>la última versión guardada</strong>. Si editas la misma
-            ficha en dos sitios sin conexión, la que sincronice después se queda.
-          </li>
-          <li>
-            La nube <strong>no sustituye a la copia de seguridad</strong>: el borrado también
-            se sincroniza, así que si borras algo por error se borra en todas partes.
-          </li>
-        </ul>
-      </section>
-    );
-  }
-
-  // ── Fuera: entrar o registrarse ────────────────────────────────────────────
   return (
-    <section className="panel">
-      <h2>{modo === 'entrar' ? 'Entrar' : 'Crear una cuenta'}</h2>
-      <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', marginTop: 0 }}>
-        Con una cuenta puedes abrir tus fichas desde el móvil y desde el ordenador, y tu
-        máster ve las de su campaña. Sin ella la aplicación funciona igual, sólo que lo que
-        hagas se queda en este navegador.
+    <section className="panel estrecho">
+      <h2>{entrando ? 'Entrar' : 'Crear una cuenta'}</h2>
+      <p className="tenue">
+        Con una cuenta abres tus fichas en el móvil y en el ordenador, y tu máster ve las de su
+        campaña. Sin ella todo funciona igual, sólo que se queda en este aparato.
       </p>
-
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void enviar(() =>
-            modo === 'entrar' ? cuenta.entrar(correo, clave) : cuenta.registrar(correo, clave),
-          );
+          void enviar(() => (entrando ? cuenta.entrar(correo, clave) : cuenta.registrar(correo, clave)));
         }}
       >
         <div className="campo">
           <label htmlFor="cuenta-correo">Correo</label>
           <input
+            ref={campoCorreo}
             id="cuenta-correo"
             type="email"
             autoComplete="email"
@@ -326,47 +100,232 @@ export function VistaCuenta({
           <input
             id="cuenta-clave"
             type="password"
-            autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+            autoComplete={entrando ? 'current-password' : 'new-password'}
             required
             minLength={6}
             value={clave}
             onChange={(e) => setClave(e.target.value)}
           />
+          {!entrando && <small>Seis caracteres como poco. Que no sea la de otro sitio.</small>}
         </div>
-        <div className="acciones-regla" style={{ marginTop: 0 }}>
+        {(aviso || cuenta.mensaje) && <p className="aviso" role="status">{aviso || cuenta.mensaje}</p>}
+        <div className="acciones">
           <button className="accion primaria" type="submit" disabled={ocupado}>
-            {modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}
+            {entrando ? 'Entrar' : 'Crear cuenta'}
           </button>
-          <button
-            className="accion"
-            type="button"
-            onClick={() => setModo(modo === 'entrar' ? 'registrar' : 'entrar')}
-          >
-            {modo === 'entrar' ? 'No tengo cuenta' : 'Ya tengo cuenta'}
+          <button className="accion" type="button" onClick={() => setModo(entrando ? 'registrar' : 'entrar')}>
+            {entrando ? 'No tengo cuenta' : 'Ya tengo cuenta'}
           </button>
-          {modo === 'entrar' && (
+          {entrando && (
             <button
-              className="accion"
+              className="accion callada"
               type="button"
-              disabled={!correo || ocupado}
-              onClick={() => void enviar(() => cuenta.recuperar(correo))}
+              disabled={ocupado}
+              onClick={() => {
+                if (correo) { void enviar(() => cuenta.recuperar(correo)); return; }
+                setAviso('Escribe tu correo y te mandamos un enlace para poner otra.');
+                campoCorreo.current?.focus();
+              }}
             >
               He olvidado la contraseña
             </button>
           )}
         </div>
       </form>
+      <p className="menor debil">
+        La primera vez que entres, lo que ya tengas en este aparato se sube a tu cuenta. No se borra
+        nada.
+      </p>
+    </section>
+  );
+}
 
-      {cuenta.mensaje && (
-        <div className="aviso" style={{ marginTop: 14 }}>
-          {cuenta.mensaje}
+function Dentro({ cuenta, onRecargar, onUnirse, fichas, onGuardarFicha }: Props) {
+  const [nombre, setNombre] = useState(cuenta.nombre);
+  const [cambiando, setCambiando] = useState(false);
+  // El nombre llega del servidor después de pintar.
+  useEffect(() => setNombre(cuenta.nombre), [cuenta.nombre]);
+  const { ultima } = cuenta;
+
+  return (
+    <>
+      <section className="panel">
+        <h2>{cuenta.usuario?.correo}</h2>
+        <p className="tenue">
+          Tus fichas están en este aparato y copiadas en el servidor. Se sincronizan solas.
+        </p>
+        <div className="campo medio">
+          <label htmlFor="cuenta-nombre">Cómo te ve el resto de la mesa</label>
+          <input
+            id="cuenta-nombre"
+            value={nombre}
+            maxLength={60}
+            placeholder="Tu nombre"
+            onChange={(e) => setNombre(e.target.value)}
+            onBlur={() => { if (nombre.trim() !== cuenta.nombre) void cuenta.ponerNombre(nombre); }}
+          />
+          <small>Sale junto a tus fichas. Tu correo no lo ve nadie más.</small>
+        </div>
+
+        <p role="status" className={ultima && !ultima.ok ? 'aviso error' : 'tenue'}>
+          {cuenta.sincronizando
+            ? 'Sincronizando…'
+            : cuenta.mensaje || (ultima ? `Última sincronización: ${cuando(ultima.cuando)}.` : '')}
+        </p>
+        <div className="acciones">
+          <button type="button" className="accion primaria" disabled={cuenta.sincronizando} onClick={() => void cuenta.sincronizarAhora()}>
+            Sincronizar ahora
+          </button>
+          <button type="button" className="accion" onClick={() => setCambiando(true)}>Cambiar la contraseña</button>
+          <button type="button" className="accion" onClick={() => void cuenta.salir()}>Salir de la cuenta</button>
+        </div>
+
+        {ultima && (
+          <details>
+            <summary>Qué se movió la última vez</summary>
+            <div className="desplazable">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{cuando(ultima.cuando)}</th>
+                    <th className="num">Enviados</th>
+                    <th className="num">Recibidos</th>
+                    <th className="num">Borrados aquí</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ultima.tiendas.map((t) => (
+                    <tr key={t.tienda}>
+                      <td>
+                        {NOMBRE_COLECCION[t.tienda] ?? t.tienda}
+                        {t.error && <small className="alerta">{t.error}</small>}
+                      </td>
+                      <td className="num cifra">{t.subidos + t.lapidasEnviadas}</td>
+                      <td className="num cifra">{t.bajados}</td>
+                      <td className="num cifra">{t.borradosAqui}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
+      </section>
+
+      <Unirse cuenta={cuenta} onRecargar={onRecargar} onUnirse={onUnirse} fichas={fichas} onGuardarFicha={onGuardarFicha} />
+
+      <section className="panel">
+        <h2>Qué se sube y quién lo ve</h2>
+        <ul className="lista-seguida">
+          <li>Se suben tus fichas, campañas, bestiario, combates, tiradas e imágenes, y el tema que tengas puesto.</li>
+          <li>Tu máster ve las fichas que tengas en su campaña, pero no puede cambiarlas.</li>
+          <li>Las imágenes de una campaña las ve toda su mesa. Las que no son de ninguna, sólo tú.</li>
+          <li>Si editas la misma ficha en dos sitios sin conexión, se queda la última que se guardó.</li>
+          <li>
+            Borrar también se sincroniza: lo que borres por error se borra en todas partes. Para eso
+            está la copia de seguridad.
+          </li>
+        </ul>
+      </section>
+
+      {cambiando && <DialogoClave cuenta={cuenta} onCerrar={() => setCambiando(false)} />}
+    </>
+  );
+}
+
+function Unirse({ cuenta, onRecargar, onUnirse, fichas, onGuardarFicha }: Props) {
+  const [codigo, setCodigo] = useState('');
+  const [fallo, setFallo] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  /** La mesa en la que acabo de entrar, para ofrecer llevar a ella las fichas que ya tenía. */
+  const [mesa, setMesa] = useState<{ id: string; nombre: string; yaEstaba: boolean } | null>(null);
+
+  const unirse = async () => {
+    const supa = cliente();
+    if (!supa) return;
+    setOcupado(true);
+    setFallo('');
+    try {
+      const r = await unirseACampana(supa, codigo.trim().toUpperCase());
+      if (!r.ok || !r.campanaId) {
+        setFallo(r.error ?? 'No se ha podido canjear el código.');
+        return;
+      }
+      setCodigo('');
+      await cuenta.sincronizarAhora();
+      /*
+       * La mesa a la que te unes pasa a ser la activa. Antes no: nadie sabía que hubiera que
+       * activarla, y la ficha que se hacía justo después nacía sin campaña. El máster no la
+       * veía en ninguna parte.
+       */
+      onUnirse(r.campanaId);
+      setMesa({ id: r.campanaId, nombre: r.nombre ?? 'la campaña', yaEstaba: Boolean(r.yaEstaba) });
+      onRecargar();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const fuera = mesa ? fichas.filter((p) => p.campanaId !== mesa.id) : [];
+  const dentro = mesa ? fichas.filter((p) => p.campanaId === mesa.id) : [];
+
+  return (
+    <section className="panel">
+      <h2>Unirte a una mesa</h2>
+      <p className="tenue">
+        Pídele el código a tu máster: lo genera en Campañas, en Jugadores. Tu ficha pasará a
+        calcularse con las reglas y los manuales de esa mesa, y tu máster podrá verla.
+      </p>
+      <form
+        className="canjear"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void unirse();
+        }}
+      >
+        <div className="campo">
+          <label htmlFor="codigo-mesa">Código de invitación</label>
+          <input
+            id="codigo-mesa"
+            className="codigo"
+            value={codigo}
+            maxLength={6}
+            placeholder="ABC234"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            onChange={(e) => setCodigo(e.target.value)}
+          />
+        </div>
+        <button className="accion primaria" type="submit" disabled={!codigo.trim() || ocupado}>
+          {ocupado ? 'Entrando…' : 'Unirme'}
+        </button>
+      </form>
+      {fallo && <p className="aviso error" role="alert">{fallo}</p>}
+
+      {mesa && (
+        <div className="aviso bien" role="status">
+          <p>
+            {mesa.yaEstaba ? `Ya jugabas en «${mesa.nombre}».` : `Ya estás en «${mesa.nombre}».`}{' '}
+            {fuera.length > 0
+              ? '¿Con qué personajes juegas? Tu máster sólo ve los que estén en la campaña.'
+              : 'Los personajes que hagas ahora serán de esta mesa.'}
+          </p>
+          <div className="acciones">
+            {fuera.map((p) => (
+              <button key={p.id} type="button" className="accion" onClick={() => onGuardarFicha({ ...p, campanaId: mesa.id })}>
+                Llevar «{p.nombre || 'Sin nombre'}» a la campaña
+              </button>
+            ))}
+            {dentro.map((p) => (
+              <span key={p.id} className="ya-en-campana"><Icono nombre="bien" /> {p.nombre || 'Sin nombre'}</span>
+            ))}
+            {fichas.length === 0 && (
+              <button type="button" className="accion" onClick={() => ir(['personajes'])}>Hacer mi personaje</button>
+            )}
+          </div>
         </div>
       )}
-
-      <p style={{ color: 'var(--texto-debil)', fontSize: '0.85rem', marginTop: 18 }}>
-        Al entrar por primera vez, lo que ya tengas guardado en este navegador se sube a tu
-        cuenta. No se borra nada.
-      </p>
     </section>
   );
 }

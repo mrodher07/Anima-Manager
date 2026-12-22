@@ -550,6 +550,19 @@ describe('efectos de ventajas y desventajas', () => {
     expect(conBono.avisos.some((a) => a.mensaje.includes('Bonificadores Naturales'))).toBe(true);
   });
 
+  it('cuenta lo repartido y lo que toca, para verlo sin tener que pasarse', () => {
+    const p = meirmeister(); // nivel 1
+    p.bonosNaturales = { Acrobacias: 1, Intimidar: 1 }; // Agilidad y Voluntad
+    const { naturales } = calcular(p, datos('Jayán', 'Paladín Oscuro (RD)'));
+    expect(naturales).toEqual({
+      habilidades: { puestas: 5, tope: 5 },
+      fisicos: { puestos: 1, tope: 1 },
+      animicos: { puestos: 1, tope: 1 },
+    });
+    p.desventajas = ['Sin bonificador natural'];
+    expect(calcular(p, datos('Jayán', 'Paladín Oscuro (RD)')).naturales.fisicos).toEqual({ puestos: 1, tope: 0 });
+  });
+
   it('recoge notas de lo que no se automatiza', () => {
     const ficha = conVentajas([], ['Endeble']);
     expect(ficha.efectos.notas.some((n) => n.texto.includes('tercio'))).toBe(true);
