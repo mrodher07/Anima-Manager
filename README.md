@@ -76,7 +76,7 @@ dependencia del proyecto: `npm i --no-save playwright`):
 
 | | Qué hace |
 |---|---|
-| `tools/probar-web.mjs` | Una mesa de principio a fin: crear la campaña y la ficha, tirar, pelear, cambiar una regla, exportar, importar y restaurar. Con `--movil`, en un teléfono |
+| `tools/probar-web.mjs` | Una mesa de principio a fin: crear la campaña y la ficha, tirar, pelear, cambiar una regla, exportar, importar, restaurar y quedarse sin conexión. Con `--movil`, en un teléfono |
 | `tools/probar-mesa.mjs` | Una máster en su ordenador y un jugador en su móvil, cada uno con su cuenta, jugando a la vez. Mira que lo que hace uno le llegue al otro y que **nadie vea ni toque lo que no es suyo** |
 | `tools/nube-de-pega.mjs` | La nube de esa prueba: un Postgres vacío y local con `supabase/esquema.sql` tal cual, así que las políticas que se prueban son las de verdad. La base de datos de tu mesa no se toca |
 | `tools/fotos.mjs` | Fotografía todas las pantallas con una partida de ejemplo, en el tema y el ancho que se le pida. Con `--revisar` busca además botones sin nombre, campos sin etiqueta, cifras que no caben en su casilla y botones demasiado pequeños para un dedo |
@@ -247,6 +247,12 @@ devuelve el control al instante; sincronizar viene después y por su cuenta. Y l
 qué versión gana (`src/nube/fusion.ts`) son funciones puras sin red ni base de datos: la
 parte de una sincronización que de verdad se puede equivocar merece probarse con casos
 concretos, no comprobarse a ojo abriendo la aplicación en dos móviles.
+
+**Una vez abierta, está entera.** Al entrar se baja sólo lo que se ve, y lo demás —las otras
+pantallas y el catálogo de los manuales— se va trayendo en segundo plano: a partir de ahí un
+corte de red no se nota. Si falta algo por llegar (`src/datos/trozos.ts`) se espera a la conexión
+y se sigue donde estaba. Sólo se propone recargar si se ha publicado una versión nueva con la
+aplicación abierta, porque los archivos de la anterior ya no están en el servidor.
 
 **Un manual es un paquete de contenido.** El Core Exxet es sólo el primero. Al añadir un
 suplemento basta con registrar su paquete y sus JSON: sus entradas se combinan con las del

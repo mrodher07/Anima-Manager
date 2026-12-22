@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { usaCombate, usaMapa, type Combate } from '../almacen/almacen';
-import { PERSONALIZADOS_VACIOS, mezclarPersonalizados } from '../datos/paquetes';
+import { PERSONALIZADOS_VACIOS, mezclarPersonalizados, trozosDelCatalogo } from '../datos/paquetes';
+import { adelantar, traer } from '../datos/trozos';
 import type { ContenidoPropio } from '../almacen/fichaComunidad';
 import { actuando } from '../motor/combatePorTurnos';
 import type { Reglamento } from '../motor/reglamento';
@@ -27,7 +28,8 @@ import './estilos/index.css';
 /*
  * La lista de personajes viene con el arranque, que es lo primero que se ve. Lo demás se
  * carga aparte: abrir la aplicación no tiene por qué esperar al bestiario. En cuanto el
- * navegador se queda sin nada que hacer se va trayendo el resto, así que al pulsar ya está.
+ * navegador se queda sin nada que hacer se va trayendo el resto, así que al pulsar ya está,
+ * y a mitad de la partida da igual quedarse sin conexión.
  */
 const partes = {
   personaje: () => import('./VistaPersonaje').then((m) => ({ default: m.VistaPersonaje })),
@@ -37,12 +39,16 @@ const partes = {
   arcana: () => import('./VistaArcana').then((m) => ({ default: m.VistaArcana })),
   ajustes: () => import('./VistaAjustes').then((m) => ({ default: m.VistaAjustes })),
 };
-const VistaPersonaje = lazy(partes.personaje);
-const VistaCampanas = lazy(partes.campanas);
-const VistaBestiario = lazy(partes.bestiario);
-const VistaGaleria = lazy(partes.galeria);
-const VistaArcana = lazy(partes.arcana);
-const VistaAjustes = lazy(partes.ajustes);
+const VistaPersonaje = lazy(() => traer(partes.personaje));
+const VistaCampanas = lazy(() => traer(partes.campanas));
+const VistaBestiario = lazy(() => traer(partes.bestiario));
+const VistaGaleria = lazy(() => traer(partes.galeria));
+const VistaArcana = lazy(() => traer(partes.arcana));
+const VistaAjustes = lazy(() => traer(partes.ajustes));
+
+/** Quien tiene puesto el ahorro de datos no se baja lo que quizá no abra. */
+const ahorraDatos = () =>
+  (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
  * Las seis secciones de la aplicación. **No cambian nunca**, ni según haya ficha abierta ni
@@ -194,15 +200,14 @@ function Aplicacion() {
     guardarTema(tema);
   }, [tema]);
 
-  useEffect(() => {
-    const traerElResto = () => Object.values(partes).forEach((p) => void p().catch(() => {}));
-    if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(traerElResto);
-      return () => window.cancelIdleCallback(id);
-    }
-    const reloj = setTimeout(traerElResto, 1500);
-    return () => clearTimeout(reloj);
-  }, []);
+  useEffect(
+    () =>
+      adelantar([
+        ...Object.values(partes),
+        ...(ahorraDatos() ? [] : [() => import('../almacen/fichaExcel'), ...trozosDelCatalogo()]),
+      ]),
+    [],
+  );
 
   const personaje = personajes.find((p) => p.id === abiertoId) ?? null;
 
@@ -241,7 +246,7 @@ function Aplicacion() {
 
   /** Lo propio que trae una hoja de la comunidad, al «Contenido propio» de la campaña. */
   const traerContenidoPropio = async (nuevo: Parameters<typeof mezclarPersonalizados>[1]) => {
-    const { resumenPropio } = await import('../almacen/fichaComunidad');
+    const { resumenPropio } = await traer(() => import('../almacen/fichaComunidad'));
     const cuantos = resumenPropio(nuevo as ContenidoPropio).join(', ');
     if (!campana) {
       return `El contenido propio de tu hoja (${cuantos}) no se ha guardado porque no hay ` +

@@ -331,6 +331,40 @@ await paso('Sin sitio donde perderse', async () => {
   ok((await main.innerText()).trim().length > 0, 'Un enlace a una ficha que no está no deja la pantalla en blanco');
 });
 
+await paso('Si falta una parte por cargar', async () => {
+  // Otra pestaña a la que no se le deja adelantar nada: así falta lo que tiene que faltar.
+  const abrirSin = async (contestar) => {
+    const q = await contexto.newPage();
+    await q.addInitScript(() => { window.requestIdleCallback = () => 0; });
+    await q.goto(base);
+    await q.getByRole('heading', { level: 1 }).waitFor();
+    const estado = { falla: true };
+    await q.route(/\/assets\/VistaGaleria-|\/$/, (r) => (estado.falla ? contestar(r) : r.continue()));
+    await q.evaluate(() => { location.hash = '#/galeria'; });
+    return { q, estado, galeria: q.getByRole('heading', { level: 1, name: 'Galería' }) };
+  };
+
+  const sinRed = await abrirSin((r) => r.abort('internetdisconnected'));
+  ok(await seVe(sinRed.q.getByText('Sin conexión, y hay una parte')), 'Sin conexión, lo dice en lugar de dar un fallo');
+  ok(await boton('Recargar', sinRed.q).count() === 0, 'Y no aconseja recargar, que sería quedarse sin aplicación');
+  await sinRed.q.waitForTimeout(300);
+  if (fotos) await sinRed.q.screenshot({ path: `${fotos}/12-sin-red.png` });
+  sinRed.estado.falla = false;
+  await sinRed.q.evaluate(() => window.dispatchEvent(new Event('online')));
+  ok(await seVe(sinRed.galeria) && (await sinRed.q.locator('.recado').count()) === 0, 'Al volver la conexión se abre sola');
+  await sinRed.q.close();
+
+  const otra = await abrirSin((r) =>
+    r.request().url().endsWith('/')
+      ? r.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-otra.js"></script>' })
+      : r.fulfill({ status: 404, body: '' }));
+  ok(await seVe(otra.q.getByText('seguramente ha salido una versión nueva')), 'Si se publica una versión nueva con la aplicación abierta, lo dice');
+  otra.estado.falla = false;
+  await pulsar('Recargar', otra.q);
+  ok(await seVe(otra.galeria), 'Y al recargar se sigue en la misma pantalla');
+  await otra.q.close();
+});
+
 ok(problemas.length === 0, `Sin errores en la consola${problemas.length ? `: ${[...new Set(problemas)].slice(0, 5).join(' | ')}` : ''}`);
 await navegador.close();
 const mal = resultados.filter((x) => !x).length;
