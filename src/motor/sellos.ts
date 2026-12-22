@@ -167,6 +167,14 @@ export function costeEnKi(ejecucion: Ejecucion, esPacto = false): number {
   return esPacto ? base * 2 : base;
 }
 
+/** Con «Sellos magistrales» se cuenta como de dos niveles más para el Control de Invocación. */
+const NIVELES_MAGISTRALES = 2;
+
+/** El nivel con el que alguien se enfrenta al Control de Invocación. */
+export function nivelDeInvocador(nivel: number, ventajas: string[]): number {
+  return nivel + (ventajas.includes('Sellos magistrales') ? NIVELES_MAGISTRALES : 0);
+}
+
 export interface ControlInvocacion {
   /** Lo que hay que sacar o superar en el D100. */
   dificultad: number;

@@ -1,0 +1,751 @@
+/* Lo que vale para cualquier pantalla: medidas, texto, formularios, botones y tablas. */
+
+:root {
+  --carril: 5.1rem;
+  --franja: 3.1rem;
+  --bandeja: clamp(18rem, 27vw, 21.5rem);
+  --control: 2.5rem;
+  --margen: 2rem;
+  /* Lo que tapa por abajo la barra de secciones cuando va abajo. */
+  --bajo: 0px;
+  /* Una punta de flecha: lo que se abre y se cierra. */
+  --marca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.8l4.5 4.4L19 7.2'/%3E%3C/svg%3E");
+  --galon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control: 2.75rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--escala);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--borde) transparent;
+  background: var(--fondo);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--letra-texto);
+  font-weight: var(--peso-texto);
+  font-variant-numeric: lining-nums;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+/* Con `:where` no pesan: el espacio entre bloques se decide más abajo, en un solo sitio. */
+:where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, menu, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+}
+
+:where(ul, ol, menu) {
+  list-style: none;
+}
+
+:where(fieldset) {
+  min-width: 0;
+  border: 0;
+}
+
+/*
+ * El aire entre los bloques de una sección, un diálogo o una ficha. Cualquier regla con una
+ * clase lo cambia, así que ninguna pantalla tiene que ir sumando márgenes.
+ */
+:where(
+    .panel, .cuerpo, .dialogo-hoja, .saber, .resolver, .lados > section, .desenlace, .elecciones,
+    .editar-tecnica, .tecnica-propia, .regla, .cosa-ficha, .paleta, .mapa-batalla, .selector,
+    .poder-de, .aviso, .iniciativa, .con-retrato > div, fieldset, form, details
+  ) > * + * {
+  margin-top: 0.95rem;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  color: var(--titulo);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.35rem;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.4rem;
+}
+
+h3 {
+  font-size: 1.15rem;
+}
+
+[data-tema='medieval'] h1 {
+  font-size: 2.9rem;
+}
+
+[data-tema='medieval'] h2 {
+  font-size: 1.75rem;
+}
+
+[data-tema='medieval'] h3 {
+  font-size: 1.4rem;
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: var(--peso-fuerte);
+}
+
+strong,
+b {
+  font-weight: var(--peso-fuerte);
+}
+
+small,
+.menor {
+  font-size: 0.88rem;
+}
+
+.tenue {
+  color: var(--texto-tenue);
+}
+
+.debil {
+  color: var(--texto-debil);
+}
+
+.alerta {
+  color: var(--vida);
+}
+
+p + p {
+  margin-top: 0.6em;
+}
+
+p {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+abbr[title] {
+  text-decoration: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+img {
+  max-width: 100%;
+}
+
+::selection {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento-vivo);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Cifras ─────────────────────────────────────────────────────────────── */
+
+.cifra {
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+}
+
+.de-tope {
+  color: var(--texto-debil);
+  font-size: 0.52em;
+  font-weight: 400;
+}
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: var(--control);
+  padding: 0.3em 1em;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: transparent;
+  color: var(--texto);
+  text-align: center;
+  line-height: 1.15;
+  text-decoration: none;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.accion:hover:not(:disabled) {
+  border-color: var(--acento);
+  background: var(--panel-alto);
+}
+
+.accion:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.accion:disabled {
+  color: var(--texto-debil);
+  border-color: var(--borde-suave);
+}
+
+.accion.primaria {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: var(--peso-fuerte);
+}
+
+.accion.primaria:hover:not(:disabled) {
+  background: var(--acento-vivo);
+  border-color: var(--acento-vivo);
+}
+
+.accion.primaria:disabled {
+  background: var(--borde-suave);
+  border-color: var(--borde-suave);
+  color: var(--texto-debil);
+}
+
+/* Lo que no se puede deshacer se avisa en el texto, no pintando de rojo media pantalla. */
+.accion.peligro {
+  border-color: var(--vida);
+  color: var(--vida);
+}
+
+.accion.peligro:hover:not(:disabled) {
+  background: var(--vida);
+  color: var(--fondo);
+}
+
+.accion.callada {
+  border-color: transparent;
+  padding-inline: 0.6em;
+  color: var(--texto-tenue);
+}
+
+.accion.callada:hover:not(:disabled) {
+  background: var(--panel-alto);
+  color: var(--texto);
+}
+
+.accion.solo-icono {
+  width: var(--control);
+  padding: 0;
+  flex: none;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Un botón sin borde empieza donde empieza su texto. */
+.acciones > .accion.callada:first-child:not(.solo-icono) {
+  margin-left: -0.6em;
+}
+
+.accion .ico {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.accion.solo-icono .ico {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* Un botón dentro de una frase. */
+.enlace {
+  padding: 0.25em 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  text-align: left;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+.enlace:hover {
+  color: var(--acento-vivo);
+  text-decoration-thickness: 2px;
+}
+
+/* ── Iconos ─────────────────────────────────────────────────────────────── */
+
+.ico {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+  vertical-align: -0.28em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Lo que se abre y se cierra ─────────────────────────────────────────── */
+
+summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--control);
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: '';
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--texto-debil);
+  -webkit-mask: var(--galon) center / contain no-repeat;
+  mask: var(--galon) center / contain no-repeat;
+  transition: transform 0.15s, background-color 0.12s;
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+summary:hover::before {
+  background: var(--acento);
+}
+
+/* ── Formularios ────────────────────────────────────────────────────────── */
+
+label,
+.etiqueta {
+  display: block;
+  color: var(--texto-tenue);
+  font-size: 0.94rem;
+  line-height: 1.25;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--texto);
+  background: var(--fondo-2);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+  min-height: var(--control);
+  padding: 0.3em 0.65em;
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--acento);
+}
+
+@media (pointer: coarse) {
+  /* Por debajo de 16 px, el móvil amplía la página al tocar un campo. */
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--texto-debil);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--acento-vivo);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: var(--texto-debil);
+  background: transparent;
+  border-style: dashed;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--texto-debil);
+  opacity: 1;
+}
+
+input[type='number'] {
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2em;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--texto-tenue) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--texto-tenue) 50%);
+  background-position: right 1.02em top 52%, right 0.7em top 52%;
+  background-size: 0.36em 0.36em;
+  background-repeat: no-repeat;
+}
+
+select option,
+select optgroup {
+  background: var(--panel-alto);
+  color: var(--texto);
+}
+
+textarea {
+  display: block;
+  line-height: 1.45;
+  padding-block: 0.5em;
+  resize: vertical;
+}
+
+/* Dibujadas aquí: las del navegador salen grises, con un gris que no es de ningún tema. */
+input[type='checkbox'],
+input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-color: var(--texto-debil);
+  cursor: pointer;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='checkbox']::before,
+input[type='radio']::before {
+  content: '';
+  width: 0.95rem;
+  height: 0.95rem;
+  background: var(--sobre-acento);
+  opacity: 0;
+}
+
+input[type='checkbox']::before {
+  -webkit-mask: var(--marca) center / contain no-repeat;
+  mask: var(--marca) center / contain no-repeat;
+}
+
+input[type='radio']::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+  background: var(--acento);
+  border-color: var(--acento);
+}
+
+input[type='checkbox']:checked::before,
+input[type='radio']:checked::before {
+  opacity: 1;
+}
+
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  /* Con el dedo se acierta en un cuadro mayor que el que se ve. */
+  .enlace {
+    position: relative;
+  }
+
+  input[type='checkbox']::after,
+  input[type='radio']::after,
+  .enlace::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+  }
+}
+
+.campo {
+  display: grid;
+  gap: 0.28rem;
+  align-content: start;
+  min-width: 0;
+}
+
+/* Una línea de texto más larga que esto no se lee mejor. */
+.campo > :is(input, select, textarea) {
+  max-width: 46rem;
+}
+
+.campo > .menor,
+.campo > small {
+  color: var(--texto-debil);
+}
+
+.campo > small.alerta {
+  color: var(--vida);
+}
+
+/* La equis de borrar una búsqueda, con el color del tema. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  background: var(--texto-tenue);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+legend {
+  color: var(--texto-tenue);
+  font-size: 0.94rem;
+  line-height: 1.25;
+}
+
+/* Campos en columnas, tantas como quepan. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: 0.95rem 1.3rem;
+  align-items: start;
+}
+
+.rejilla.corta {
+  grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr));
+}
+
+.rejilla > .ancho {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 44rem) {
+  /* Las cifras sueltas caben de dos en dos. */
+  .rejilla:not(:has(select, textarea, input:not([type='number']))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rejilla:has(> .opcion) {
+    row-gap: 0.15rem;
+  }
+}
+
+.campo.medio {
+  max-width: 24rem;
+}
+
+/* Una casilla con su texto al lado, y si hace falta una explicación debajo. */
+.opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  color: var(--texto);
+  font-size: 1rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.opcion > input[type='checkbox'],
+.opcion > input[type='radio'] {
+  margin-top: 0.08rem;
+}
+
+.opcion > span:not(.cifra) {
+  flex: 1;
+  min-width: 0;
+}
+
+.opcion small {
+  display: block;
+  max-width: 72ch;
+  margin-top: 0.15rem;
+  color: var(--texto-debil);
+}
+
+/* ── Tablas ─────────────────────────────────────────────────────────────── */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-weight: var(--peso-texto);
+  font-size: 0.88rem;
+  color: var(--texto-debil);
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: bottom;
+}
+
+td {
+  padding: 0.38rem 0.75rem 0.38rem 0;
+  border-bottom: 1px solid var(--borde-suave);
+  vertical-align: middle;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
+tbody tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+
+caption {
+  caption-side: top;
+  padding-bottom: 0.35rem;
+  text-align: left;
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--titulo);
+}
+
+caption .debil {
+  margin-left: 0.6rem;
+  font-family: var(--letra-texto);
+  font-weight: var(--peso-texto);
+  font-size: 0.88rem;
+}
+
+th[scope='row'] {
+  color: var(--texto);
+  font-size: 1rem;
+  border-bottom-color: var(--borde-suave);
+  vertical-align: middle;
+}
+
+tfoot td {
+  border-bottom: 0;
+}
+
+tbody:has(+ tfoot) tr:last-child td {
+  border-bottom: 1px solid var(--borde);
+}
+
+.bloque {
+  display: block;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+td.num.destacado,
+td.destacado {
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  color: var(--titulo);
+}
+
+.negativo {
+  color: var(--texto-debil);
+}
+
+.desplazable {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

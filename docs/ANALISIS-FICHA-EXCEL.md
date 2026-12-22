@@ -250,18 +250,16 @@ Observaciones que conviene recordar al construir:
    `Cannot access 'Ve' before initialization` y la página se queda en blanco. Por eso las
    constantes compartidas viven en `src/motor/caracteristicasKi.ts`. **Los tests no bastan
    para esto: hay que abrir la aplicación compilada en el navegador.**
-9. **Temas**: cada tema es un bloque de variables CSS en `src/ui/estilos.css` bajo
-   `:root[data-tema='<id>']` (el oscuro, que es el de por defecto, es el `:root` pelado),
-   más una entrada en `src/ui/temas.ts`. Los motivos decorativos —remaches y engranajes en
-   el steampunk, pergamino, fleurones y capitulares en el medieval— van en pseudoelementos
-   y degradados, sin imágenes, para no engordar la descarga.
-   - Ojo con los acentos en los temas **claros**: ahí «claro» en el nombre de una variable
-     debe significar *más oscuro*, porque el énfasis se consigue oscureciendo sobre fondo
-     pálido. Al no hacerlo, `--oro-claro` del medieval se quedó en 2,66 de contraste.
-   - `tools/contraste.mjs` mide todos los temas contra los mínimos WCAG. Mide contra las
-     **variables CSS**, no contra `backgroundColor`: los paneles llevan degradado y su
-     color de fondo computado es transparente, que se leería como negro y falsearía la
-     medida. Playwright no es dependencia del proyecto; ver la cabecera del script.
+9. **Temas**: cada tema es un bloque de variables CSS en `src/ui/estilos/temas.css` bajo
+   `[data-tema='<id>']` (el oscuro, que es el de por defecto, vive también en `:root`), más una
+   entrada en `src/ui/temas.ts`. Definen colores, letras y dos o tres detalles de forma; la
+   disposición de las pantallas es la misma en todos.
+   - En los temas **claros**, un acento «vivo» tiene que ser *más oscuro*: sobre fondo pálido el
+     énfasis se consigue oscureciendo. Al no hacerlo, uno del medieval se quedó en 2,66 de
+     contraste.
+   - `src/ui/temas.test.ts` mide los cuatro contra los mínimos de la WCAG, cada texto sobre cada
+     superficie. Mide las **variables**, no lo pintado, así que no hace falta un navegador y se
+     pasa con el resto de la suite.
 
 ---
 

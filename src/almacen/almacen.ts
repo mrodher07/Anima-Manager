@@ -10,7 +10,7 @@
 import { migrarPersonaje, type Personaje } from '../motor/personaje';
 import type { AjustesMesa } from '../motor/reglamento';
 import type { SistemaCombate } from '../motor/combateAlternativo';
-import { obtenerImagen, type Imagen, type ImagenInfo } from './imagenes';
+import { guardarImagenCruda, obtenerImagen, type Imagen, type ImagenInfo } from './imagenes';
 import {
   listarLapidas,
   ponerLapida,
@@ -34,7 +34,7 @@ export interface NotaSesion {
 }
 
 /**
- * Ficha reducida de enemigo o PNJ. No es un personaje completo: al Director le basta con
+ * Ficha reducida de enemigo o PNJ. No es un personaje completo: al máster le basta con
  * lo que necesita para resolver un combate, y el resto lo lleva en la cabeza o en notas.
  */
 export interface Enemigo {
@@ -47,8 +47,16 @@ export interface Enemigo {
   /** Nivel o categoría de amenaza, sólo informativo. */
   tipo?: string;
   puntosVida: number;
-  /** PV actuales durante el combate. */
+  /** Los PV que le quedan cuando se le ataca suelto, fuera de un combate. */
   pvActuales?: number;
+  /**
+   * Los PV que le quedan a cada uno de los que hay en un combate, por su id en él. Tres bandidos
+   * son una sola fila del bestiario, y sin esto herir a uno los hería a los tres.
+   *
+   * Van aquí y no en el combate a propósito: el combate lo lee toda la mesa, y esto es sólo del
+   * máster. Lo que no se manda no se puede espiar.
+   */
+  pvEnCombate?: Record<string, number>;
   turno: number;
   ataque: number;
   defensa: number;
@@ -66,7 +74,7 @@ export function enemigoVacio(id: string, campanaId: string | null): Enemigo {
     campanaId,
     actualizadoEn: new Date().toISOString(),
     nombre: '',
-    // Sin inventar nada: los valores arrancan a 0 y los pone el Director.
+    // Sin inventar nada: los valores arrancan a 0 y los pone el máster.
     puntosVida: 0,
     turno: 0,
     ataque: 0,
@@ -84,7 +92,7 @@ export function enemigoVacio(id: string, campanaId: string | null): Enemigo {
  * Hasta ahora el registro vivía en un `useState` y desaparecía al recargar o al cambiar de
  * pestaña: en mitad de una sesión, media hora de tiradas se iba porque alguien tocó el
  * botón de atrás. Guardarlas cuesta poco y tiene dos ventajas más: la partida se puede
- * repasar después, y con nube el Director ve lo que han sacado sus jugadores sin que se lo
+ * repasar después, y con nube el máster ve lo que han sacado sus jugadores sin que se lo
  * canten.
  *
  * `actualizadoEn` hace también de fecha de la tirada. No es un atajo perezoso: una tirada
@@ -115,6 +123,8 @@ export interface Tirada {
    */
   combateId?: string;
   iniciativa?: number;
+  /** Para qué asalto es la iniciativa: en Anima se vuelve a tirar en cada uno. */
+  asalto?: number;
   /** A qué casilla se ha movido, cuando un jugador mueve su ficha en el mapa. */
   movimiento?: { x: number; y: number };
 }
@@ -309,7 +319,7 @@ export const almacen = {
     avisarCambio({ tipo: 'otro', tienda: 'combates' });
   },
 
-  /** Vaciar el registro de una campaña. Lo pide el Director cuando acaba una sesión. */
+  /** Vaciar el registro de una campaña. Lo pide el máster cuando acaba una sesión. */
   async vaciarTiradas(campanaId: string | null): Promise<number> {
     const suyas = await this.listarTiradas(campanaId);
     for (const t of suyas) await this.borrarTirada(t.id);
@@ -540,14 +550,9 @@ export async function importar(
     if (!importadas.has(img.id)) continue;
     const { dataUri, ...info } = img;
     const completa: Imagen = { ...info, datos: await deDataUri(dataUri) };
-    await guardarImagenImportada(completa);
+    // Con su identificador de origen: es por el que la buscan las fichas.
+    await guardarImagenCruda(completa);
   }
 
   return importados;
-}
-
-/** Escribe una imagen recibida en una importación, respetando su id original. */
-async function guardarImagenImportada(imagen: Imagen): Promise<void> {
-  const { guardarImagenCruda } = await import('./imagenes');
-  await guardarImagenCruda(imagen);
 }

@@ -1,499 +1,358 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { almacen, type Combate, type Enemigo } from '../almacen/almacen';
-import { cliente } from '../nube/supabase';
-import { combateDeCampana, fichasDeCampana, tiradasDeCampana } from '../nube/sincronizacion';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { Combate, Enemigo, Tirada } from '../almacen/almacen';
+import type { Catalogo } from '../datos/paquetes';
+import type { CosaMapa } from '../datos/tipos';
+import type { SistemaCombate } from '../motor/combateAlternativo';
 import {
+  aQuienSorprende,
   actuando,
   combateVacio,
   conParticipante,
+  conRetratos,
   conTirada,
   empezar,
   enJuego,
+  esElUltimo,
+  nombresNuevos,
   orden,
+  recogerDelRegistro,
   siguiente,
   terminar,
-  ultimaIniciativaPorPersonaje,
-  ultimoMovimientoPorPersonaje,
+  tirandoIniciativa,
+  tocaTirar,
   type Participante,
 } from '../motor/combatePorTurnos';
-import { calcular, cargarDatosCalculo, type Personaje } from '../motor/personaje';
-import type { Catalogo } from '../datos/paquetes';
+import { dificultadAlcanzada, sumarTirada, tirarD100, tirarIniciativa } from '../motor/dados';
+import { MAPA_VACIO } from '../motor/mapaBatalla';
+import type { Personaje } from '../motor/personaje';
 import type { Reglamento } from '../motor/reglamento';
-import { tirarD100 } from '../motor/dados';
-import { Seccion, cuenta as contar } from './Seccion';
+import { Anillo } from './Anillo';
+import { Bandeja, DadoGrande, Registro } from './Bandeja';
+import { CombateDeMasas, CombateDramatico } from './CombateAlternativo';
+import { useDialogos } from './Dialogos';
+import { nuevoId, useColeccion, useTiradas } from './estado';
+import {
+  conPV,
+  pvDe,
+  sinPV,
+  useCombates,
+  useEnemigos,
+  useFichasDeLaMesa,
+  useRegistroDeLaMesa,
+  useResumenes,
+  type ResumenDeFicha,
+} from './estadoCombate';
+import { Icono } from './Icono';
 import { MapaBatalla } from './MapaBatalla';
-import { useColeccion } from './estado';
-import type { CosaMapa } from '../datos/tipos';
+import { Menu } from './Menu';
+import type { Resultado } from './mesaPersonaje';
+import { CampoNumero, Numero, NumeroOpcional } from './Numero';
+import { PanelIniciativa, PistaIniciativa } from './PanelIniciativa';
+import { ResolverAsalto, contendienteDeEnemigo, contendienteDeFicha, type Contendiente } from './ResolverAsalto';
+import { ir } from './ruta';
+import { Seccion, cuenta } from './Seccion';
+import { cuando, numero, partirTirada } from './texto';
 
 interface Props {
   campanaId: string;
+  /** El nombre de la campaña y sus pestañas: van dentro de la columna de la hoja. */
+  cabecera: ReactNode;
   soyElMaster: boolean;
   /** Si esta mesa usa el campo de batalla. Se decide en los ajustes de la campaña. */
   conMapa: boolean;
-  /** Todas las fichas del aparato. Las de esta campaña salen primero. */
+  sistemaCombate: SistemaCombate;
+  /** Todas las fichas de este aparato, sean de quien sean. */
   personajes: Personaje[];
+  /** Las que puedo escribir desde aquí. A las demás les apunta los PV su jugador. */
+  misFichas: Personaje[];
+  onGuardarFicha: (p: Personaje) => void;
   catalogo: Catalogo;
   reglamento: Reglamento;
-  nuevoId: () => string;
-  /** Para dejar constancia en el registro de la partida. */
-  onAnotar: (texto: string, detalle: string) => void;
+  /** El que está en marcha, para quien sólo mira. */
+  combate: Combate | null;
 }
 
-/**
- * El turno de partida de cada ficha.
- *
- * Se coge el del arma que lleve equipada, y si no lleva ninguna, el de las manos vacías.
- * No es un detalle: un mandoble resta 70 al turno, y empezar el combate con el número
- * equivocado descoloca el orden entero.
- *
- * Hace falta un `DatosCalculo` por ficha —cada una tiene su raza y su categoría— así que
- * se cargan todos de una vez al entrar y se quedan cacheados. Mientras llegan, el turno
- * se enseña como desconocido en vez de como un cero que nadie sabría distinguir de un
- * turno de verdad malísimo.
- */
-export interface ResumenDeFicha {
-  turno: number;
-  pv: number;
-  pvMax: number;
+type Cambio = (c: Combate) => Combate;
+
+/** Un combate en una línea, para el menú y para la lista de los de antes. */
+function describir(c: Combate): string {
+  if (c.estado === 'enCurso') return `Asalto ${c.asalto}, ${enJuego(c).length} en pie`;
+  if (c.estado === 'terminado') return c.terminadoEn ? `Terminado, ${cuando(c.terminadoEn)}` : 'Terminado';
+  return `Preparándose, ${cuenta(c.participantes.length, 'apuntado', 'apuntados', 'sin nadie')}`;
 }
 
-function useTurnos(
-  personajes: Personaje[],
-  catalogo: Catalogo,
-  reglamento: Reglamento,
-): Map<string, ResumenDeFicha> {
-  const [turnos, setTurnos] = useState(new Map<string, ResumenDeFicha>());
-  // La lista se recalcula sola en cada repintado; lo que importa es qué fichas hay y con
-  // qué equipo, no la identidad del array.
-  const clave = personajes
-    .map((p) => `${p.id}:${p.actualizadoEn}:${p.estado.pvActuales ?? ''}`)
-    .join('|');
-
-  useEffect(() => {
-    let vigente = true;
-    void (async () => {
-      const pares = await Promise.all(
-        personajes.map(async (p): Promise<[string, ResumenDeFicha]> => {
-          const datos = await cargarDatosCalculo(p, catalogo);
-          const ficha = calcular(p, datos, reglamento);
-          return [
-            p.id,
-            {
-              turno: ficha.combate.armas[0]?.turno ?? ficha.combate.turnoSinArma,
-              pv: p.estado.pvActuales ?? ficha.puntosVida.valor,
-              pvMax: ficha.puntosVida.valor,
-            },
-          ];
-        }),
-      );
-      if (vigente) setTurnos(new Map(pares));
-    })();
-    return () => { vigente = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave, catalogo, reglamento]);
-
-  return turnos;
+export function VistaCombate(props: Props) {
+  return props.soyElMaster ? <MesaDelMaster {...props} /> : <DesdeElPublico {...props} />;
 }
 
-export function useCombates(campanaId: string | null) {
-  const [combates, setCombates] = useState<Combate[]>([]);
-
-  const recargar = useCallback(async () => {
-    setCombates(await almacen.listarCombates(campanaId));
-  }, [campanaId]);
-
-  useEffect(() => { void recargar(); }, [recargar]);
-
-  const guardar = useCallback(async (c: Combate) => {
-    setCombates((antes) => {
-      const i = antes.findIndex((x) => x.id === c.id);
-      return i >= 0 ? antes.map((x) => (x.id === c.id ? c : x)) : [c, ...antes];
-    });
-    await almacen.guardarCombate(c);
-  }, []);
-
-  const borrar = useCallback(async (id: string) => {
-    setCombates((antes) => antes.filter((c) => c.id !== id));
-    await almacen.borrarCombate(id);
-  }, []);
-
-  return { combates, guardar, borrar, recargar };
-}
-
-/*
- * Cada cuánto se pregunta si hay combate y por dónde va.
- *
- * Cuatro segundos mientras se pelea: es lo que tarda alguien en decir «te toca» en voz alta
- * desde el otro lado de la mesa, y llegar más tarde que eso convierte la pantalla en un
- * estorbo. Veinte cuando no hay nada, que es sólo para enterarse de que ha empezado uno.
- *
- * Con la pestaña de fondo no se pregunta nada: nadie está mirando, y son peticiones a un
- * plan gratuito.
- */
-const CADA_EN_COMBATE = 4000;
-const CADA_EN_CALMA = 20000;
-
-/**
- * El combate que hay montado en esta campaña, mire quien mire.
- *
- * El máster lo tiene en su propio aparato, porque es suyo. Un jugador no: el suyo vive en
- * la nube y lo lee de ahí, que para eso las políticas dejan leer a la mesa entera.
- *
- * Cuenta también el que está **montándose**, no sólo el que ya ha empezado: la iniciativa
- * se tira justo antes de empezar, así que si sólo valiera el que está en curso el jugador
- * no podría tirar la suya desde su pantalla, que es para lo que sirve todo esto. Si
- * hubiera dos, manda el que se está jugando.
- */
-export function useCombateActivo(campanaId: string | null): Combate | null {
-  const [combate, setCombate] = useState<Combate | null>(null);
-
-  useEffect(() => {
-    if (!campanaId) { setCombate(null); return; }
-    let vigente = true;
-    let reloj: ReturnType<typeof setTimeout> | undefined;
-
-    const mirar = async () => {
-      if (!vigente) return;
-      let encontrado: Combate | null = null;
-
-      // Lo propio primero: si el que mira es el máster, el combate es suyo y está aquí.
-      const locales = await almacen.listarCombates(campanaId);
-      encontrado =
-        locales.find((c) => c.estado === 'enCurso') ??
-        locales.find((c) => c.estado === 'preparando') ??
-        null;
-
-      // Y si no, el de la mesa. Un fallo de red no borra lo que ya se estaba enseñando:
-      // en mitad de un combate, quedarse en blanco por un corte de wifi es peor que
-      // enseñar el último orden conocido.
-      let sinRed = false;
-      if (!encontrado) {
-        const supa = cliente();
-        if (supa) {
-          const { combate: remoto, error } = await combateDeCampana(supa, campanaId);
-          if (remoto) encontrado = remoto;
-          sinRed = Boolean(error);
-        }
-      }
-
-      if (!vigente) return;
-      /*
-       * Sólo se conserva el último combate conocido si **no se ha podido preguntar**.
-       * Antes se conservaba siempre que no llegara ninguno, y «no hay combate» se confundía
-       * con «no hay red»: el máster lo daba por terminado y a los jugadores se les quedaba
-       * en pantalla para siempre, con su orden de iniciativa y todo.
-       */
-      setCombate((antes) => (encontrado ? encontrado : sinRed && antes?.estado !== 'terminado' ? antes : null));
-      reloj = setTimeout(
-        () => void mirar(),
-        encontrado ? CADA_EN_COMBATE : CADA_EN_CALMA,
-      );
-    };
-
-    const alVolver = () => {
-      if (document.visibilityState !== 'visible') { clearTimeout(reloj); return; }
-      clearTimeout(reloj);
-      void mirar();
-    };
-    document.addEventListener('visibilitychange', alVolver);
-    void mirar();
-
-    return () => {
-      vigente = false;
-      clearTimeout(reloj);
-      document.removeEventListener('visibilitychange', alVolver);
-    };
-  }, [campanaId]);
-
-  return combate;
-}
-
-/**
- * Lo que ve un jugador durante un combate: si le toca y por dónde va el orden.
- *
- * Va arriba del todo de la Mesa y sin poder plegarse. Durante una pelea es lo único que se
- * mira de verdad, y esconderlo detrás de un desplegable obligaría a abrirlo cada asalto.
- */
-/**
- * Las iniciativas que los jugadores han tirado desde su pantalla para este combate.
- *
- * Llegan por el registro de la partida, que es donde cada uno puede escribir lo suyo. Se
- * miran las locales y las de la mesa, igual que el combate: en el aparato del máster
- * estarán las suyas, y las de sus jugadores vienen de la nube.
- *
- * Devuelve, por personaje, la **última** que haya tirado: si alguien repite la tirada
- * porque se equivocó, manda la de después.
- */
-function useIniciativasTiradas(campanaId: string | null, combateId: string | null) {
-  const [porPersonaje, setPorPersonaje] = useState<Map<string, number>>(new Map());
-  const [movimientos, setMovimientos] = useState<Map<string, { x: number; y: number }>>(new Map());
-
-  useEffect(() => {
-    if (!campanaId || !combateId) { setPorPersonaje(new Map()); setMovimientos(new Map()); return; }
-    let vigente = true;
-    let reloj: ReturnType<typeof setTimeout> | undefined;
-
-    const mirar = async () => {
-      if (!vigente) return;
-      const locales = await almacen.listarTiradas(campanaId);
-      let todas = locales;
-      const supa = cliente();
-      if (supa) {
-        const { tiradas } = await tiradasDeCampana(supa, campanaId);
-        todas = [...locales, ...tiradas];
-      }
-      if (!vigente) return;
-      setPorPersonaje(ultimaIniciativaPorPersonaje(todas, combateId));
-      setMovimientos(ultimoMovimientoPorPersonaje(todas, combateId));
-      reloj = setTimeout(() => void mirar(), CADA_EN_COMBATE);
-    };
-
-    const alVolver = () => {
-      clearTimeout(reloj);
-      if (document.visibilityState === 'visible') void mirar();
-    };
-    document.addEventListener('visibilitychange', alVolver);
-    void mirar();
-    return () => {
-      vigente = false;
-      clearTimeout(reloj);
-      document.removeEventListener('visibilitychange', alVolver);
-    };
-  }, [campanaId, combateId]);
-
-  return { iniciativas: porPersonaje, movimientos };
-}
-
-/**
- * Las fichas que hay en esta mesa: las de este aparato más las de los jugadores.
- *
- * Sin esto, el máster sólo podía meter en un combate las fichas que tuviera él guardadas,
- * que en una mesa de verdad son las suyas y poco más. Las de los jugadores viven en la
- * nube y las políticas le dejan leerlas —pero no escribirlas, que la ficha de un jugador
- * es del jugador—, así que se consultan y se enseñan sin guardarlas en local.
- *
- * Si una ficha está en los dos sitios manda la local: es la que se está editando aquí.
- */
-function useFichasDeLaMesa(campanaId: string | null, locales: Personaje[]): Personaje[] {
-  const [ajenas, setAjenas] = useState<Personaje[]>([]);
-
-  /*
-   * Se relee cada poco mientras esta pantalla está abierta, no sólo al entrar.
-   *
-   * Sólo al entrar, el máster no veía la ficha que un jugador acababa de hacer hasta que
-   * salía y volvía, y —peor— la vida que se le ve a cada uno en el combate se quedaba con
-   * lo que tuviera al abrir la pantalla: el jugador se bajaba los PV y aquí no cambiaba
-   * nada. Con la pestaña de fondo no se pregunta.
-   */
-  useEffect(() => {
-    if (!campanaId) { setAjenas([]); return; }
-    const supa = cliente();
-    if (!supa) { setAjenas([]); return; }
-    let vigente = true;
-    let reloj: ReturnType<typeof setTimeout> | undefined;
-    const mirar = async () => {
-      if (!vigente) return;
-      if (document.visibilityState === 'visible') {
-        const { personajes, error } = await fichasDeCampana(supa, campanaId);
-        // Un fallo de red no vacía la lista: se sigue con lo último que se supo.
-        if (vigente && !error) setAjenas(personajes);
-      }
-      reloj = setTimeout(() => void mirar(), CADA_EN_COMBATE);
-    };
-    void mirar();
-    return () => { vigente = false; clearTimeout(reloj); };
-  }, [campanaId]);
-
-  return useMemo(() => {
-    const mios = new Set(locales.map((p) => p.id));
-    return [...locales, ...ajenas.filter((p) => !mios.has(p.id))];
-  }, [locales, ajenas]);
-}
-
-export function PanelIniciativa({
-  combate,
-  personajeId,
-  conMapa,
-  onMoverMiFicha,
-  cosasPropias,
-}: {
-  combate: Combate;
-  personajeId: string;
-  /** Si la mesa usa el campo de batalla. */
-  conMapa: boolean;
-  /** Las cosas propias de la mesa, para poder leer su ficha al pulsarlas en el mapa. */
-  cosasPropias?: CosaMapa[];
-  /** Mover tu propia ficha. Se apunta en el registro y el máster lo recoge. */
-  onMoverMiFicha?: (destino: { x: number; y: number }, desde?: { x: number; y: number }) => void;
-}) {
-  const lista = enJuego(combate);
-  const leToca = actuando(combate);
-  const soyYo = (p: Participante) => p.tipo === 'personaje' && p.refId === personajeId;
-  const esMiTurno = leToca ? soyYo(leToca) : false;
-  // Cuántos actúan antes que yo en lo que queda de asalto. Sirve para saber si te da
-  // tiempo a ir a por agua o si más te vale ir pensando lo que haces.
-  const miSitio = lista.findIndex(soyYo);
-  const yo = lista[miSitio];
-  const donde = leToca ? lista.findIndex((p) => p.id === leToca.id) : -1;
-  const cuantosAntes = miSitio > donde ? miSitio - donde : -1;
-
+/** Lo que ve aquí quien no es el máster: cómo va, sin tocar nada. Se juega desde el personaje. */
+function DesdeElPublico({ cabecera, combate, conMapa, misFichas, catalogo }: Props) {
+  const cosasPropias = useColeccion(catalogo, 'cosasMapa');
+  const mio = combate?.participantes.find(
+    (p) => p.tipo === 'personaje' && misFichas.some((x) => x.id === p.refId),
+  );
   return (
-    <section className={`panel iniciativa-mesa${esMiTurno ? ' es-mi-turno' : ''}`}>
-      <div className="titulo-con-accion">
-        <h2>{combate.nombre}</h2>
-        <span className="asalto">asalto {combate.asalto}</span>
-      </div>
-
-      {esMiTurno ? (
-        <p className="tu-turno" role="status">Es tu turno</p>
-      ) : leToca ? (
-        <p className="quien-va" role="status">
-          Va <strong>{leToca.nombre}</strong>
-          {cuantosAntes === 1 && ' · eres el siguiente'}
-          {cuantosAntes > 1 && ` · te quedan ${cuantosAntes} por delante`}
-          {miSitio < 0 && ' · no estás en este combate'}
-        </p>
-      ) : (
-        /*
-         * Antes de empezar. Es el momento en el que hay algo que hacer —tirar— así que se
-         * dice, en vez de un «todavía no ha empezado» que no lleva a ninguna parte.
-         */
-        <p className="quien-va" role="status">
-          {miSitio < 0 ? (
-            'Se está montando un combate y no estás en él.'
-          ) : yo?.iniciativa === undefined ? (
-            <strong>Tira tu iniciativa, abajo en Recursos.</strong>
-          ) : (
-            <>
-              Tu iniciativa: <strong>{yo.iniciativa}</strong> · esperando a los demás.
-            </>
+    <div className="pagina">
+      {cabecera}
+      {combate ? (
+        <>
+          <PanelIniciativa
+            combate={combate}
+            personajeId={mio?.refId ?? ''}
+            conMapa={conMapa}
+            cosasPropias={cosasPropias}
+          />
+          {mio && (
+            <p>
+              <button type="button" className="accion primaria" onClick={() => ir(['personajes', mio.refId, 'combate'])}>
+                Jugarlo con {mio.nombre}
+              </button>
+            </p>
           )}
+        </>
+      ) : (
+        <p className="vacio">
+          Ahora mismo no hay ningún combate. Cuando el máster monte uno, se te avisa arriba y lo
+          juegas desde tu personaje, en Combate.
         </p>
       )}
-
-      <ol className="orden-mesa">
-        {lista.map((p) => (
-          <li
-            key={p.id}
-            className={[leToca?.id === p.id ? 'actua' : '', soyYo(p) ? 'yo' : '']
-              .filter(Boolean)
-              .join(' ') || undefined}
-          >
-            <span className="nombre">{p.nombre}</span>
-            <span className="ini">{p.iniciativa ?? '—'}</span>
-          </li>
-        ))}
-      </ol>
-
-      {/*
-        * El mapa debajo de la lista, no encima: la lista es cuatro líneas y el mapa ocupa
-        * media pantalla, así que puesto delante empujaría fuera de la vista justo lo que
-        * hay que mirar cada turno. De sólo lectura: las fichas las mueve el máster.
-        */}
-      {/* Basta con que el máster haya montado un mapa: una cuadrícula sin imagen también
-          es un mapa, y antes al jugador no le salía. */}
-      {conMapa && combate.mapa && (
-        <MapaBatalla
-          combate={combate}
-          campanaId={combate.campanaId}
-          editable={false}
-          personajeId={personajeId}
-          onMoverMiFicha={onMoverMiFicha}
-          cosasPropias={cosasPropias}
-        />
-      )}
-    </section>
+    </div>
   );
 }
 
-export function VistaCombate({
+function MesaDelMaster({
   campanaId,
-  soyElMaster,
+  cabecera,
   conMapa,
+  sistemaCombate,
   personajes,
+  misFichas,
+  onGuardarFicha,
   catalogo,
   reglamento,
-  nuevoId,
-  onAnotar,
 }: Props) {
-  const { combates, guardar, borrar } = useCombates(campanaId);
-  const fichasDeLaMesa = useFichasDeLaMesa(campanaId, personajes);
-  const turnos = useTurnos(fichasDeLaMesa, catalogo, reglamento);
+  const { combates, crear, cambiar, borrar } = useCombates(campanaId);
+  const { enemigos, guardar: guardarEnemigo, crear: crearEnemigo } = useEnemigos(campanaId);
+  const { tiradas, propias } = useRegistroDeLaMesa(campanaId);
+  const { anotar, vaciar } = useTiradas(campanaId);
+  const { confirmar, avisar } = useDialogos();
+  const fichas = useFichasDeLaMesa(campanaId, personajes);
+  // Todos los que pelean en esta mesa se calculan con las reglas de esta mesa.
+  const deEstaMesa = useMemo(() => () => ({ catalogo, reglamento }), [catalogo, reglamento]);
+  const resumenes = useResumenes(fichas, deEstaMesa);
   const cosasPropias = useColeccion(catalogo, 'cosasMapa');
-  const [enemigos, setEnemigos] = useState<Enemigo[]>([]);
-  const [abiertoId, setAbiertoId] = useState<string | null>(null);
 
-  useEffect(() => {
-    void almacen.listarEnemigos(campanaId).then(setEnemigos);
-  }, [campanaId]);
+  const [elegidoId, setElegidoId] = useState<string | null>(null);
+  // Si no se ha elegido otro, el que se esté jugando o montando: es lo que se viene a mirar.
+  const combate =
+    combates.find((c) => c.id === elegidoId) ??
+    combates.find((c) => c.estado === 'enCurso') ??
+    combates.find((c) => c.estado === 'preparando') ??
+    null;
 
-  // El que se esté jugando —o montando— se abre solo: es lo que se viene a mirar.
-  useEffect(() => {
-    if (abiertoId) return;
-    const vivo =
-      combates.find((c) => c.estado === 'enCurso') ?? combates.find((c) => c.estado === 'preparando');
-    setAbiertoId(vivo?.id ?? null);
-  }, [combates, abiertoId]);
+  const [ultimo, setUltimo] = useState<Resultado | null>(null);
+  const serie = useRef(0);
+  const mostrar = (r: Omit<Resultado, 'serie'>) => {
+    serie.current += 1;
+    setUltimo({ ...r, serie: serie.current });
+  };
+  const apuntar = (texto: string, detalle: string, extra: Partial<Tirada> = {}) =>
+    void anotar({ personajeId: null, autor: 'Máster', texto, detalle, ...extra });
 
-  const crear = async () => {
+  const nuevo = async () => {
     const c = combateVacio(nuevoId(), campanaId, `Combate ${combates.length + 1}`);
-    await guardar(c);
-    setAbiertoId(c.id);
+    await crear(c);
+    setElegidoId(c.id);
   };
 
-  if (!soyElMaster) {
-    return (
-      <p style={{ color: 'var(--texto-tenue)' }}>
-        El combate lo monta el máster. Cuando empiece, lo verás en tu pantalla de Mesa.
-      </p>
-    );
-  }
+  const borrarCombate = async (c: Combate) => {
+    const si = await confirmar({
+      titulo: `¿Borrar «${c.nombre}»?`,
+      texto: 'Se pierde quién estaba, lo que sacó cada uno y el mapa con lo que hayas puesto encima.',
+      confirmar: 'Borrar el combate',
+      peligro: true,
+    });
+    if (!si) return;
+    await borrar(c.id);
+    setElegidoId(null);
+    const ids = c.participantes.map((p) => p.id);
+    for (const e of enemigos) {
+      if (ids.some((id) => id in (e.pvEnCombate ?? {}))) await guardarEnemigo(sinPV(e, ids));
+    }
+  };
+
+  const terminarEste = () => {
+    if (!combate) return;
+    // Elegido a propósito: si no, al dejar de estar en marcha se pasaría a enseñar otro.
+    setElegidoId(combate.id);
+    cambiar(combate.id, terminar);
+  };
+
+  const loUltimo = ultimo ?? (tiradas[0] ? partirTirada(tiradas[0].texto) : null);
 
   return (
-    <>
-      <p style={{ color: 'var(--texto-tenue)', marginTop: 0 }}>
-        Eliges quién entra, se tira la iniciativa y la lista queda ordenada. Lo que pase
-        dentro del combate —quién ataca a quién, si alguien retrasa su turno— lo lleváis
-        vosotros: esto sólo sostiene el orden para que nadie tenga que apuntarlo en un papel.
-      </p>
-
-      <div className="acciones-regla" style={{ marginBottom: 14 }}>
-        <button className="accion primaria" onClick={() => void crear()}>Nuevo combate</button>
+    <div className="con-bandeja">
+      <div className="pagina">
+        {cabecera}
+        {combate ? (
+          <>
+            <div className="titulo-combate">
+              <input
+                id={`nombre-${combate.id}`}
+                aria-label="Nombre del combate"
+                value={combate.nombre}
+                onChange={(e) => {
+                  const nombre = e.target.value;
+                  cambiar(combate.id, (c) => ({ ...c, nombre }));
+                }}
+              />
+              <Menu
+                etiqueta="Combates de la campaña"
+                clase="accion callada solo-icono"
+                lado="derecha"
+                boton={<Icono nombre="opciones" />}
+                opciones={[
+                  { texto: 'Nuevo combate', icono: 'mas', onElegir: () => void nuevo() },
+                  null,
+                  ...combates.map((c) => ({
+                    texto: c.nombre || 'Sin nombre',
+                    descripcion: describir(c),
+                    actual: c.id === combate.id,
+                    onElegir: () => setElegidoId(c.id),
+                  })),
+                  null,
+                  ...(combate.estado === 'enCurso'
+                    ? [{ texto: 'Terminar el combate', icono: 'bien' as const, onElegir: terminarEste }]
+                    : []),
+                  {
+                    texto: 'Borrar el combate',
+                    icono: 'borrar',
+                    peligro: true,
+                    onElegir: () => void borrarCombate(combate),
+                  },
+                ]}
+              />
+            </div>
+            <Encuentro
+              key={combate.id}
+              combate={combate}
+              campanaId={campanaId}
+              conMapa={conMapa}
+              fichas={fichas}
+              resumenes={resumenes}
+              misFichas={misFichas}
+              onGuardarFicha={onGuardarFicha}
+              enemigos={enemigos}
+              onGuardarEnemigo={(e) => void guardarEnemigo(e)}
+              cosasPropias={cosasPropias}
+              reglamento={reglamento}
+              tiradas={tiradas}
+              onCambiar={(f) => cambiar(combate.id, f)}
+              onTerminar={terminarEste}
+              onApuntar={apuntar}
+              onMostrar={mostrar}
+            />
+          </>
+        ) : (
+          <SinCombate combates={combates} onNuevo={() => void nuevo()} onAbrir={setElegidoId} />
+        )}
+        {sistemaCombate === 'dramatico' && combate?.estado === 'enCurso' && <CombateDramatico asalto={combate.asalto} />}
+        <CombateDeMasas
+          enemigos={enemigos}
+          onGuardar={(datos) => void crearEnemigo(datos).then((e) => avisar(`«${e.nombre}» ya está en el bestiario.`))}
+        />
       </div>
 
-      {combates.length === 0 && (
-        <p style={{ color: 'var(--texto-debil)' }}>Todavía no hay ningún combate.</p>
-      )}
+      <Bandeja
+        etiqueta="la bandeja del máster"
+        novedad={ultimo?.serie}
+        asa={
+          <>
+            <span className="asa-recursos">
+              <span>
+                <small>{loUltimo ? 'Última tirada' : 'Registro'}</small>
+                <span className="turno-de">{loUltimo?.que ?? 'Sin tiradas'}</span>
+              </span>
+            </span>
+            {loUltimo?.total && <span className="cifra">{loUltimo.total}</span>}
+          </>
+        }
+      >
+        <DadoGrande ultimo={ultimo} vacio="Lo que tires por los enemigos sale aquí y queda en el registro." />
+        <TiradaSuelta
+          onTirar={(que, valor) => {
+            const t = tirarD100({ habilidad: valor, reglamento });
+            const total = valor + t.total;
+            const cuentaDe = sumarTirada(numero(valor), t);
+            const llega = dificultadAlcanzada(total);
+            const remate = t.pifia ? `Pifia de nivel ${t.nivelPifia}` : llega && `Llega a ${llega.nombre} (${llega.valor})`;
+            mostrar({ que, total: numero(total), cuenta: cuentaDe, remate: remate || undefined, tono: t.pifia ? 'mal' : undefined });
+            apuntar(`${que}: ${total}`, remate && !t.pifia ? `${cuentaDe} · ${remate}` : cuentaDe, { critico: t.pifia });
+          }}
+        />
+        <Registro tiradas={tiradas} propias={propias} onVaciar={vaciar} />
+      </Bandeja>
+    </div>
+  );
+}
 
-      {combates.map((c) => (
-        <Seccion
-          key={c.id}
-          titulo={c.nombre}
-          resumen={
-            c.estado === 'enCurso'
-              ? `asalto ${c.asalto} · ${contar(enJuego(c).length, 'en pie', 'en pie')}`
-              : c.estado === 'terminado'
-                ? `terminado · ${contar(c.participantes.length, 'participante', 'participantes')}`
-                : contar(c.participantes.length, 'apuntado', 'apuntados', 'sin nadie todavía')
-          }
-          abierta={c.id === abiertoId}
-        >
-          <Encuentro
-            combate={c}
-            campanaId={campanaId}
-            conMapa={conMapa}
-            personajes={fichasDeLaMesa}
-            enemigos={enemigos}
-            fichas={turnos}
-            nuevoId={nuevoId}
-            onCambiar={(x) => void guardar(x)}
-            onBorrar={() => void borrar(c.id)}
-            onAnotar={onAnotar}
-            cosasPropias={cosasPropias}
-          />
-        </Seccion>
-      ))}
+/** Todavía no hay ninguno en marcha: empezar uno, o mirar cómo acabaron los de antes. */
+function SinCombate({
+  combates,
+  onNuevo,
+  onAbrir,
+}: {
+  combates: Combate[];
+  onNuevo: () => void;
+  onAbrir: (id: string) => void;
+}) {
+  return (
+    <>
+      <div className="vacio">
+        <p>
+          Eliges quién entra, se tira la iniciativa y el orden queda puesto para toda la mesa. Lo
+          que pase dentro lo lleváis vosotros.
+        </p>
+        <button type="button" className="accion primaria" onClick={onNuevo}>
+          <Icono nombre="mas" /> Nuevo combate
+        </button>
+      </div>
+      {combates.length > 0 && (
+        <section className="panel">
+          <h2>Los de antes</h2>
+          <ul className="filas">
+            {combates.map((c) => (
+              <li key={c.id}>
+                <button type="button" className="fila" onClick={() => onAbrir(c.id)}>
+                  <strong>{c.nombre || 'Sin nombre'}</strong>
+                  <span className="tenue">{describir(c)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
+  );
+}
+
+/** Un dado para lo que no está en ninguna ficha: el guardia que escucha, la puerta que cede. */
+function TiradaSuelta({ onTirar }: { onTirar: (que: string, valor: number) => void }) {
+  const [que, setQue] = useState('');
+  const [valor, setValor] = useState(0);
+  const tirar = (e: FormEvent) => {
+    e.preventDefault();
+    onTirar(que.trim() || 'Tirada suelta', valor);
+  };
+  return (
+    <form className="tirada-suelta" onSubmit={tirar}>
+      <div className="campo">
+        <label htmlFor="suelta-que">Tirar por algo suelto</label>
+        <input id="suelta-que" value={que} placeholder="Advertir del guardia" onChange={(e) => setQue(e.target.value)} />
+      </div>
+      <CampoNumero id="suelta-valor" etiqueta="Habilidad" valor={valor} onCambiar={setValor} />
+      <button type="submit" className="accion"><Icono nombre="dado" /> Tirar</button>
+    </form>
   );
 }
 
@@ -501,498 +360,568 @@ function Encuentro({
   combate,
   campanaId,
   conMapa,
-  personajes,
-  enemigos,
   fichas,
-  nuevoId,
-  onCambiar,
-  onBorrar,
-  onAnotar,
+  resumenes,
+  misFichas,
+  onGuardarFicha,
+  enemigos,
+  onGuardarEnemigo,
   cosasPropias,
+  reglamento,
+  tiradas,
+  onCambiar,
+  onTerminar,
+  onApuntar,
+  onMostrar,
 }: {
   combate: Combate;
   campanaId: string;
-  /** Si la mesa usa el campo de batalla. */
   conMapa: boolean;
-  cosasPropias: CosaMapa[];
-  personajes: Personaje[];
+  fichas: Personaje[];
+  resumenes: Map<string, ResumenDeFicha>;
+  misFichas: Personaje[];
+  onGuardarFicha: (p: Personaje) => void;
   enemigos: Enemigo[];
-  fichas: Map<string, ResumenDeFicha>;
-  nuevoId: () => string;
-  onCambiar: (c: Combate) => void;
-  onBorrar: () => void;
-  onAnotar: (texto: string, detalle: string) => void;
+  onGuardarEnemigo: (e: Enemigo) => void;
+  cosasPropias: CosaMapa[];
+  reglamento: Reglamento;
+  tiradas: Tirada[];
+  onCambiar: (f: Cambio) => void;
+  onTerminar: () => void;
+  onApuntar: (texto: string, detalle: string, extra?: Partial<Tirada>) => void;
+  onMostrar: (r: Omit<Resultado, 'serie'>) => void;
 }) {
-  const dentro = useMemo(
-    () => new Set(combate.participantes.map((p) => `${p.tipo}:${p.refId}`)),
-    [combate.participantes],
-  );
-  const enOrden = orden(combate.participantes);
-  /*
-   * Primero las fichas de esta campaña, que son las que casi siempre entran; detrás las
-   * demás del aparato, marcadas. No se esconden porque un máster mete de vez en cuando una
-   * ficha que no está formalmente en la campaña —un PNJ con hoja, el personaje de alguien
-   * que viene de visita— y esconderla obligaría a irse a otra pantalla a moverla de mesa.
-   */
-  const enOrdenDeMesa = useMemo(
-    () =>
-      [...personajes].sort((a, b) => {
-        const ma = a.campanaId === campanaId ? 0 : 1;
-        const mb = b.campanaId === campanaId ? 0 : 1;
-        return ma !== mb ? ma - mb : (a.nombre || '').localeCompare(b.nombre || '');
-      }),
-    [personajes, campanaId],
-  );
+  const { avisar } = useDialogos();
+  const terminado = combate.estado === 'terminado';
+  const tirando = tirandoIniciativa(combate);
   const leToca = actuando(combate);
+  const enPie = enJuego(combate);
   /*
-   * Elegir quién entra no se cierra al empezar.
-   *
-   * En una mesa llegan refuerzos a mitad de pelea, alguien aparece tarde y a veces se te
-   * olvida meter a uno. Cerrar la lista al pulsar «Empezar» obligaría a terminar el
-   * combate y montarlo otra vez por una tontería. Sólo se esconde cuando ya ha terminado,
-   * que entonces es un registro y no se toca.
+   * Mientras se escribe una iniciativa la lista se queda como está. Si no, al teclear 1, 12 y
+   * 125 se reordenaba tres veces y la casilla se iba de debajo del dedo.
    */
-  const sePuedeTocar = combate.estado !== 'terminado';
+  const [quieto, setQuieto] = useState<string[] | null>(null);
+  const enOrden = quieto
+    ? [...combate.participantes].sort((a, b) => quieto.indexOf(a.id) - quieto.indexOf(b.id))
+    : orden(combate.participantes);
 
-  const [cantidades, setCantidades] = useState<Record<string, number>>({});
-
-  /*
-   * Las iniciativas que han tirado los jugadores desde su pantalla se recogen solas.
-   *
-   * Sólo rellenan huecos: si el máster ya tiene un número para alguien —lo tiró él o lo
-   * escribió a mano— no se pisa. Recoger por sorpresa un número sobre uno que ya estaba
-   * puesto sería cambiarle el orden a la mesa sin que nadie lo haya pedido.
-   */
-  const { iniciativas: tiradasDeJugadores, movimientos } = useIniciativasTiradas(campanaId, combate.id);
+  // Lo que los jugadores han hecho desde su pantalla: su iniciativa y a dónde se han movido.
   useEffect(() => {
-    const pendientes = combate.participantes.filter(
-      (p) => p.tipo === 'personaje' && p.iniciativa === undefined && tiradasDeJugadores.has(p.refId),
-    );
-    if (pendientes.length === 0) return;
-    onCambiar({
-      ...combate,
-      participantes: combate.participantes.map((p) =>
-        pendientes.some((x) => x.id === p.id)
-          ? { ...p, iniciativa: tiradasDeJugadores.get(p.refId) }
-          : p,
-      ),
-      actualizadoEn: new Date().toISOString(),
-    });
-    // `onCambiar` y `combate` cambian en cada repintado; lo que dispara esto es que llegue
-    // una tirada nueva.
+    if (terminado || quieto) return;
+    onCambiar((c) => recogerDelRegistro(c, tiradas));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tiradasDeJugadores]);
+  }, [tiradas, combate.participantes.length, combate.asalto, combate.fase, terminado, quieto]);
 
   /*
-   * Y lo mismo con las fichas que los jugadores han movido en el mapa.
-   *
-   * Aquí sí se pisa lo que hubiera: un jugador moviendo su ficha **está diciendo dónde
-   * está**, no rellenando un hueco. Sólo se escribe si de verdad ha cambiado de casilla,
-   * para no estar guardando el combate cada cuatro segundos sin motivo.
+   * Los retratos se copian al combate porque la pantalla de un jugador no tiene las fichas de
+   * los demás. Ésta sí, así que es la que se entera de que alguien se lo ha cambiado.
    */
   useEffect(() => {
-    const movidos = combate.participantes.filter((p) => {
-      const m = p.tipo === 'personaje' ? movimientos.get(p.refId) : undefined;
-      return m && (m.x !== p.x || m.y !== p.y);
-    });
-    if (movidos.length === 0) return;
-    onCambiar({
-      ...combate,
-      participantes: combate.participantes.map((p) =>
-        movidos.some((x) => x.id === p.id) ? { ...p, ...movimientos.get(p.refId)! } : p,
-      ),
-      actualizadoEn: new Date().toISOString(),
-    });
+    if (terminado) return;
+    const retratos = new Map<string, string | null>([
+      ...fichas.map((p) => [`personaje:${p.id}`, p.retratoId ?? null] as const),
+      ...enemigos.map((e) => [`enemigo:${e.id}`, e.imagenId ?? null] as const),
+    ]);
+    onCambiar((c) => conRetratos(c, retratos));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movimientos]);
+  }, [fichas, enemigos, combate.participantes.length, terminado]);
 
-  /*
-   * Los retratos con los que salen en el mapa se mantienen al día desde aquí.
-   *
-   * El combate guarda una copia del id del retrato porque la pantalla de un jugador no
-   * tiene las fichas de los demás; esta pantalla sí, así que es la que puede enterarse de
-   * que alguien se ha cambiado el retrato —o de que un combate viejo, de antes de que esto
-   * existiera, no tiene ninguno apuntado—. Sólo escribe cuando de verdad cambia algo, y no
-   * toca un combate terminado, que ya es un registro de lo que pasó.
-   */
-  useEffect(() => {
-    if (combate.estado === 'terminado') return;
-    const retratos = new Map<string, string | null>();
-    for (const p of personajes) retratos.set(`personaje:${p.id}`, p.retratoId ?? null);
-    for (const e of enemigos) retratos.set(`enemigo:${e.id}`, e.imagenId ?? null);
-
-    const cambian = combate.participantes.filter((p) => {
-      const clave = `${p.tipo}:${p.refId}`;
-      // A quien ya no está en el bestiario ni en las fichas se le deja el que tuviera.
-      return retratos.has(clave) && (retratos.get(clave) ?? null) !== (p.retratoId ?? null);
-    });
-    if (cambian.length === 0) return;
-    onCambiar({
-      ...combate,
-      participantes: combate.participantes.map((p) =>
-        cambian.some((x) => x.id === p.id)
-          ? { ...p, retratoId: retratos.get(`${p.tipo}:${p.refId}`) ?? null }
-          : p,
-      ),
-      actualizadoEn: new Date().toISOString(),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [personajes, enemigos, combate.participantes]);
-
-  /**
-   * Mete N copias de un enemigo de una tacada.
-   *
-   * Se numeran sólo cuando hay más de uno: «Bandido» a secas si es el único, y «Bandido 1,
-   * 2, 3» si son varios. Un «Jefe bandido 1» sin un 2 detrás se lee raro y encima ocupa
-   * sitio en una fila que ya va justa.
-   */
-  const anadirEnemigos = (e: Enemigo) => {
-    const cuantos = cantidades[e.id] ?? 1;
-    const yaHabia = combate.participantes.filter((x) => x.refId === e.id).length;
-    const total = yaHabia + cuantos;
-    const nuevos: Participante[] = Array.from({ length: cuantos }, (_, i) => ({
-      id: nuevoId(),
-      tipo: 'enemigo' as const,
-      refId: e.id,
-      nombre: total > 1 ? `${e.nombre} ${yaHabia + i + 1}` : e.nombre,
-      retratoId: e.imagenId ?? null,
-      turnoBase: e.turno,
-      activo: true,
-    }));
-    onCambiar({
-      ...combate,
-      participantes: [...combate.participantes, ...nuevos],
-      actualizadoEn: new Date().toISOString(),
-    });
-  };
-
-  const anadir = (
-    tipo: Participante['tipo'],
-    refId: string,
-    nombre: string,
-    turnoBase: number,
-    retratoId?: string | null,
-  ) =>
-    onCambiar({
-      ...combate,
-      participantes: [
-        ...combate.participantes,
-        { id: nuevoId(), tipo, refId, nombre, turnoBase, retratoId: retratoId ?? null, activo: true },
-      ],
-      actualizadoEn: new Date().toISOString(),
-    });
-
-  const quitar = (id: string) =>
-    onCambiar({
-      ...combate,
-      participantes: combate.participantes.filter((p) => p.id !== id),
-      actualizadoEn: new Date().toISOString(),
-    });
-
-  const desglose = (p: Participante, t: ReturnType<typeof tirarD100>) =>
-    `${p.turnoBase} de turno + ${t.dados.join(' + ')}` +
-    (t.abierta ? ' (abierta)' : '') +
-    (t.pifia ? ` − ${t.nivelPifia} de pifia` : '');
-
-  /**
-   * Tira por unos cuantos y lo apunta en el registro de la partida.
-   *
-   * Nunca pisa un número que ya esté: si un jugador ha cantado su tirada y el máster le da
-   * al botón de tirar por los que falten, sería muy fácil borrarla sin enterarse.
-   */
-  const tirarPor = (quienes: Participante[]) => {
-    let c = combate;
-    for (const p of quienes) {
-      if (p.iniciativa !== undefined) continue;
-      const t = tirarD100(p.turnoBase);
-      c = conTirada(c, p.id, t.total);
-      onAnotar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, desglose(p, t));
+  /** La vida de uno, y cómo cambiarla si se puede desde aquí. */
+  const vidaDe = (p: Participante): { pv: number; pvMax: number; poner?: (pv: number) => void } | null => {
+    if (p.tipo === 'enemigo') {
+      const e = enemigos.find((x) => x.id === p.refId);
+      return e
+        ? { pv: pvDe(e, p.id), pvMax: e.puntosVida, poner: (pv) => onGuardarEnemigo(conPV(e, p.id, pv)) }
+        : null;
     }
-    onCambiar(c);
+    const r = resumenes.get(p.refId);
+    if (!r) return null;
+    const mia = misFichas.find((x) => x.id === p.refId);
+    return {
+      pv: r.pv,
+      pvMax: r.pvMax,
+      poner: mia && ((pv) => onGuardarFicha({ ...mia, estado: { ...mia.estado, pvActuales: pv } })),
+    };
   };
 
-  /** Uno suelto, y este sí repite: se pulsa a propósito, sobre esa fila. */
-  const retirar = (p: Participante) => {
-    const t = tirarD100(p.turnoBase);
-    onAnotar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, desglose(p, t));
-    onCambiar(conTirada(combate, p.id, t.total));
-  };
+  const quienes = enPie.flatMap((p): Contendiente[] => {
+    const vida = vidaDe(p);
+    if (p.tipo === 'enemigo') {
+      const e = enemigos.find((x) => x.id === p.refId);
+      return e && vida
+        ? [{ ...contendienteDeEnemigo(e, { id: p.id, nombre: p.nombre, pv: vida.pv }), ponerPV: vida.poner }]
+        : [];
+    }
+    const suya = fichas.find((x) => x.id === p.refId);
+    const resumen = resumenes.get(p.refId);
+    return suya && resumen
+      ? [{ ...contendienteDeFicha(suya, resumen.ficha), id: p.id, nombre: p.nombre, ponerPV: vida?.poner }]
+      : [];
+  });
 
-  const sinTirar = combate.participantes.filter((p) => p.iniciativa === undefined);
+  const sinTirar = combate.participantes.filter((p) => p.activo && p.iniciativa === undefined);
   const enemigosSinTirar = sinTirar.filter((p) => p.tipo === 'enemigo');
 
-  return (
-    <>
-      <div className="campo">
-        <label htmlFor={`nombre-${combate.id}`}>Nombre del combate</label>
-        <input
-          id={`nombre-${combate.id}`}
-          value={combate.nombre}
-          onChange={(e) =>
-            onCambiar({ ...combate, nombre: e.target.value, actualizadoEn: new Date().toISOString() })
-          }
-        />
-      </div>
+  /**
+   * Tira por unos cuantos. Nunca pisa un número que ya esté: si un jugador ha cantado su
+   * tirada, sería muy fácil borrársela sin enterarse.
+   */
+  const tirarPor = (lista: Participante[], que: string) => {
+    const sacado = lista.map((p) => ({ p, t: tirarIniciativa({ reglamento }) }));
+    onCambiar((c) =>
+      sacado.reduce(
+        (x, { p, t }) =>
+          x.participantes.find((y) => y.id === p.id)?.iniciativa === undefined ? conTirada(x, p.id, t.total) : x,
+        c,
+      ),
+    );
+    for (const { p, t } of sacado) {
+      onApuntar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, sumarTirada(`${numero(p.turnoBase)} de turno`, t));
+    }
+    const porOrden = [...sacado].sort((a, b) => b.p.turnoBase + b.t.total - a.p.turnoBase - a.t.total);
+    if (porOrden.length === 1) {
+      const [{ p, t }] = porOrden;
+      onMostrar({ que, total: numero(p.turnoBase + t.total), cuenta: sumarTirada(`${numero(p.turnoBase)} de turno`, t) });
+    } else if (porOrden.length > 1) {
+      onMostrar({
+        que,
+        total: numero(porOrden[0].p.turnoBase + porOrden[0].t.total),
+        cuenta: porOrden.map(({ p, t }) => `${p.nombre}, ${numero(p.turnoBase + t.total)}`).join(' · '),
+      });
+    }
+  };
 
-      {sePuedeTocar && (
-        <>
-          <h3 style={{ marginTop: 14 }}>Quién entra</h3>
-          <p style={{ color: 'var(--texto-debil)', fontSize: '0.84rem', marginTop: 2 }}>
-            No entra toda la mesa por defecto: hay escenas en las que la mitad del grupo está
-            en otra parte, y apuntarlos a todos para luego irlos quitando es más trabajo.
-          </p>
+  /** Uno suelto, y éste sí repite: se pulsa a propósito, sobre esa fila. */
+  const retirar = (p: Participante) => {
+    const t = tirarIniciativa({ reglamento });
+    const cuentaDe = sumarTirada(`${numero(p.turnoBase)} de turno`, t);
+    onCambiar((c) => conTirada(c, p.id, t.total));
+    onApuntar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, cuentaDe);
+    onMostrar({ que: `Iniciativa de ${p.nombre}`, total: numero(p.turnoBase + t.total), cuenta: cuentaDe, tono: t.pifia ? 'mal' : undefined });
+  };
 
-          <div className="elegir-combatientes">
-            <div>
-              <h4>Jugadores</h4>
-              {personajes.length === 0 ? (
-                <p className="nada">No hay ninguna ficha guardada en este aparato.</p>
-              ) : (
-                enOrdenDeMesa.map((p) => {
-                  const ya = dentro.has(`personaje:${p.id}`);
-                  const resumen = fichas.get(p.id);
-                  const turno = resumen?.turno;
-                  return (
-                    <label key={p.id} className="fila-combatiente">
-                      <input
-                        type="checkbox"
-                        checked={ya}
-                        onChange={() => {
-                          if (ya) {
-                            const suyo = combate.participantes.find(
-                              (x) => x.tipo === 'personaje' && x.refId === p.id,
-                            );
-                            if (suyo) quitar(suyo.id);
-                          } else {
-                            anadir('personaje', p.id, p.nombre || 'Sin nombre', turno ?? 0, p.retratoId);
-                          }
-                        }}
-                      />
-                      <span className="nombre">
-                        {p.nombre || 'Sin nombre'}
-                        {p.campanaId !== campanaId && <span className="fuera-mesa"> · otra mesa</span>}
-                      </span>
-                      <span className="turno">
-                        {turno === undefined ? 'calculando…' : `turno ${turno}`}
-                      </span>
-                    </label>
-                  );
-                })
-              )}
-            </div>
+  const quitar = (p: Participante) => {
+    onCambiar((c) => ({ ...c, participantes: c.participantes.filter((x) => x.id !== p.id) }));
+    avisar(`${p.nombre} sale del combate.`, {
+      accion: {
+        texto: 'Deshacer',
+        hacer: () => onCambiar((c) => (c.participantes.some((x) => x.id === p.id) ? c : { ...c, participantes: [...c.participantes, p] })),
+      },
+    });
+  };
 
-            <div>
-              <h4>Bestiario</h4>
-              {enemigos.length === 0 ? (
-                <p className="nada">No hay enemigos en esta campaña.</p>
-              ) : (
-                enemigos.map((e) => (
-                  <div key={e.id} className="fila-combatiente">
-                    <span className="nombre">{e.nombre}</span>
-                    <span className="turno">turno {e.turno}</span>
-                    {/* Con cantidad, porque «hay tres bandidos» es una frase, no tres
-                        clics. Cada uno entra como participante con su propia iniciativa:
-                        en Ánima cada bandido actúa en su momento, no todos a la vez. */}
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      className="cuantos"
-                      aria-label={`Cuántos ${e.nombre}`}
-                      value={cantidades[e.id] ?? 1}
-                      onChange={(ev) =>
-                        setCantidades((c) => ({
-                          ...c,
-                          [e.id]: Math.max(1, Math.min(20, Number(ev.target.value) || 1)),
-                        }))
-                      }
-                    />
-                    <button className="accion" onClick={() => anadirEnemigos(e)}>
-                      Añadir
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </>
-      )}
+  const despues = leToca && enPie[enPie.findIndex((p) => p.id === leToca.id) + 1];
 
-      {conMapa && (
-        <Seccion
-          titulo="Campo de batalla"
-          resumen={combate.mapa?.imagenId ? 'con mapa' : 'sin montar'}
-          abierta={Boolean(combate.mapa)}
-        >
-          <MapaBatalla
-            combate={combate}
-            campanaId={campanaId}
-            editable
-            onCambiar={onCambiar}
-            cosasPropias={cosasPropias}
-          />
-        </Seccion>
-      )}
-
-      <h3 style={{ marginTop: 18 }}>
-        Orden de iniciativa
-        {combate.estado === 'enCurso' && (
-          <span className="asalto">asalto {combate.asalto}</span>
-        )}
-      </h3>
-
-      {combate.participantes.length === 0 ? (
-        <p style={{ color: 'var(--texto-debil)' }}>Nadie apuntado todavía.</p>
-      ) : (
-        <div className="desplazable">
-          <table>
-            <thead>
-              <tr>
-                <th>Quién</th>
-                <th className="num">Turno</th>
-                <th className="num">Dado</th>
-                <th className="num">Iniciativa</th>
-                <th className="num">Vida</th>
-                <th>En pie</th>
-                {sePuedeTocar && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {enOrden.map((p) => (
-                <tr
-                  key={p.id}
-                  className={
-                    [
-                      leToca?.id === p.id ? 'le-toca' : '',
-                      p.activo ? '' : 'fuera',
-                    ].filter(Boolean).join(' ') || undefined
-                  }
-                >
-                  <td>
-                    {leToca?.id === p.id && <span className="marca-turno" aria-label="Le toca">▶</span>}
-                    {p.nombre}
-                    <span className="de-donde">{p.tipo === 'enemigo' ? ' · bestiario' : ''}</span>
-                  </td>
-                  <td className="num">{p.turnoBase}</td>
-                  <td className="num">
-                    {p.tirada ?? '—'}
-                    {combate.estado !== 'terminado' && (
-                      <button
-                        className="accion dado"
-                        title={`Tirar por ${p.nombre}`}
-                        aria-label={`Tirar por ${p.nombre}`}
-                        onClick={() => retirar(p)}
-                      >
-                        Tirar
-                      </button>
-                    )}
-                  </td>
-                  <td className="num">
-                    <input
-                      type="number"
-                      className="iniciativa"
-                      aria-label={`Iniciativa de ${p.nombre}`}
-                      value={p.iniciativa ?? ''}
-                      placeholder="—"
-                      onChange={(e) =>
-                        onCambiar(
-                          conParticipante(combate, p.id, {
-                            iniciativa: e.target.value === '' ? undefined : Number(e.target.value),
-                          }),
-                        )
-                      }
-                    />
-                  </td>
-                  {/*
-                    * Los PV de los jugadores, para no ir preguntando «¿cómo vas?» cada dos
-                    * turnos. De los enemigos no se enseñan aquí: el máster los lleva en el
-                    * bestiario y meterlos en esta tabla la volvería otra cosa.
-                    */}
-                  <td className="num">
-                    {(() => {
-                      if (p.tipo !== 'personaje') return <span className="sin-dato">—</span>;
-                      const r = fichas.get(p.refId);
-                      if (!r) return <span className="sin-dato">—</span>;
-                      const caido = r.pv <= 0;
-                      return (
-                        <span className={caido ? 'pv-caido' : undefined}>
-                          {r.pv}
-                          <span className="de-tope"> / {r.pvMax}</span>
-                          {caido && p.activo && (
-                            <button
-                              className="accion dado"
-                              onClick={() => onCambiar(conParticipante(combate, p.id, { activo: false }))}
-                            >
-                              Cae
-                            </button>
-                          )}
-                        </span>
-                      );
-                    })()}
-                  </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`${p.nombre} sigue en pie`}
-                      checked={p.activo}
-                      onChange={(e) =>
-                        onCambiar(conParticipante(combate, p.id, { activo: e.target.checked }))
-                      }
-                    />
-                  </td>
-                  {sePuedeTocar && (
-                    <td>
-                      <button className="accion" onClick={() => quitar(p.id)}>Quitar</button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div className="acciones-regla" style={{ marginTop: 14 }}>
-        {/*
-          * Dos botones, no uno, porque en una mesa los jugadores tiran su propio dado y
-          * cantan el número: lo que el máster tira de verdad es lo de enfrente. El de
-          * «los que falten» está para las mesas que lo tiran todo por aquí.
-          */}
-        {enemigosSinTirar.length > 0 && (
-          <button className="accion" onClick={() => tirarPor(enemigosSinTirar)}>
-            Tirar por los enemigos
-          </button>
-        )}
-        {sinTirar.length > 0 && (
-          <button className="accion" onClick={() => tirarPor(sinTirar)}>
-            Tirar por los {sinTirar.length} que faltan
-          </button>
-        )}
-        {combate.estado === 'preparando' && combate.participantes.length > 0 && (
-          <button className="accion primaria" onClick={() => onCambiar(empezar(combate))}>
-            Empezar
-          </button>
-        )}
-        {combate.estado === 'enCurso' && (
+  const mando = (
+    <section key="mando" className={`mando-combate${leToca ? ' en-marcha' : ''}`} aria-label="Marcha del combate">
+      <p role="status">
+        {terminado ? (
+          <strong>Terminado{combate.terminadoEn && `, ${cuando(combate.terminadoEn)}`}</strong>
+        ) : leToca ? (
           <>
-            <button className="accion primaria" onClick={() => onCambiar(siguiente(combate))}>
-              Siguiente turno
-            </button>
-            <button className="accion" onClick={() => onCambiar(terminar(combate))}>
-              Terminar
-            </button>
+            <span className="tenue">Asalto {combate.asalto}</span>
+            <strong>{leToca.nombre}</strong>
+            <span className="tenue">{despues ? `después, ${despues.nombre}` : 'es quien cierra el asalto'}</span>
+          </>
+        ) : (
+          <>
+            <span className="tenue">{combate.asalto > 0 ? `Asalto ${combate.asalto}` : 'Preparándose'}</span>
+            <strong>
+              {combate.participantes.length === 0
+                ? 'Elige quién entra'
+                : sinTirar.length > 0
+                  ? `${sinTirar.length === 1 ? 'Falta 1' : `Faltan ${sinTirar.length}`} por tirar iniciativa`
+                  : 'Han tirado todos'}
+            </strong>
           </>
         )}
-        <button className="accion peligro" onClick={onBorrar}>Borrar el combate</button>
-      </div>
-
-      {combate.estado === 'terminado' && (
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.86rem', marginBottom: 0 }}>
-          Terminado el{' '}
-          {combate.terminadoEn && new Date(combate.terminadoEn).toLocaleString('es-ES')}. Se
-          queda aquí con lo que sacó cada uno.
-        </p>
+      </p>
+      {!terminado && (
+        <div className="acciones">
+          {/* Dos botones y no uno: en una mesa los jugadores tiran su dado, y lo que el máster
+              tira de verdad es lo de enfrente. El otro es para quien lo tira todo por aquí. */}
+          {enemigosSinTirar.length > 0 && (
+            <button type="button" className="accion" onClick={() => tirarPor(enemigosSinTirar, 'Iniciativa de los enemigos')}>
+              <Icono nombre="dado" /> Tirar por los enemigos
+            </button>
+          )}
+          {sinTirar.length > enemigosSinTirar.length && (
+            <button type="button" className="accion" onClick={() => tirarPor(sinTirar, 'Iniciativa de los que faltaban')}>
+              {sinTirar.length === 1 ? 'Tirar por el que falta' : `Tirar por los ${sinTirar.length} que faltan`}
+            </button>
+          )}
+          {combate.estado === 'enCurso' && (
+            <button type="button" className="accion callada terminar" onClick={onTerminar}>Terminar</button>
+          )}
+          {tirando ? (
+            <button type="button" className="accion primaria" disabled={enPie.length === 0} onClick={() => onCambiar(empezar)}>
+              {combate.estado === 'preparando' ? 'Empezar' : `Empezar el asalto ${combate.asalto}`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="accion primaria"
+              onClick={() =>
+                onCambiar((c) => siguiente(c, (asalto) => tocaTirar(reglamento.aplicar('asaltosPorIniciativa', { asalto }), asalto)))}
+            >
+              {esElUltimo(combate) ? `Cerrar el asalto ${combate.asalto}` : <span>Siguiente<span className="si-cabe"> turno</span></span>}
+              <Icono nombre="derecha" />
+            </button>
+          )}
+        </div>
       )}
-    </>
+    </section>
+  );
+
+  const pista = combate.estado === 'enCurso' && (
+    <PistaIniciativa
+      key="pista"
+      combate={combate}
+      parteDe={(p) => {
+        const v = vidaDe(p);
+        return v && v.pvMax > 0 ? v.pv / v.pvMax : undefined;
+      }}
+    />
+  );
+
+  const ataque = !terminado && leToca && (
+    <section key="ataque" className="panel">
+      <h2>Ataque</h2>
+      <ResolverAsalto
+        quienes={quienes}
+        leToca={leToca.id}
+        reglamento={reglamento}
+        onAnotar={(titulo, detalle, critico) => onApuntar(titulo, detalle, { critico })}
+      />
+    </section>
+  );
+
+  const mapa = conMapa && !terminado && (
+    <section key="mapa" className="panel">
+      <h2>Campo de batalla</h2>
+      {combate.mapa ? (
+        <MapaBatalla
+          combate={combate}
+          campanaId={campanaId}
+          editable
+          onCambiar={onCambiar}
+          cosasPropias={cosasPropias}
+        />
+      ) : (
+        <div className="acciones">
+          <button type="button" className="accion" onClick={() => onCambiar((c) => ({ ...c, mapa: MAPA_VACIO }))}>
+            <Icono nombre="mapa" /> Montar el campo de batalla
+          </button>
+          <span className="menor tenue">Un fondo con cuadrícula, y cada uno en su casilla.</span>
+        </div>
+      )}
+    </section>
+  );
+
+  const lista = combate.participantes.length > 0 && (
+    <section key="lista" className="panel">
+      <h2>{terminado ? 'Cómo acabó' : 'Quién está'}</h2>
+      <table className="combatientes tabla-editor">
+        <thead>
+          <tr>
+            <th>Quién</th>
+            <th className="num">Turno</th>
+            <th className="num">Iniciativa</th>
+            <th className="num">Vida</th>
+            {!terminado && <th>En pie</th>}
+            {!terminado && <th><span className="solo-lector">Quitar</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {enOrden.map((p) => (
+            <Combatiente
+              key={p.id}
+              p={p}
+              toca={leToca?.id === p.id}
+              vida={vidaDe(p)}
+              turnoDeSuFicha={p.tipo === 'personaje' ? resumenes.get(p.refId)?.turno : undefined}
+              sorprende={
+                p.activo && !terminado
+                  ? aQuienSorprende(p, combate.participantes, reglamento.aplicar('margenSorpresa', {}))
+                  : []
+              }
+              terminado={terminado}
+              onCambiar={(cambios) => onCambiar((c) => conParticipante(c, p.id, cambios))}
+              onTirar={() => retirar(p)}
+              onQuitar={() => quitar(p)}
+              onQuieto={(si) => setQuieto(si ? enOrden.map((x) => x.id) : null)}
+            />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+
+  // No se cierra al empezar: llegan refuerzos, alguien aparece tarde y a veces se olvida uno.
+  const entran = !terminado && (
+    <QuienEntra
+      key="entran"
+      combate={combate}
+      campanaId={campanaId}
+      fichas={fichas}
+      resumenes={resumenes}
+      enemigos={enemigos}
+      onEntrar={(nuevos) => onCambiar((c) => ({ ...c, participantes: [...c.participantes, ...nuevos] }))}
+      onSalir={quitar}
+    />
+  );
+
+  // Lo que hay que hacer ahora va lo primero: montar la mesa, tirar o pelear.
+  if (combate.estado === 'preparando') return <>{[mando, entran, lista, mapa]}</>;
+  if (leToca) return <>{[mando, pista, ataque, mapa, lista, entran]}</>;
+  return <>{[mando, pista, lista, mapa, entran]}</>;
+}
+
+function Combatiente({
+  p,
+  toca,
+  vida,
+  turnoDeSuFicha,
+  sorprende,
+  terminado,
+  onCambiar,
+  onTirar,
+  onQuitar,
+  onQuieto,
+}: {
+  p: Participante;
+  toca: boolean;
+  vida: { pv: number; pvMax: number; poner?: (pv: number) => void } | null;
+  /** El turno que tiene ahora su ficha: cambiar de arma lo cambia. */
+  turnoDeSuFicha: number | undefined;
+  sorprende: Participante[];
+  terminado: boolean;
+  onCambiar: (cambios: Partial<Participante>) => void;
+  onTirar: () => void;
+  onQuitar: () => void;
+  onQuieto: (si: boolean) => void;
+}) {
+  const caido = vida !== null && vida.pv <= 0;
+  /** Con otro turno de partida, lo que saliera en el dado sigue valiendo. */
+  const ponerTurno = (turnoBase: number) =>
+    onCambiar({ turnoBase, ...(p.tirada === undefined ? {} : { iniciativa: turnoBase + p.tirada }) });
+
+  return (
+    <tr className={p.activo ? undefined : 'fuera'} aria-current={toca ? 'step' : undefined}>
+      <td className="quien">
+        <div className="con-cara">
+          <Anillo
+            nombre={p.nombre}
+            imagenId={p.retratoId}
+            parte={vida && vida.pvMax > 0 ? vida.pv / vida.pvMax : undefined}
+            lado={2.6}
+            sencillo
+          />
+          <span>
+            <strong>{p.nombre}</strong>
+            {toca && <small className="le-toca">Le toca</small>}
+            {sorprende.length > 0 && (
+              <small>Coge por sorpresa a {sorprende.map((x) => x.nombre).join(', ')} (−90 en su defensa)</small>
+            )}
+            {!terminado && turnoDeSuFicha !== undefined && turnoDeSuFicha !== p.turnoBase && (
+              <small>
+                Su ficha tiene ahora turno {numero(turnoDeSuFicha)}.{' '}
+                <button type="button" className="enlace" onClick={() => ponerTurno(turnoDeSuFicha)}>Ponérselo</button>
+              </small>
+            )}
+          </span>
+        </div>
+      </td>
+      <td className="num" data-que="Turno">
+        {terminado
+          ? numero(p.turnoBase)
+          : <Numero aria-label={`Turno de ${p.nombre}`} valor={p.turnoBase} onCambiar={ponerTurno} />}
+      </td>
+      <td className="num" data-que="Iniciativa">
+        {terminado ? (
+          p.iniciativa === undefined ? '—' : numero(p.iniciativa)
+        ) : (
+          <span className="con-dado">
+            <NumeroOpcional
+              className="cifra"
+              aria-label={`Iniciativa de ${p.nombre}`}
+              valor={p.iniciativa}
+              placeholder="—"
+              onFocus={() => onQuieto(true)}
+              onBlur={() => onQuieto(false)}
+              // Escrita a mano ya no es la suma del dado, así que el dado se olvida.
+              onCambiar={(iniciativa) => onCambiar({ iniciativa, tirada: undefined })}
+            />
+            <button
+              type="button"
+              className="accion callada solo-icono"
+              aria-label={`Tirar por ${p.nombre}`}
+              title={p.tirada === undefined ? 'Tirar' : `Ha salido ${numero(p.tirada)}. Volver a tirar`}
+              onClick={onTirar}
+            >
+              <Icono nombre="dado" />
+            </button>
+          </span>
+        )}
+      </td>
+      <td className="num" data-que="Vida">
+        {vida === null ? (
+          <span className="debil">—</span>
+        ) : (
+          <span className={`vida-de${caido ? ' alerta' : ''}`}>
+            {vida.poner && !terminado
+              ? <Numero className="cifra" aria-label={`Vida de ${p.nombre}`} min={0} valor={vida.pv} onCambiar={vida.poner} />
+              : <span className="cifra">{vida.pv}</span>}
+            <span className="de-tope">/ {vida.pvMax}</span>
+            {caido && p.activo && !terminado && (
+              <button type="button" className="accion peligro" onClick={() => onCambiar({ activo: false })}>Cae</button>
+            )}
+          </span>
+        )}
+      </td>
+      {!terminado && (
+        <td data-que="En pie">
+          <input
+            type="checkbox"
+            aria-label={`${p.nombre} sigue en pie`}
+            checked={p.activo}
+            onChange={(e) => onCambiar({ activo: e.target.checked })}
+          />
+        </td>
+      )}
+      {!terminado && (
+        <td className="quitar">
+          <button type="button" className="accion callada solo-icono" aria-label={`Quitar a ${p.nombre}`} title="Quitar del combate" onClick={onQuitar}>
+            <Icono nombre="cerrar" />
+          </button>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+/** Elegir quién está en la pelea: los personajes de la mesa y lo que salga del bestiario. */
+function QuienEntra({
+  combate,
+  campanaId,
+  fichas,
+  resumenes,
+  enemigos,
+  onEntrar,
+  onSalir,
+}: {
+  combate: Combate;
+  campanaId: string;
+  fichas: Personaje[];
+  resumenes: Map<string, ResumenDeFicha>;
+  enemigos: Enemigo[];
+  onEntrar: (nuevos: Participante[]) => void;
+  onSalir: (p: Participante) => void;
+}) {
+  const [cantidades, setCantidades] = useState<Record<string, number>>({});
+  const porNombre = [...fichas].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  const deAqui = porNombre.filter((p) => p.campanaId === campanaId);
+  /*
+   * Las de fuera de la mesa no se esconden, pero tampoco estorban: de vez en cuando entra un
+   * PNJ con hoja, o el personaje de alguien que viene de visita.
+   */
+  const deFuera = porNombre.filter((p) => p.campanaId !== campanaId);
+
+  const fila = (p: Personaje) => {
+    const suyo = combate.participantes.find((x) => x.tipo === 'personaje' && x.refId === p.id);
+    const turno = resumenes.get(p.id)?.turno;
+    const nombre = p.nombre || 'Sin nombre';
+    return (
+      <label key={p.id} className="opcion">
+        <input
+          type="checkbox"
+          checked={Boolean(suyo)}
+          onChange={() =>
+            suyo
+              ? onSalir(suyo)
+              : onEntrar([{
+                  id: nuevoId(),
+                  tipo: 'personaje',
+                  refId: p.id,
+                  nombre,
+                  turnoBase: turno ?? 0,
+                  retratoId: p.retratoId ?? null,
+                  activo: true,
+                }])}
+        />
+        <span>{nombre}</span>
+        <span className="cifra">{turno === undefined ? '…' : numero(turno)}</span>
+      </label>
+    );
+  };
+
+  return (
+    <Seccion
+      titulo="Quién entra"
+      resumen={cuenta(combate.participantes.length, 'apuntado', 'apuntados', 'nadie todavía')}
+      abierta={combate.estado === 'preparando'}
+    >
+      <div className="columnas anchas quien-entra">
+        <section>
+          <h3>Personajes <span className="menor debil">y su turno</span></h3>
+          {deAqui.length === 0 && (
+            <p className="tenue">
+              Ninguna ficha está en esta campaña. Se mete desde su ficha, en Editar, en Identidad.
+            </p>
+          )}
+          {deAqui.map(fila)}
+          {deFuera.length > 0 && (
+            <details open={deAqui.length === 0}>
+              <summary>Fichas de fuera de esta campaña ({deFuera.length})</summary>
+              {deFuera.map(fila)}
+            </details>
+          )}
+        </section>
+        <section>
+          <h3>Bestiario <span className="menor debil">y su turno</span></h3>
+          {enemigos.length === 0 ? (
+            <p className="tenue">Esta campaña no tiene enemigos. Se crean o se traen del manual en Bestiario.</p>
+          ) : (
+            enemigos.map((e) => {
+              const nombre = e.nombre || 'Sin nombre';
+              return (
+                <div key={e.id} className="opcion">
+                  <span>{nombre}</span>
+                  <span className="cifra">{numero(e.turno)}</span>
+                  {/* Con cantidad, porque «hay tres bandidos» es una frase y no tres clics. Cada
+                      uno entra con su iniciativa: en Ánima cada bandido actúa en su momento. */}
+                  <Numero
+                    min={1}
+                    max={20}
+                    aria-label={`Cuántos ${nombre}`}
+                    valor={cantidades[e.id] ?? 1}
+                    onCambiar={(n) => setCantidades((c) => ({ ...c, [e.id]: n }))}
+                  />
+                  <button
+                    type="button"
+                    className="accion"
+                    aria-label={`Añadir ${nombre}`}
+                    onClick={() => {
+                      const yaHay = combate.participantes.filter((x) => x.refId === e.id).map((x) => x.nombre);
+                      onEntrar(nombresNuevos(nombre, cantidades[e.id] ?? 1, yaHay).map((suyo) => ({
+                        id: nuevoId(),
+                        tipo: 'enemigo',
+                        refId: e.id,
+                        nombre: suyo,
+                        turnoBase: e.turno,
+                        retratoId: e.imagenId ?? null,
+                        activo: true,
+                      })));
+                    }}
+                  >
+                    Añadir
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </section>
+      </div>
+    </Seccion>
   );
 }

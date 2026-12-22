@@ -155,7 +155,7 @@ punto por cada +5), +2 si la carga pasa del peso natural y +3 más si pasa del m
 ## Tamaño
 
 ```
-Tamaño = MIN(tope, CON + FUE − (1 si Sexo = Mujer) + modificadorRaza + Tamaño no natural)
+Tamaño = MIN(tope, CONbase + FUEbase − (1 si Sexo = Mujer) + modificadorRaza + Tamaño no natural)
 ```
 
 Tamaño no natural: el mayor de los positivos más el menor de los negativos, entre −5 y +5
@@ -164,9 +164,10 @@ Tamaño no natural: el mayor de los positivos más el menor de los negativos, en
 Tope: 22 normal, 24 para Jayán (y Turak con "Descomunales"), 45 para Criatura.
 `Principal!K6`, `AO21`.
 
-Verificación: `9 + 12 − 0 + 5 (Jayán) = 26`, limitado a 24… la ficha muestra 23 porque el
-modificador racial efectivo del Jayán ya está aplicado sobre las características base.
-**Pendiente de afinar** al implementar.
+La CON y la FUE son las **base**, sin el modificador de la raza, que ya lleva el suyo de
+Tamaño: Meirmeister es `8 + 10 + 5 (Jayán) = 23`. Con las finales, 9 y 12, daría 26 y se
+quedaría en el tope. Contrastado con la hoja v8.7.0 en 29 personajes de diez razas
+(`hojaV870.test.ts`).
 
 ## Presencia 📖
 
@@ -414,24 +415,17 @@ los números de quien estuviera rellenado. Ahora:
 
 ## Qué sigue sin verificar
 
-- Cálculo exacto del **Tamaño** cuando la raza modifica características *y* tamaño
-  (posible doble conteo — ver arriba).
-- **Zeón, ACT y Nivel de Magia**: se conocen ya el índice de subida y el límite de
-  Proyección, pero falta el detalle de ACT y del Nivel de Magia (capítulos de magia, en la
-  segunda parte del Core).
-- **CVs y Potencial Psíquico** (capítulos de psíquica, segunda parte del Core).
-- Coste de **cambio de categoría** en multiclase.
-- Cálculo de **técnicas de Ki** (la hoja `Creación de Técnicas`).
-
-Para todo esto sirve el Core Exxet cuando esté disponible, o cargar en la hoja un
-personaje místico/psíquico de ejemplo y volver a leer las fórmulas.
-
+De la **ficha**, nada de lo que calcula: los números se comparan casilla a casilla con la hoja
+v8.7.0 (ver [`AUDITORIA-HOJA-v8.7.0.md`](AUDITORIA-HOJA-v8.7.0.md), donde está también lo que
+la hoja tiene y la aplicación no). De lo que se **tira en la mesa** quedan unos cuantos números
+que no se han podido leer en una página del manual: están al final de
+[`REGLAS-DE-MESA.md`](REGLAS-DE-MESA.md).
 
 ---
 
 ## Resolución de combate 📖
 
-Lo que necesita el **modo mesa**. Core Exxet, cap. 9.
+Lo que usa la pantalla de **Combate**. Core Exxet, cap. 9.
 
 ### Secuencia
 
@@ -457,7 +451,8 @@ Ejemplos del manual: margen 27 → 20 % de daño; margen 185 → 180 %.
 **Si el Resultado es negativo → contraataque.** El defensor recupera la iniciativa y puede
 devolver el golpe de inmediato (**Acción Respuesta**), siempre que aún le queden acciones
 activas: no vale si ya fue puesto a la defensiva, si gastó sus acciones o si agotó sus
-ataques.
+ataques. Lo devuelve con un bono de **la mitad de la diferencia**, de cinco en cinco y hasta
++150. **Si es cero, no pasa nada**: ni daño ni contraataque.
 
 **Impactar pone al defensor a la defensiva**: pierde su acción activa de ese turno.
 
@@ -475,12 +470,32 @@ TA 1 → 30 de absorción; TA 6 → 80. El tipo de TA que se usa depende del tip
 Un **crítico** se produce cuando **un único impacto hace perder la mitad de los PV
 actuales** del objetivo. Es acumulativo: alguien con 180 PV recibe crítico con 90 de daño;
 ya en 90 PV, le basta con 45 para el siguiente. Cuanto más dañado está un personaje, más
-fácil es criticarlo.
+fácil es criticarlo. Su **nivel** es el daño más un d100, y quien lo recibe tira RF contra él:
+lo que le falte dice lo grave que es.
 
 ### Cansancio
 
-Cada punto de Cansancio gastado **baja un nivel** el resultado de un dado (uso voluntario
-antes de tirar). Con Cansancio 0 el personaje sufre **−120 a la acción**.
+Cada punto de Cansancio gastado antes de tirar da **+15** a una acción física, con un máximo
+de dos por asalto. Con Cansancio 0 el personaje sufre **−120 a la acción**.
+
+> ⚠️ Aquí ponía que en un control de característica «baja un punto lo que salga en el dado».
+> No cuadra con la regla —hay que sacar alto, así que gastar Cansancio **perjudicaría**— y no se
+> ha encontrado de dónde salió. La aplicación no lo aplica. Si lo tienes delante en tu manual,
+> dilo y se añade.
+
+### Controles de característica 🔎
+
+```
+Resultado = característica + 1d10      contra 10, si nadie dice otra cosa
+```
+
+Un **10 en el dado cuenta como 13** y un **1 como −2**. Es lo que se tira al tocar una
+característica en la ficha, y es también el Control de Poder de los Nodos y de la magia
+natural. Las dos cifras son reglas de la mesa (`dadoCaracteristica`,
+`dificultadCaracteristica`).
+
+> Cómo se tira, los contraataques, los críticos y la iniciativa están en
+> [`REGLAS-DE-MESA.md`](REGLAS-DE-MESA.md).
 
 ---
 
@@ -625,14 +640,11 @@ calcularlos.
 
 ## Lo que sigue pendiente
 
-Ya no hay nada bloqueado por falta de manual. Queda trabajo de volcado:
-
-- **Técnicas de Ki**: el cap. 10 describe el constructor; falta volcar `Tablas Técnicas`
-  (854 filas) a JSON.
-- **Mejoras de Sheele** (`Tablas Sheele`, 242 filas) y **raíces culturales** (52).
-- **Creación de Seres** (cap. 26) y el **compendio de bestiario** (cap. 27).
-- Coste de **cambio de categoría** en multiclase.
-
+Ya no hay nada bloqueado por falta de manual. Del Core Exxet quedan sin volcar la **Creación de
+Seres** (cap. 26) y el **bestiario** (cap. 27); las 90 criaturas que hay son de «Los que
+Caminaron con Nosotros». Lo que la hoja de la comunidad tiene y la aplicación no —raíces
+culturales, especialidades, lenguas, Tablas de armas…— está en
+[`AUDITORIA-HOJA-v8.7.0.md`](AUDITORIA-HOJA-v8.7.0.md).
 
 ---
 
@@ -675,8 +687,8 @@ del libro en busca de referencias a `Tablas!G###` dentro del rango de la tabla d
 
 **109 ventajas** tienen efecto mecánico detectable en la hoja. Están implementadas en
 `src/motor/efectos.ts` las que se pueden automatizar sin ambigüedad; el resto llevan una
-**nota** que aparece en la ficha como recordatorio (por ejemplo, Endeble: «recibe crítico
-con sólo un tercio de sus PV»).
+**nota** que aparece en la ficha como recordatorio (por ejemplo, Al límite: «con un cuarto de
+los PV o menos, +20 a toda acción»).
 
 Las que no tienen efecto registrado siguen pudiendo elegirse, y la ficha **avisa** de que
 esas hay que aplicarlas a mano.
@@ -882,6 +894,8 @@ Las de nivel igual o inferior vienen solas, salvo Pifia. Los Sellos de refuerzo 
 
 *Verificado con el ejemplo del elemental oscuro: Sombra de nivel 3 contra criatura de nivel
 7 → dificultad 40, menos 30 de refuerzo (un Menor y un Mayor) = hay que sacar **10**.*
+
+Con la ventaja **Sellos magistrales** se cuenta como de **dos niveles más** para este control.
 
 **Pacto de Sangre** (la invocación inicial): la dificultad sube **30** —como si la criatura
 fuese tres niveles más— y el coste en Ki de los Sellos se **dobla**. *Verificado: nivel 2
@@ -1194,7 +1208,8 @@ no cabe en una lista de nombres de conjuro.
 Capítulo 10, reglas **opcionales**. Sólo hay siete Nodos en toda Gaïa, y sincronizarse con
 uno da poderes casi divinos a cambio de un riesgo brutal.
 
-La mecánica es una suma limpia: **Control de Poder contra 10** más el modificador de cada
+La mecánica es una suma limpia: un **Control de Poder** —Poder + 1d10, con el 1 y el 10 de
+cualquier control de característica— **contra 10** más el modificador de cada
 beneficio elegido (Tablas 18, 20 y 22, según se intente magia, poderes psíquicos o Ki), más
 el estado del nodo (Tabla 24: +1 a +5 corrompido, −1 a −3 controlado) y +1 la primera vez.
 La prueba reproduce el ejemplo del manual: doblar el ACT (+5) y gastar la mitad de Zeon
@@ -1322,5 +1337,4 @@ Tres decisiones que conviene conocer:
 - **Arcana Exxet**: completo.
 - **Los que Caminaron con Nosotros**: completo. Los tres PDF son
   **escaneos sin capa de texto**, así que todo esto se ha leído a ojo página a página.
-- **Conjuros y poderes psíquicos seleccionados** como listas del personaje.
-- Bestiario y creación de seres.
+- **Core Exxet**: la creación de seres y su bestiario.

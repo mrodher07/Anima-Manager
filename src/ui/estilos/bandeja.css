@@ -1,0 +1,512 @@
+/*
+ * La bandeja: lo que cambia durante la partida. Recursos arriba, el último dado en medio y el
+ * registro debajo. En el ordenador va siempre a la vista, a la derecha; en el móvil es un asa
+ * encima de las secciones que se tira hacia arriba.
+ */
+
+.bandeja {
+  position: sticky;
+  top: var(--franja);
+  z-index: 10;
+  height: calc(100dvh - var(--franja));
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 1px solid var(--borde-suave);
+}
+
+.bandeja-asa {
+  display: none;
+}
+
+/* ── Recursos ───────────────────────────────────────────────────────────── */
+
+.recursos-bandeja {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 1.1rem;
+  padding: 0.7rem 1.1rem 0.3rem;
+}
+
+.recurso-bandeja {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 0.4rem;
+  padding: 0.45rem 0 0.6rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.recurso-bandeja .rotulo {
+  font-size: 0.94rem;
+}
+
+.recurso-bandeja .cifra {
+  font-size: 1.9rem;
+  color: var(--energia);
+  white-space: nowrap;
+}
+
+.recurso-bandeja .barra {
+  grid-column: 1 / -1;
+}
+
+.recurso-bandeja:hover .rotulo {
+  color: var(--titulo);
+}
+
+.recurso-bandeja[aria-pressed='true'] .rotulo {
+  color: var(--titulo);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: var(--energia);
+}
+
+.pasos-recurso {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+  padding: 0 1.1rem;
+}
+
+.pasos-recurso .accion {
+  padding: 0;
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.descanso {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.15rem 0.5rem 0.35rem;
+}
+
+.descanso .accion {
+  min-height: 2.1rem;
+  font-size: 0.94rem;
+}
+
+/* ── El dado ────────────────────────────────────────────────────────────── */
+
+.dado-bandeja {
+  position: relative;
+  flex: none;
+  padding: 0.9rem 1.1rem 1rem;
+  border-block: 1px solid var(--borde-suave);
+  background: var(--fondo-2);
+  overflow: hidden;
+}
+
+/* La cara de un dado de diez, detrás del número. */
+.cara-dado .ico {
+  position: absolute;
+  right: -1.8rem;
+  top: -1.1rem;
+  width: 11rem;
+  height: 11rem;
+  color: var(--borde);
+  opacity: 0.6;
+  stroke-width: 0.35;
+}
+
+.caida {
+  position: relative;
+  animation: caer 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes caer {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+.dado-bandeja .que {
+  color: var(--texto-tenue);
+}
+
+.dado-bandeja .vacia {
+  position: relative;
+  min-height: 5.2rem;
+  max-width: 14rem;
+}
+
+.dado-bandeja .total {
+  display: block;
+  margin: 0.15rem 0 0.1rem;
+  font-size: 4.4rem;
+  letter-spacing: -0.02em;
+  color: var(--titulo);
+}
+
+.dado-bandeja .cuenta {
+  color: var(--texto-tenue);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.dado-bandeja .llega {
+  margin-top: 0.2rem;
+  font-weight: var(--peso-fuerte);
+}
+
+/* Una pifia o un crítico se notan antes de leerlos. */
+.dado-bandeja:is(.mal, .critico) .total,
+.dado-bandeja:is(.mal, .critico) .llega {
+  color: var(--vida);
+}
+
+.dado-bandeja:is(.mal, .critico) .cara-dado .ico {
+  color: var(--vida);
+  opacity: 0.35;
+}
+
+/* ── Antes de tirar ─────────────────────────────────────────────────────── */
+
+.situacion {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem;
+  padding: 0.8rem 1.1rem 0.7rem;
+}
+
+.situacion .rotulo {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.9rem;
+}
+
+/* Lo que está puesto y va a contar en la próxima tirada. */
+.situacion .puesto .rotulo {
+  color: var(--titulo);
+  font-weight: var(--peso-fuerte);
+}
+
+.situacion .puesto .pasador {
+  border-color: var(--acento);
+}
+
+.situacion .pasador button {
+  flex-basis: 1.9rem;
+}
+
+.tirar-iniciativa {
+  flex: none;
+  margin: 0 1.1rem 0.9rem;
+}
+
+/* Un dado para algo que no está en la ficha: en la bandeja del máster y en Arcana. */
+.tirada-suelta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.tirada-suelta > label {
+  align-self: center;
+}
+
+.tirada-suelta > input {
+  width: 5rem;
+}
+
+.bandeja .tirada-suelta {
+  padding: 0.8rem 1.1rem 0.9rem;
+}
+
+.bandeja .tirada-suelta .campo {
+  flex: 1 0 100%;
+}
+
+.bandeja .tirada-suelta .campo + .campo {
+  flex: 1 0 5rem;
+}
+
+/* ── Registro ───────────────────────────────────────────────────────────── */
+
+.registro {
+  flex: 1 1 14rem;
+  min-height: 10rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 1.1rem 1rem;
+  border-top: 1px solid var(--borde-suave);
+}
+
+.registro > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.6rem;
+  background: var(--panel);
+}
+
+.registro h2 {
+  font-size: 1.05rem;
+}
+
+[data-tema='medieval'] .registro h2 {
+  font-size: 1.35rem;
+}
+
+.registro > header .accion {
+  min-height: 2rem;
+  margin-right: -0.6em;
+  font-size: 0.94rem;
+}
+
+.registro li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--borde-suave);
+}
+
+.registro li:first-child {
+  border-top: 0;
+  padding-top: 0.2rem;
+}
+
+.registro .texto {
+  line-height: 1.3;
+}
+
+.registro .cifra {
+  font-size: 1.35rem;
+  color: var(--titulo);
+}
+
+.registro .detalle,
+.registro .quien {
+  grid-column: 1 / -1;
+  color: var(--texto-debil);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.registro .critico .texto,
+.registro .critico .cifra {
+  color: var(--vida);
+  font-weight: var(--peso-fuerte);
+}
+
+/* ── Las cuentas, mientras se edita ─────────────────────────────────────── */
+
+.cuentas {
+  padding: 0.9rem 1.1rem 1rem;
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.cuentas h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.presupuesto {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding: 0.35rem 0;
+}
+
+.presupuesto .cifra {
+  font-size: 1.35rem;
+}
+
+.presupuesto .barra {
+  grid-column: 1 / -1;
+}
+
+.cuentas h2 + .presupuesto .cifra {
+  font-size: 2.3rem;
+}
+
+.presupuesto.pasado {
+  --energia: var(--vida);
+}
+
+.presupuesto.pasado :is(.cifra, .rotulo) {
+  color: var(--vida);
+}
+
+.avisos-bandeja {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0.6rem 1.1rem 1rem;
+}
+
+.avisos-bandeja li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--borde-suave);
+  line-height: 1.35;
+}
+
+.avisos-bandeja li:last-child {
+  border-bottom: 0;
+}
+
+/* Con poca altura, que se mueva la bandeja entera y no sólo un resquicio del registro. */
+@media (min-width: 68.01rem) and (max-height: 48rem) {
+  .bandeja {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .bandeja > :is(.registro, .avisos-bandeja) {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* ── Móvil ──────────────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  .bandeja {
+    position: fixed;
+    inset: auto 0 var(--bajo) 0;
+    z-index: 25;
+    height: auto;
+    border-left: 0;
+    border-top: 1px solid var(--borde);
+  }
+
+  .bandeja > * {
+    flex: none;
+  }
+
+  .bandeja:not(.abierta) > :not(.bandeja-asa) {
+    display: none;
+  }
+
+  .bandeja-asa {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.3rem 0.9rem 0.3rem var(--margen);
+    border: 0;
+    background: var(--panel);
+    text-align: left;
+  }
+
+  .bandeja-asa > .ico {
+    margin-left: auto;
+    color: var(--texto-debil);
+  }
+
+  .asa-recursos {
+    display: flex;
+    flex: 1;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+
+  .asa-recursos > span,
+  .asa-ultimo {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .bandeja-asa small {
+    color: var(--texto-tenue);
+    font-size: 0.8rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bandeja-asa .cifra {
+    font-size: 1.45rem;
+    color: var(--energia, var(--titulo));
+  }
+
+  .turno-de {
+    font-weight: var(--peso-fuerte);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Lo último que ha salido se queda a la vista con el cajón cerrado. */
+  .asa-ultimo {
+    max-width: 6.5rem;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .asa-ultimo small {
+    max-width: 100%;
+  }
+
+  /*
+   * Abierta, la bandeja ocupa toda la pantalla y lo que queda libre por arriba es el velo:
+   * es ella misma la que recibe el toque de fuera, así que no hace falta otro elemento.
+   */
+  .bandeja.abierta {
+    inset: 0 0 var(--bajo);
+    padding-top: 3rem;
+    border-top: 0;
+    background: var(--velo);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .bandeja.abierta > * {
+    background: var(--panel);
+  }
+
+  .bandeja.abierta > .dado-bandeja {
+    background: var(--fondo-2);
+  }
+
+  .bandeja.abierta > .bandeja-asa {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-top: auto;
+    border-block: 1px solid var(--borde);
+    border-bottom-color: var(--borde-suave);
+  }
+
+  .bandeja.abierta > .tirar-iniciativa {
+    margin: 0;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .bandeja.abierta > .tirar-iniciativa.primaria {
+    background: var(--acento);
+  }
+
+  .bandeja.abierta > .registro {
+    overflow: visible;
+  }
+
+  /* Al tirar con el cajón cerrado, el dado se asoma unos segundos por encima del asa. */
+  .bandeja.asoma {
+    flex-direction: column-reverse;
+  }
+
+  .bandeja.asoma > .dado-bandeja {
+    display: block;
+    border-top: 0;
+    animation: subir 0.2s ease-out;
+  }
+
+  .bandeja.asoma .total {
+    font-size: 3.6rem;
+  }
+}

@@ -459,7 +459,7 @@ export const ESQUEMAS: EsquemaColeccion[] = [
       'Fórmulas prehechas que producen efectos sobrenaturales **sin necesidad del Don**: ' +
       'basta con conocerlas y cumplir sus requisitos en habilidades secundarias. El coste ' +
       'en Zeon se puede repartir entre todos los ritualistas. El manual dice explícitamente ' +
-      'que cualquier Director puede inventarse los suyos, así que aquí se pueden añadir.',
+      'que cualquier máster puede inventarse los suyos, así que aquí se pueden añadir.',
     campos: [
       txt('ritual', 'Nombre'),
       txt('integrantes', 'Integrantes necesarios', '1, 7+, «1 por nivel del brujo»…'),

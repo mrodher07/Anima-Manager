@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Catalogo } from '../datos/paquetes';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Catalogo, PERSONALIZADOS_VACIOS, paquetePersonalizado } from '../datos/paquetes';
 import type { Colecciones, NombreColeccion } from '../datos/tipos';
 import { almacen, type Campana, type Tirada } from '../almacen/almacen';
-import { PERSONALIZADOS_VACIOS } from '../datos/paquetes';
+import { guardadoDiferido } from '../almacen/guardadoDiferido';
 import { cargarDatosCalculo, personajeVacio, type DatosCalculo, type Personaje } from '../motor/personaje';
 import { REGLAMENTO_OFICIAL, Reglamento } from '../motor/reglamento';
 
@@ -40,25 +40,6 @@ export function useDatosCalculo(catalogo: Catalogo, personaje: Personaje | null)
   return datos;
 }
 
-/**
- * Colección de personajes con persistencia.
- * Guarda con retardo para no escribir en IndexedDB en cada pulsación de tecla.
- */
-/**
- * Las fichas de una cuenta.
- *
- * El almacén local es del **navegador**, no de la cuenta: si en el mismo ordenador entran
- * dos personas, las fichas de las dos acaban en la misma base de datos y las dos las veían.
- * Aquí se separan.
- *
- * Una ficha es tuya si la tienes puesta a tu nombre o si **no tiene dueño todavía**: las
- * que se crean sin haber entrado nacen huérfanas y pasan a ser tuyas en la primera
- * sincronización, así que esconderlas mientras tanto sería perder trabajo hecho.
- *
- * Sin sesión iniciada no se filtra nada. La aplicación funciona sin cuenta —eso es una
- * propiedad del programa, no un descuido— y sin sesión no hay forma de saber de quién es
- * cada ficha; esconderlas dejaría a alguien sin sus propias fichas por estar desconectado.
- */
 /*
  * La campaña activa, recordada.
  *
@@ -90,36 +71,69 @@ export function guardarCampanaActiva(id: string | null): void {
   }
 }
 
+/**
+ * Las fichas de una cuenta.
+ *
+ * El almacén local es del **navegador**, no de la cuenta: si en el mismo ordenador entran
+ * dos personas, las fichas de las dos acaban en la misma base de datos y las dos las veían.
+ * Aquí se separan.
+ *
+ * Una ficha es tuya si la tienes puesta a tu nombre o si **no tiene dueño todavía**: las
+ * que se crean sin haber entrado nacen huérfanas y pasan a ser tuyas en la primera
+ * sincronización, así que esconderlas mientras tanto sería perder trabajo hecho.
+ *
+ * Sin sesión iniciada no se filtra nada. La aplicación funciona sin cuenta —eso es una
+ * propiedad del programa, no un descuido— y sin sesión no hay forma de saber de quién es
+ * cada ficha; esconderlas dejaría a alguien sin sus propias fichas por estar desconectado.
+ */
 export function fichasDe(personajes: Personaje[], usuarioId: string | null): Personaje[] {
   if (!usuarioId) return personajes;
   return personajes.filter((p) => p.propietario === usuarioId || p.propietario == null);
 }
 
+/**
+ * Los personajes de este aparato. Se pintan al momento y se guardan con un poco de retardo,
+ * para no escribir en el disco en cada pulsación.
+ */
 export function usePersonajes() {
   const [personajes, setPersonajes] = useState<Personaje[]>([]);
   const [cargando, setCargando] = useState(true);
-  const pendientes = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const [cola] = useState(() => guardadoDiferido<Personaje>((p) => almacen.guardarPersonaje(p)));
 
   const recargar = useCallback(async () => {
-    setPersonajes(await almacen.listarPersonajes());
+    const guardados = await almacen.listarPersonajes();
+    // Lo que se esté escribiendo ahora mismo manda sobre lo que haya en el disco.
+    setPersonajes(guardados.map((p) => cola.pendiente(p.id) ?? p));
     setCargando(false);
-  }, []);
+  }, [cola]);
 
   useEffect(() => { void recargar(); }, [recargar]);
 
-  const guardar = useCallback((p: Personaje) => {
+  // Al cerrar la página, o al salir de ella en el móvil, no se espera a que pase el retardo.
+  useEffect(() => {
+    const vaciar = () => void cola.vaciar();
+    const alOcultar = () => { if (document.visibilityState === 'hidden') vaciar(); };
+    window.addEventListener('pagehide', vaciar);
+    document.addEventListener('visibilitychange', alOcultar);
+    return () => {
+      window.removeEventListener('pagehide', vaciar);
+      document.removeEventListener('visibilitychange', alOcultar);
+      vaciar();
+    };
+  }, [cola]);
+
+  const guardar = useCallback((nuevo: Personaje) => {
+    const p = { ...nuevo, actualizadoEn: new Date().toISOString() };
     setPersonajes((antes) => {
       const i = antes.findIndex((x) => x.id === p.id);
       return i >= 0 ? antes.map((x) => (x.id === p.id ? p : x)) : [...antes, p];
     });
-    const previo = pendientes.current.get(p.id);
-    if (previo) clearTimeout(previo);
-    pendientes.current.set(p.id, setTimeout(() => { void almacen.guardarPersonaje(p); }, 400));
-  }, []);
+    cola.guardar(p);
+  }, [cola]);
 
   /**
    * Ficha nueva. Si hay campaña activa nace dentro de ella y **con el nivel que la mesa ha
-   * dicho**, que es lo que hace que ese ajuste sirva para algo: si no, el Director acuerda
+   * dicho**, que es lo que hace que ese ajuste sirva para algo: si no, el máster acuerda
    * empezar a nivel 3 y cada jugador tiene que acordarse de cambiarlo a mano.
    */
   const crear = useCallback((
@@ -141,9 +155,10 @@ export function usePersonajes() {
   }, []);
 
   const borrar = useCallback(async (id: string) => {
+    cola.olvidar(id);
     await almacen.borrarPersonaje(id);
     setPersonajes((antes) => antes.filter((p) => p.id !== id));
-  }, []);
+  }, [cola]);
 
   return { personajes, cargando, guardar, crear, borrar, recargar };
 }
@@ -153,7 +168,7 @@ export function usePersonajes() {
  *
  * Se guarda de verdad, no en memoria: antes bastaba recargar la página para perder media
  * sesión de tiradas. Y como se guarda con el resto, se sincroniza con el resto — en una
- * mesa con cuentas, el Director ve lo que han sacado sus jugadores sin que se lo canten.
+ * mesa con cuentas, el máster ve lo que han sacado sus jugadores sin que se lo canten.
  */
 export function useTiradas(campanaId: string | null) {
   const [tiradas, setTiradas] = useState<Tirada[]>([]);
@@ -194,10 +209,12 @@ export function useCampanas() {
   const recargar = useCallback(async () => setCampanas(await almacen.listarCampanas()), []);
   useEffect(() => { void recargar(); }, [recargar]);
 
+  // Primero en pantalla y después en el disco: escribiendo el nombre de la campaña, esperar a
+  // que se guardara cada letra mandaba el cursor al final de la casilla.
   const guardar = useCallback(async (c: Campana) => {
+    setCampanas((antes) => antes.map((x) => (x.id === c.id ? c : x)));
     await almacen.guardarCampana(c);
-    await recargar();
-  }, [recargar]);
+  }, []);
 
   /**
    * Crea una campaña con lo que traiga el formulario. Recibe la campaña entera menos lo
@@ -226,22 +243,50 @@ export function useCampanas() {
   return { campanas, guardar, crear, borrar, recargar };
 }
 
-/** El reglamento de la campaña activa, o el oficial si no hay ninguna. */
-export function useReglamento(campana: Campana | null, guardarCampana: (c: Campana) => void) {
-  const reglamento = useMemo(
-    () => (campana ? new Reglamento(campana.ajustes) : REGLAMENTO_OFICIAL),
-    [campana],
-  );
+/** Con qué catálogo y qué reglas se calcula una ficha: los de su campaña. */
+export interface Contexto {
+  catalogo: Catalogo;
+  reglamento: Reglamento;
+}
+export type ContextoDeCalculo = (campanaId: string | null) => Contexto;
 
-  const [suelto, setSuelto] = useState<Reglamento>(REGLAMENTO_OFICIAL);
+const PAQUETES_DE_SIEMPRE = ['core-exxet'];
 
-  const cambiar = useCallback(
-    (nuevo: Reglamento) => {
-      if (campana) guardarCampana({ ...campana, ajustes: nuevo.serializar() });
-      else setSuelto(nuevo);
-    },
-    [campana, guardarCampana],
-  );
-
-  return { reglamento: campana ? reglamento : suelto, cambiar };
+/**
+ * El catálogo y las reglas de cada campaña.
+ *
+ * Se hacen cuando se piden y se conservan mientras no cambien: escribir en la descripción de
+ * una campaña no tiene por qué volver a cargar las 640 fichas de conjuros. Lo que cuenta es lo
+ * que hay dentro, porque los registros se releen del almacén y llegan siempre como objetos
+ * nuevos.
+ */
+export function useContextoDeCalculo(campanas: Campana[]): ContextoDeCalculo {
+  const [hechos] = useState(() => new Map<string, Catalogo | Reglamento>());
+  return useMemo(() => {
+    const vigentes = new Set<string>();
+    const uno = <T extends Catalogo | Reglamento>(clave: string, hacer: () => T): (() => T) => {
+      vigentes.add(clave);
+      return () => {
+        if (!hechos.has(clave)) hechos.set(clave, hacer());
+        return hechos.get(clave) as T;
+      };
+    };
+    const deSiempre = uno('catalogo', () => new Catalogo(PAQUETES_DE_SIEMPRE));
+    const por = new Map(campanas.map((c) => {
+      const propio = c.personalizados ?? PERSONALIZADOS_VACIOS;
+      const catalogo = uno(
+        `catalogo:${c.paquetes.join(',')}|${JSON.stringify(propio)}`,
+        () => new Catalogo(c.paquetes, [paquetePersonalizado(propio)]),
+      );
+      const reglamento = uno(`reglas:${JSON.stringify(c.ajustes)}`, () => new Reglamento(c.ajustes));
+      return [c.id, { catalogo, reglamento }];
+    }));
+    for (const clave of hechos.keys()) if (!vigentes.has(clave)) hechos.delete(clave);
+    return (id) => {
+      const suyo = id === null ? undefined : por.get(id);
+      return suyo
+        ? { catalogo: suyo.catalogo(), reglamento: suyo.reglamento() }
+        : { catalogo: deSiempre(), reglamento: REGLAMENTO_OFICIAL };
+    };
+  }, [campanas, hechos]);
 }

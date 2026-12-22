@@ -1,293 +1,317 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { almacen, enemigoVacio, type Enemigo } from '../almacen/almacen';
-import { TIPOS_DANO, type TipoDano } from '../motor/combate';
+import { useMemo, useRef, useState } from 'react';
+import type { Enemigo } from '../almacen/almacen';
 import { ErrorImagen, borrarImagen, guardarImagen } from '../almacen/imagenes';
-import { Imagen } from './Imagen';
-import { nuevoId, useColeccion } from './estado';
+import { LOS_QUE_CAMINARON, type Catalogo } from '../datos/paquetes';
+import type { CriaturaManual } from '../datos/tipos';
 import { desdeManual } from '../motor/bestiario';
-import type { Catalogo } from '../datos/paquetes';
+import { TIPOS_DANO, type TipoDano } from '../motor/combate';
+import { Anillo } from './Anillo';
+import { Buscador } from './Buscador';
+import { Dato } from './Dato';
+import { Dialogo, useDialogos } from './Dialogos';
+import { useColeccion } from './estado';
+import { useEnemigos } from './estadoCombate';
+import { NOMBRE_DANO } from './nombres';
+import { CampoNumero, Numero } from './Numero';
+import { ir } from './ruta';
+import { contiene } from './texto';
 
-export function useEnemigos(campanaId: string | null) {
-  const [enemigos, setEnemigos] = useState<Enemigo[]>([]);
-
-  const recargar = useCallback(async () => {
-    setEnemigos(await almacen.listarEnemigos(campanaId));
-  }, [campanaId]);
-
-  useEffect(() => { void recargar(); }, [recargar]);
-
-  const guardar = useCallback(async (e: Enemigo) => {
-    setEnemigos((antes) => antes.map((x) => (x.id === e.id ? e : x)));
-    await almacen.guardarEnemigo(e);
-  }, []);
-
-  const crear = useCallback(async () => {
-    const e = enemigoVacio(nuevoId(), campanaId);
-    await almacen.guardarEnemigo(e);
-    await recargar();
-    return e;
-  }, [campanaId, recargar]);
-
-  const borrar = useCallback(async (id: string) => {
-    await almacen.borrarEnemigo(id);
-    await recargar();
-  }, [recargar]);
-
-  return { enemigos, guardar, crear, borrar, recargar };
-}
+/** Las cifras que se miran al meter a alguien en un combate. */
+const CIFRAS: { clave: 'puntosVida' | 'turno' | 'ataque' | 'defensa' | 'dano'; id: string; texto: string }[] = [
+  { clave: 'puntosVida', id: 'pv', texto: 'Puntos de Vida' },
+  { clave: 'turno', id: 'turno', texto: 'Turno' },
+  { clave: 'ataque', id: 'ataque', texto: 'Ataque' },
+  { clave: 'defensa', id: 'defensa', texto: 'Defensa' },
+  { clave: 'dano', id: 'dano', texto: 'Daño' },
+];
 
 function FichaEnemigo({
   enemigo,
+  reciente,
   onCambiar,
   onBorrar,
 }: {
   enemigo: Enemigo;
+  /** El que se acaba de crear se abre solo, para ponerle nombre. */
+  reciente: boolean;
   onCambiar: (e: Enemigo) => void;
   onBorrar: () => void;
 }) {
+  const { avisar } = useDialogos();
   const archivo = useRef<HTMLInputElement>(null);
-  const [fallo, setFallo] = useState<string | null>(null);
-  const [confirmar, setConfirmar] = useState(false);
-
+  const [inicial] = useState(reciente);
   const set = (cambios: Partial<Enemigo>) => onCambiar({ ...enemigo, ...cambios });
   const id = (campo: string) => `enemigo-${enemigo.id}-${campo}`;
-  const num = (campo: keyof Enemigo) => (v: string) => set({ [campo]: Number(v) || 0 } as Partial<Enemigo>);
+  const nombre = enemigo.nombre || 'Sin nombre';
 
   const subirImagen = async (f: File) => {
     try {
       const anterior = enemigo.imagenId;
-      const img = await guardarImagen(f, {
-        tipo: 'enemigo',
-        nombre: enemigo.nombre,
-        campanaId: enemigo.campanaId,
-      });
+      const img = await guardarImagen(f, { tipo: 'enemigo', nombre, campanaId: enemigo.campanaId });
       set({ imagenId: img.id });
       if (anterior) await borrarImagen(anterior);
-      setFallo(null);
     } catch (e) {
-      setFallo(e instanceof ErrorImagen ? e.message : 'No se ha podido subir la imagen.');
+      avisar(e instanceof ErrorImagen ? e.message : 'No se ha podido subir la imagen.', { tono: 'error' });
     }
   };
 
   return (
-    <article className="panel" style={{ marginBottom: 14 }}>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-        <div style={{ flex: '0 0 130px' }}>
-          {enemigo.imagenId ? (
-            <Imagen id={enemigo.imagenId} alt={enemigo.nombre} className="retrato" />
-          ) : (
-            <div className="imagen-fallo" style={{ height: 130 }}>sin imagen</div>
-          )}
-          <button className="accion" style={{ marginTop: 6, width: '100%' }} onClick={() => archivo.current?.click()}>
-            {enemigo.imagenId ? 'Cambiar' : 'Subir imagen'}
-          </button>
-          <input
-            ref={archivo}
-            type="file"
-            accept="image/*"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void subirImagen(f);
-              e.target.value = '';
-            }}
-          />
-        </div>
-
-        <div style={{ flex: '1 1 300px' }}>
-          <div className="rejilla">
-            <div className="campo">
-              <label htmlFor={id('nombre')}>Nombre</label>
-              <input id={id('nombre')} value={enemigo.nombre} onChange={(e) => set({ nombre: e.target.value })} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('tipo')}>Tipo</label>
-              <input
-                id={id('tipo')}
-                value={enemigo.tipo ?? ''}
-                placeholder="Bestia, no muerto, humano…"
-                onChange={(e) => set({ tipo: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="rejilla">
-            <div className="campo">
-              <label htmlFor={id('pv')}>Puntos de Vida</label>
-              <input id={id('pv')} type="number" value={enemigo.puntosVida} onChange={(e) => num('puntosVida')(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('turno')}>Turno</label>
-              <input id={id('turno')} type="number" value={enemigo.turno} onChange={(e) => num('turno')(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('ataque')}>Ataque</label>
-              <input id={id('ataque')} type="number" value={enemigo.ataque} onChange={(e) => num('ataque')(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('defensa')}>Defensa</label>
-              <input id={id('defensa')} type="number" value={enemigo.defensa} onChange={(e) => num('defensa')(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('tipodef')}>Tipo de defensa</label>
-              <select
-                id={id('tipodef')}
-                value={enemigo.tipoDefensa}
-                onChange={(e) => set({ tipoDefensa: e.target.value as 'Parada' | 'Esquiva' })}
-              >
-                <option>Parada</option>
-                <option>Esquiva</option>
-              </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id('dano')}>Daño</label>
-              <input id={id('dano')} type="number" value={enemigo.dano} onChange={(e) => num('dano')(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor={id('tipodano')}>Tipo de daño</label>
-              <select
-                id={id('tipodano')}
-                value={enemigo.tipoDano}
-                onChange={(e) => set({ tipoDano: e.target.value as TipoDano })}
-              >
-                {TIPOS_DANO.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <label style={{ fontSize: '0.68rem', letterSpacing: '0.11em', textTransform: 'uppercase', color: 'var(--texto-debil)' }}>
-            Tipo de Armadura
-          </label>
-          <div className="desplazable">
-            <table>
-              <thead>
-                <tr>{TIPOS_DANO.map((t) => <th key={t} className="num">{t}</th>)}</tr>
-              </thead>
-              <tbody>
-                <tr>
-                  {TIPOS_DANO.map((t) => (
-                    <td key={t} className="num" style={{ minWidth: 56 }}>
-                      <input
-                        type="number"
-                        min={0}
-                        max={12}
-                        value={enemigo.TA[t] ?? 0}
-                        aria-label={`TA ${t} de ${enemigo.nombre}`}
-                        onChange={(e) => set({ TA: { ...enemigo.TA, [t]: Number(e.target.value) || 0 } })}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="campo" style={{ marginTop: 10 }}>
-            <label htmlFor={id('notas')}>Notas</label>
-            <textarea
-              id={id('notas')}
-              rows={2}
-              value={enemigo.notas ?? ''}
-              placeholder="Tácticas, debilidades, cómo se comporta…"
-              onChange={(e) => set({ notas: e.target.value })}
+    <details className="enemigo" open={inicial}>
+      <summary>
+        <Anillo nombre={nombre} imagenId={enemigo.imagenId} lado={3} sencillo />
+        <span className="quien">
+          <strong>{nombre}</strong>
+          {enemigo.tipo && <small>{enemigo.tipo}</small>}
+        </span>
+        <span className="fila-datos">
+          <Dato nombre="Vida" valor={enemigo.puntosVida} />
+          <Dato nombre="Turno" valor={enemigo.turno} />
+          <Dato nombre="Ataque" valor={enemigo.ataque} />
+          <Dato nombre={enemigo.tipoDefensa} valor={enemigo.defensa} />
+          <Dato nombre={`Daño ${enemigo.tipoDano}`} valor={enemigo.dano} />
+        </span>
+      </summary>
+      <div className="cuerpo">
+        <div className="con-retrato">
+          <div className="retrato">
+            <Anillo nombre={nombre} imagenId={enemigo.imagenId} sencillo />
+            <button type="button" className="accion" onClick={() => archivo.current?.click()}>
+              {enemigo.imagenId ? 'Cambiar imagen' : 'Poner imagen'}
+            </button>
+            <input
+              ref={archivo}
+              type="file"
+              accept="image/*"
+              aria-label={`Archivo de imagen de ${nombre}`}
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void subirImagen(f);
+                e.target.value = '';
+              }}
             />
           </div>
-
-          {fallo && <p className="error-formula">{fallo}</p>}
-
-          <div className="acciones-regla">
-            {confirmar ? (
-              <>
-                <button className="accion peligro" onClick={onBorrar}>Confirmar borrado</button>
-                <button className="accion" onClick={() => setConfirmar(false)}>Cancelar</button>
-              </>
-            ) : (
-              <button className="accion" onClick={() => setConfirmar(true)}>Borrar</button>
-            )}
+          <div>
+            <div className="rejilla">
+              <div className="campo">
+                <label htmlFor={id('nombre')}>Nombre</label>
+                <input id={id('nombre')} autoFocus={inicial} value={enemigo.nombre} onChange={(e) => set({ nombre: e.target.value })} />
+              </div>
+              <div className="campo">
+                <label htmlFor={id('tipo')}>Tipo</label>
+                <input
+                  id={id('tipo')}
+                  value={enemigo.tipo ?? ''}
+                  placeholder="Bestia, no muerto, humano…"
+                  onChange={(e) => set({ tipo: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="rejilla corta">
+              {CIFRAS.map((c) => (
+                <CampoNumero
+                  key={c.clave}
+                  id={id(c.id)}
+                  etiqueta={c.texto}
+                  valor={enemigo[c.clave]}
+                  onCambiar={(v) => set({ [c.clave]: v })}
+                />
+              ))}
+              <div className="campo">
+                <label htmlFor={id('tipodef')}>Se defiende con</label>
+                <select
+                  id={id('tipodef')}
+                  value={enemigo.tipoDefensa}
+                  onChange={(e) => set({ tipoDefensa: e.target.value as Enemigo['tipoDefensa'] })}
+                >
+                  <option>Parada</option>
+                  <option>Esquiva</option>
+                </select>
+              </div>
+              <div className="campo">
+                <label htmlFor={id('tipodano')}>Tipo de daño</label>
+                <select id={id('tipodano')} value={enemigo.tipoDano} onChange={(e) => set({ tipoDano: e.target.value as TipoDano })}>
+                  {TIPOS_DANO.map((t) => <option key={t} value={t}>{NOMBRE_DANO[t]} ({t})</option>)}
+                </select>
+              </div>
+            </div>
           </div>
         </div>
+
+        <fieldset className="ta-enemigo">
+          <legend>Tipo de Armadura</legend>
+          {TIPOS_DANO.map((t) => (
+            <label key={t}>
+              <abbr title={NOMBRE_DANO[t]}>{t}</abbr>
+              <Numero
+                min={0}
+                max={12}
+                valor={enemigo.TA[t] ?? 0}
+                aria-label={`TA ${t} de ${nombre}`}
+                onCambiar={(v) => set({ TA: { ...enemigo.TA, [t]: v } })}
+              />
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="campo">
+          <label htmlFor={id('notas')}>Notas</label>
+          <textarea
+            id={id('notas')}
+            rows={Math.min(14, Math.max(3, (enemigo.notas ?? '').split('\n').length + 1))}
+            value={enemigo.notas ?? ''}
+            placeholder="Tácticas, debilidades, cómo se comporta…"
+            onChange={(e) => set({ notas: e.target.value })}
+          />
+        </div>
+        <p>
+          <button type="button" className="accion peligro" onClick={onBorrar}>Borrar</button>
+        </p>
       </div>
-    </article>
+    </details>
   );
 }
 
-export function VistaBestiario({
-  campanaId,
-  catalogo,
+/** Buscar una criatura entre las que describen los manuales y traerla con sus números. */
+function CriaturasDelManual({
+  criaturas,
+  onTraer,
+  onCerrar,
 }: {
-  campanaId: string | null;
-  catalogo: Catalogo;
+  criaturas: CriaturaManual[];
+  onTraer: (c: CriaturaManual) => void;
+  onCerrar: () => void;
 }) {
-  const { enemigos, guardar, crear, borrar } = useEnemigos(campanaId);
-  const manual = useColeccion(catalogo, 'bestiario');
-  const [aImportar, setAImportar] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const visibles = criaturas.filter((c) => contiene(`${c.criatura} ${c.clase ?? ''} nivel ${c.nivel}`, busqueda));
+  return (
+    <Dialogo titulo="Traer una criatura del manual" onCerrar={onCerrar} ancho>
+      <p className="tenue">
+        Se copian su vida, turno, ataque, defensa, daño y armadura. Todo lo demás —poderes,
+        resistencias, disciplinas— va entero a las notas.
+      </p>
+      <Buscador etiqueta="Buscar por nombre, clase o nivel" valor={busqueda} onCambiar={setBusqueda} />
+      <ul className="filas">
+        {visibles.map((c) => {
+          const e = desdeManual(c);
+          return (
+            <li key={c.criatura}>
+              <button type="button" className="fila" onClick={() => onTraer(c)}>
+                <strong>{c.criatura}</strong>
+                <span className="menor debil">
+                  {e.tipo} · Vida {e.puntosVida} · Turno {e.turno} · Ataque {e.ataque}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {visibles.length === 0 && <p className="debil">Ninguna coincide con «{busqueda}».</p>}
+    </Dialogo>
+  );
+}
 
-  const importar = async () => {
-    const c = manual.find((x) => x.criatura === aImportar);
-    if (!c) return;
-    const base = await crear();
-    await guardar({ ...base, ...desdeManual(c) });
-    setAImportar('');
+/** Los enemigos y PNJ de la mesa: lo justo para resolver un combate. */
+export function VistaBestiario({ campanaId, catalogo }: { campanaId: string | null; catalogo: Catalogo }) {
+  const { enemigos, guardar, crear, borrar } = useEnemigos(campanaId);
+  const { confirmar, avisar } = useDialogos();
+  const manual = useColeccion(catalogo, 'bestiario');
+  const [busqueda, setBusqueda] = useState('');
+  const [reciente, setReciente] = useState<string | null>(null);
+  const [trayendo, setTrayendo] = useState(false);
+  const conCriaturas = catalogo.paquetesActivos.some((p) => p.id === LOS_QUE_CAMINARON.id);
+  const visibles = useMemo(
+    () => enemigos.filter((e) => contiene(`${e.nombre} ${e.tipo ?? ''}`, busqueda)),
+    [enemigos, busqueda],
+  );
+
+  const quitar = async (e: Enemigo) => {
+    const si = await confirmar({
+      titulo: `¿Borrar a «${e.nombre || 'Sin nombre'}»?`,
+      texto: 'Se quita del bestiario. En los combates en los que ya esté, se queda con lo que tenía.',
+      confirmar: 'Borrar',
+      peligro: true,
+    });
+    if (!si) return;
+    await borrar(e.id);
+    avisar(`«${e.nombre || 'Sin nombre'}» se ha borrado.`);
+  };
+
+  const nuevo = async () => {
+    setBusqueda('');
+    setReciente((await crear()).id);
   };
 
   return (
-    <div>
-      <section className="panel" style={{ marginBottom: 16 }}>
-        <h2>Bestiario</h2>
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', marginTop: 0 }}>
-          Fichas reducidas de enemigos y PNJ: sólo lo que hace falta para resolver un combate.
-          Al abrir un personaje, desde su pestaña Mesa puedes atacarlos y llevarles la cuenta de PV.
-        </p>
-
-        {manual.length > 0 && (
-          <>
-            <div className="campo">
-              <label htmlFor="importar-criatura">Traer una criatura de los manuales</label>
-              <select
-                id="importar-criatura"
-                value={aImportar}
-                onChange={(e) => setAImportar(e.target.value)}
-              >
-                <option value="">Elige una…</option>
-                {manual.map((c) => (
-                  <option key={c.criatura} value={c.criatura}>
-                    Nivel {c.nivel} · {c.criatura}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginTop: 0 }}>
-              La ficha de la mesa sólo guarda PV, turno, ataque, defensa, daño y TA. Todo lo
-              demás —poderes, resistencias, disciplinas, habilidades esenciales— se copia
-              entero a las notas, sin resumir, para que lo tengas delante.
-            </p>
-          </>
-        )}
-
-        <div className="acciones-regla">
-          <button className="accion primaria" onClick={() => void crear()}>Nuevo enemigo</button>
-          {manual.length > 0 && (
-            <button className="accion" disabled={!aImportar} onClick={() => void importar()}>
-              Traer del manual
-            </button>
-          )}
+    <div className="pagina">
+      <header className="cabecera-pagina">
+        <div>
+          <h1>Bestiario</h1>
+          <p>
+            Enemigos y PNJ, con lo justo para resolver un combate.
+            {campanaId ? ' Son los de esta campaña, y sólo los ves tú.' : ' Sin campaña activa, aquí salen los que no son de ninguna.'}
+          </p>
         </div>
-      </section>
+        <div className="acciones">
+          {manual.length > 0 && (
+            <button type="button" className="accion primaria" onClick={() => setTrayendo(true)}>Traer del manual</button>
+          )}
+          <button type="button" className={manual.length > 0 ? 'accion' : 'accion primaria'} onClick={() => void nuevo()}>
+            Nuevo enemigo
+          </button>
+        </div>
+      </header>
 
       {enemigos.length === 0 ? (
-        <div className="vacio panel">
-          <h2>El bestiario está vacío</h2>
-          <p>Crea el primer enemigo para poder enfrentarlo desde el modo mesa.</p>
+        <div className="vacio">
+          <h2>Aquí no hay nadie todavía</h2>
+          {conCriaturas ? (
+            <p>Trae una de las criaturas de tus manuales, o crea la tuya desde cero.</p>
+          ) : (
+            <>
+              <p>
+                Crea el primero y podrás meterlo en un combate. Las criaturas ya hechas vienen en «
+                {LOS_QUE_CAMINARON.nombre}», que no está activo aquí.
+              </p>
+              {campanaId && (
+                <p>
+                  <button type="button" className="enlace" onClick={() => ir(['campanas', 'ajustes'])}>
+                    Elegir los manuales de la campaña
+                  </button>
+                </p>
+              )}
+            </>
+          )}
         </div>
       ) : (
-        enemigos.map((e) => (
-          <FichaEnemigo
-            key={e.id}
-            enemigo={e}
-            onCambiar={(x) => void guardar(x)}
-            onBorrar={() => void borrar(e.id)}
-          />
-        ))
+        <section className="panel">
+          {enemigos.length > 6 && <Buscador etiqueta="Buscar en el bestiario" valor={busqueda} onCambiar={setBusqueda} />}
+          {visibles.map((e) => (
+            <FichaEnemigo
+              key={e.id}
+              enemigo={e}
+              reciente={e.id === reciente}
+              onCambiar={(x) => void guardar(x)}
+              onBorrar={() => void quitar(e)}
+            />
+          ))}
+          {visibles.length === 0 && <p className="debil">Ninguno coincide con «{busqueda}».</p>}
+        </section>
+      )}
+
+      {trayendo && (
+        <CriaturasDelManual
+          criaturas={manual}
+          onCerrar={() => setTrayendo(false)}
+          onTraer={(c) => {
+            setTrayendo(false);
+            setBusqueda('');
+            void crear(desdeManual(c)).then((e) => {
+              setReciente(e.id);
+              avisar(`«${c.criatura}» ya está en tu bestiario.`);
+            });
+          }}
+        />
       )}
     </div>
   );

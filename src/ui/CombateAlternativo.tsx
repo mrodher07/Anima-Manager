@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { Enemigo } from '../almacen/almacen';
+import { TIPOS_DANO, type TipoDano } from '../motor/combate';
 import {
   NEUTRALIZAN_LA_DURACION,
   bonoPorCantidad,
@@ -9,290 +11,214 @@ import {
   efectoSobreMasa,
   multiplicadorDano,
   topeRecomendado,
-  type SistemaCombate,
 } from '../motor/combateAlternativo';
+import { Avisos } from './arcana/comun';
+import { Dato } from './Dato';
+import { CampoNumero } from './Numero';
+import { Seccion } from './Seccion';
+import { conSigno } from './texto';
 
-function Cuenta({ titulo, valor, sufijo }: { titulo: string; valor: string | number; sufijo?: string }) {
-  return (
-    <div className="recurso">
-      <span>{titulo}</span>
-      <strong>{valor}</strong>
-      {sufijo && <span className="sufijo">{sufijo}</span>}
-    </div>
-  );
-}
-
-/**
- * Contador de asaltos del Combate Dramático.
- *
- * No hay nada que calcular salvo la duración; el resto del combate va con las reglas de
- * siempre. Por eso esto es un contador y no otra pantalla de combate.
+/*
+ * Los dos sistemas de combate opcionales de *Los que Caminaron con Nosotros* (cap. 4). El
+ * dramático se elige por campaña y sólo cambia cuánto dura cada asalto; el de masas está
+ * siempre a mano, porque sirve para una escena concreta y no es una forma de jugar.
  */
-export function ContadorDramatico({ habilidadMedia }: { habilidadMedia?: number }) {
-  const [asalto, setAsalto] = useState(1);
+
+/** Cuánto dura el asalto en el que se está, y cuánto lleváis peleando. */
+export function CombateDramatico({
+  asalto: delCombate,
+  habilidadMedia,
+}: {
+  /** El asalto por el que va el combate de la mesa. Sin combate, se cuentan aquí. */
+  asalto?: number;
+  /** Lo que saben pelear los que están, para el tope que recomienda el manual. */
+  habilidadMedia?: number;
+}) {
+  const [aMano, setAMano] = useState(1);
+  const asalto = delCombate || aMano;
   const duracion = duracionAsalto(asalto);
   const tope = habilidadMedia ? topeRecomendado(habilidadMedia) : null;
-  const pasado = tope ? duracion > tope.segundos : false;
-
-  // Cuánto tiempo lleva el combate contando todos los asaltos anteriores.
-  let acumulado = 0;
-  for (let i = 1; i <= asalto; i++) acumulado += duracionAsalto(i);
+  let total = 0;
+  for (let i = 1; i <= asalto; i++) total += duracionAsalto(i);
 
   return (
-    <section className="panel" style={{ marginBottom: 16 }}>
+    <section className="panel">
       <h2>Combate Dramático</h2>
-      <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', marginTop: 0 }}>
-        Todo se juega igual que siempre: cada ataque y cada defensa representan una larga
-        cadena de golpes en un escenario amplio. Lo único que cambia es <strong>cuánto dura
-        cada asalto</strong>.
-      </p>
-
-      <div className="recursos tira">
-        <Cuenta titulo="Asalto" valor={asalto} />
-        <Cuenta
-          titulo="Duración"
+      <div className="fila-datos">
+        <Dato nombre="Asalto" valor={asalto} />
+        <Dato
+          nombre="Dura"
           valor={duracionLegible(duracion)}
-          sufijo={asalto === 1 ? 'la toma de contacto' : asalto >= 5 ? 'ya no sube más' : 'se dobla cada asalto'}
+          nota={asalto === 1 ? 'la toma de contacto' : asalto >= 5 ? 'y ya no sube más' : 'el doble que el anterior'}
         />
-        <Cuenta titulo="Lleva luchando" valor={duracionLegible(acumulado)} sufijo="en total" />
+        <Dato nombre="Lleváis" valor={duracionLegible(total)} />
       </div>
-
-      <div className="acciones-regla">
-        <button className="accion primaria" onClick={() => setAsalto((n) => n + 1)}>
-          Asalto siguiente
-        </button>
-        <button className="accion" onClick={() => setAsalto((n) => Math.max(n - 1, 1))}>
-          Atrás
-        </button>
-        <button className="accion" onClick={() => setAsalto(1)}>
-          Reiniciar
-        </button>
-      </div>
-
-      {pasado && tope && <p className="aviso">{tope.aviso}</p>}
-      <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginBottom: 0 }}>
-        {NEUTRALIZAN_LA_DURACION}
+      {!delCombate && (
+        <div className="acciones">
+          <button type="button" className="accion primaria" onClick={() => setAMano((n) => n + 1)}>Siguiente asalto</button>
+          <button type="button" className="accion" disabled={asalto === 1} onClick={() => setAMano((n) => n - 1)}>Atrás</button>
+          <button type="button" className="accion callada" disabled={asalto === 1} onClick={() => setAMano(1)}>Volver a empezar</button>
+        </div>
+      )}
+      {tope && duracion > tope.segundos && <p className="aviso">{tope.aviso}</p>}
+      <p className="menor debil">
+        Lo demás se juega igual que siempre. {NEUTRALIZAN_LA_DURACION}
       </p>
     </section>
   );
 }
 
-/**
- * Combate de Masas. Está siempre disponible: no depende del sistema que use la campaña,
- * porque es una herramienta para resolver una escena concreta, no una forma de jugar.
- */
-export function CalculadoraMasas() {
+type Medias = { puntosVida: number; ataque: number; defensa: number; dano: number; TA: number; iniciativa: number };
+
+/** Un ejército convertido en un solo contrincante. */
+export function CombateDeMasas({
+  enemigos = [],
+  onGuardar,
+}: {
+  /** El bestiario, para no copiar a mano los números de uno de ellos. */
+  enemigos?: Enemigo[];
+  /** Llevarse la masa al bestiario, y de ahí a un combate. */
+  onGuardar?: (datos: Partial<Enemigo>) => void;
+}) {
+  const [baseId, setBaseId] = useState('');
   const [cantidad, setCantidad] = useState(20);
-  const [puntosVida, setPuntosVida] = useState(140);
-  const [ataque, setAtaque] = useState(100);
-  const [defensa, setDefensa] = useState(90);
-  const [dano, setDano] = useState(50);
-  const [TA, setTA] = useState(2);
-  const [iniciativa, setIniciativa] = useState(50);
+  const [medias, setMedias] = useState<Medias>({ puntosVida: 140, ataque: 100, defensa: 90, dano: 50, TA: 2, iniciativa: 50 });
   const [acumulacion, setAcumulacion] = useState(false);
   const [sobrenatural, setSobrenatural] = useState(false);
   const [adversarios, setAdversarios] = useState(1);
-
-  const [pvActuales, setPvActuales] = useState<number | null>(null);
+  const [queda, setQueda] = useState<number | null>(null);
   const [alcanzados, setAlcanzados] = useState(5);
   const [danoArea, setDanoArea] = useState(60);
   const [margen, setMargen] = useState(0);
 
-  const masa = construirMasa(
-    { cantidad, puntosVida, ataque, defensa, dano, TA, iniciativa, acumulacion, sobrenatural },
-    adversarios,
-  );
-  const pv = pvActuales ?? masa.puntosVida;
-  const quedan = componentesRestantes(masa, pv);
+  const base = enemigos.find((e) => e.id === baseId);
+  const masa = construirMasa({ cantidad, ...medias, acumulacion, sobrenatural }, adversarios);
+  const pv = queda ?? masa.puntosVida;
+  const enPie = componentesRestantes(masa, pv);
   const multiplicador = multiplicadorDano(alcanzados, masa.cantidad);
   const efecto = efectoSobreMasa(margen);
+  const poner = (cambio: Partial<Medias>) => setMedias((m) => ({ ...m, ...cambio }));
 
-  const num = (v: string) => Number(v) || 0;
-
-  return (
-    <>
-      <section className="panel" style={{ marginBottom: 16 }}>
-        <h2>Combate de Masas</h2>
-        <p style={{ color: 'var(--texto-tenue)', fontSize: '0.9rem', marginTop: 0 }}>
-          Un ejército entero se convierte en <strong>un solo contrincante</strong> con
-          acumulación de daño. Rellena los valores de <em>uno</em> de sus componentes y
-          cuántos son.
-        </p>
-
-        <div className="rejilla">
-          <div className="campo">
-            <label htmlFor="masa-cantidad">Cuántos enemigos</label>
-            <input id="masa-cantidad" type="number" min={0} value={cantidad}
-              onChange={(e) => { setCantidad(num(e.target.value)); setPvActuales(null); }} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-pv">PV de cada uno</label>
-            <input id="masa-pv" type="number" min={0} value={puntosVida}
-              onChange={(e) => { setPuntosVida(num(e.target.value)); setPvActuales(null); }} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-ataque">Ataque medio</label>
-            <input id="masa-ataque" type="number" value={ataque}
-              onChange={(e) => setAtaque(num(e.target.value))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-defensa">Defensa media</label>
-            <input id="masa-defensa" type="number" value={defensa}
-              onChange={(e) => setDefensa(num(e.target.value))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-dano">Daño base medio</label>
-            <input id="masa-dano" type="number" value={dano}
-              onChange={(e) => setDano(num(e.target.value))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-ta">TA medio</label>
-            <input id="masa-ta" type="number" min={0} value={TA}
-              onChange={(e) => setTA(num(e.target.value))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-ini">Iniciativa media</label>
-            <input id="masa-ini" type="number" value={iniciativa}
-              onChange={(e) => setIniciativa(num(e.target.value))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-adversarios">Contra cuántos personajes</label>
-            <input id="masa-adversarios" type="number" min={1} value={adversarios}
-              onChange={(e) => setAdversarios(Math.max(num(e.target.value), 1))} />
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gap: 2, marginBottom: 10 }}>
-          <label className="opcion">
-            <input type="checkbox" checked={acumulacion}
-              onChange={() => { setAcumulacion((v) => !v); setPvActuales(null); }} />
-            <span>
-              Sus componentes ya tienen acumulación de daño{' '}
-              <span style={{ color: 'var(--texto-debil)' }}>(el aguante se calcula distinto)</span>
-            </span>
-          </label>
-          <label className="opcion">
-            <input type="checkbox" checked={sobrenatural}
-              onChange={() => setSobrenatural((v) => !v)} />
-            <span>
-              Atacan con conjuros o poderes sobrenaturales{' '}
-              <span style={{ color: 'var(--texto-debil)' }}>(doblan el daño en vez de +50 %)</span>
-            </span>
-          </label>
-        </div>
-
-        <div className="recursos tira">
-          <Cuenta titulo="Aguante" valor={masa.puntosVida} sufijo={`${masa.porComponente} por cabeza`} />
-          <Cuenta titulo="Ataque" valor={masa.ataque} sufijo={`${ataque} medio +${masa.bonoAtaque} por número`} />
-          <Cuenta titulo="Defensa Final" valor={masa.defensa} sufijo="no tira" />
-          <Cuenta titulo="Daño" valor={masa.dano} sufijo={sobrenatural ? 'doblado' : '+50 %'} />
-          <Cuenta titulo="TA" valor={masa.TA} />
-          <Cuenta titulo="Iniciativa" valor={masa.iniciativa} />
-        </div>
-        <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--texto-tenue)', fontSize: '0.85rem' }}>
-          {masa.avisos.map((a) => <li key={a}>{a}</li>)}
-        </ul>
-      </section>
-
-      <section className="panel" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Cómo va la masa</h3>
-        <div className="rejilla">
-          <div className="campo">
-            <label htmlFor="masa-pvactual">Aguante que le queda</label>
-            <input id="masa-pvactual" type="number" min={0} value={pv}
-              onChange={(e) => setPvActuales(num(e.target.value))} />
-          </div>
-        </div>
-        <div className="recursos tira">
-          <Cuenta titulo="Siguen en pie" valor={quedan} sufijo={`de ${masa.cantidad}`} />
-          <Cuenta titulo="Han caído" valor={Math.max(masa.cantidad - quedan, 0)} />
-          <Cuenta
-            titulo="Bono ahora"
-            valor={`+${bonoPorCantidad(Math.floor(quedan / Math.max(adversarios, 1)))}`}
-            sufijo="a su ataque"
-          />
-        </div>
-        <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginBottom: 0 }}>
-          Conforme cae gente el bono de la Tabla 1 baja, así que una masa se debilita sola.
-        </p>
-      </section>
-
-      <section className="panel" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Atacar en área</h3>
-        <div className="rejilla">
-          <div className="campo">
-            <label htmlFor="masa-alcanzados">A cuántos alcanza</label>
-            <input id="masa-alcanzados" type="number" min={1} value={alcanzados}
-              onChange={(e) => setAlcanzados(Math.max(num(e.target.value), 1))} />
-          </div>
-          <div className="campo">
-            <label htmlFor="masa-danoarea">Daño base del ataque</label>
-            <input id="masa-danoarea" type="number" min={0} value={danoArea}
-              onChange={(e) => setDanoArea(num(e.target.value))} />
-          </div>
-        </div>
-        <div className="recursos tira">
-          <Cuenta titulo="Multiplicador" valor={`×${multiplicador}`} />
-          <Cuenta titulo="Daño final" valor={danoArea * multiplicador} />
-        </div>
-        <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginBottom: 0 }}>
-          Contra enemigos de tamaño humano, un arma Pequeña alcanza a dos o tres, una Media a
-          tres o cuatro y una Grande a unos cinco. Un conjuro alcanza entre 5 y 10 por cada 10
-          metros de radio, si no están en formación cerrada. El multiplicador nunca puede
-          pasar de lo que permite el tamaño de la masa.
-        </p>
-      </section>
-
-      <section className="panel">
-        <h3 style={{ marginTop: 0 }}>Un efecto de área sobre la masa</h3>
-        <div className="rejilla">
-          <div className="campo">
-            <label htmlFor="masa-margen">Por cuánto supera la Resistencia media</label>
-            <input id="masa-margen" type="number" value={margen}
-              onChange={(e) => setMargen(num(e.target.value))} />
-          </div>
-        </div>
-        <p style={{ margin: '4px 0' }}>
-          <strong>{efecto.resultado}</strong>
-        </p>
-        <p style={{ margin: '2px 0' }}>
-          <strong>Negativos:</strong> {efecto.negativos}
-        </p>
-        <p style={{ margin: '2px 0' }}>
-          <strong>Otros efectos:</strong> {efecto.otrosEfectos}
-        </p>
-        <p style={{ color: 'var(--texto-debil)', fontSize: '0.8rem', marginBottom: 0 }}>
-          Un poder que sólo afecte a un individuo no le hace nada a una masa: hacen falta
-          efectos que cubran terreno. Negativo si falla la Resistencia, positivo si la supera.
-        </p>
-      </section>
-    </>
-  );
-}
-
-export function CombateAlternativo({
-  sistema,
-  habilidadMedia,
-}: {
-  sistema: SistemaCombate;
-  habilidadMedia?: number;
-}) {
-  const [abierto, setAbierto] = useState<'ninguno' | 'masas'>('ninguno');
+  const elegirBase = (id: string) => {
+    setBaseId(id);
+    setQueda(null);
+    const e = enemigos.find((x) => x.id === id);
+    if (e) poner({ puntosVida: e.puntosVida, ataque: e.ataque, defensa: e.defensa, dano: e.dano, iniciativa: e.turno });
+  };
 
   return (
-    <>
-      {sistema === 'dramatico' && <ContadorDramatico habilidadMedia={habilidadMedia} />}
+    <Seccion
+      titulo="Combate de masas"
+      resumen="un ejército en un solo contrincante"
+      abierta={false}
+      ayuda={
+        <p>
+          Se ponen los números de uno de ellos y cuántos son. La masa pelea como un único enemigo con
+          acumulación de daño: no tira defensa, es inmune a los críticos y se debilita según caen.
+        </p>
+      }
+    >
+      <div className="rejilla corta">
+        {enemigos.length > 0 && (
+          <div className="campo ancho">
+            <label htmlFor="masa-base">Cómo es uno de ellos</label>
+            <select id="masa-base" value={baseId} onChange={(e) => elegirBase(e.target.value)}>
+              <option value="">Lo pongo a mano</option>
+              {enemigos.map((e) => <option key={e.id} value={e.id}>{e.nombre || 'Sin nombre'}</option>)}
+            </select>
+          </div>
+        )}
+        <CampoNumero id="masa-cantidad" etiqueta="Cuántos son" min={0} valor={cantidad} onCambiar={(n) => { setCantidad(n); setQueda(null); }} />
+        <CampoNumero id="masa-adversarios" etiqueta="Contra cuántos" min={1} valor={adversarios} onCambiar={setAdversarios} />
+        <CampoNumero id="masa-pv" etiqueta="Vida de cada uno" min={0} valor={medias.puntosVida} onCambiar={(puntosVida) => { poner({ puntosVida }); setQueda(null); }} />
+        <CampoNumero id="masa-ataque" etiqueta="Ataque medio" valor={medias.ataque} onCambiar={(ataque) => poner({ ataque })} />
+        <CampoNumero id="masa-defensa" etiqueta="Defensa media" valor={medias.defensa} onCambiar={(defensa) => poner({ defensa })} />
+        <CampoNumero id="masa-dano" etiqueta="Daño medio" valor={medias.dano} onCambiar={(dano) => poner({ dano })} />
+        <CampoNumero
+          id="masa-ta"
+          etiqueta="TA media"
+          min={0}
+          valor={medias.TA}
+          onCambiar={(TA) => poner({ TA })}
+          nota={base && `Uno tiene ${TIPOS_DANO.map((t) => `${t} ${base.TA[t] ?? 0}`).join(', ')}`}
+        />
+        <CampoNumero id="masa-ini" etiqueta="Iniciativa media" valor={medias.iniciativa} onCambiar={(iniciativa) => poner({ iniciativa })} />
+      </div>
+      <label className="opcion">
+        <input type="checkbox" checked={acumulacion} onChange={() => { setAcumulacion((v) => !v); setQueda(null); }} />
+        <span>Cada uno ya acumula daño<small>El aguante se calcula de otra manera.</small></span>
+      </label>
+      <label className="opcion">
+        <input type="checkbox" checked={sobrenatural} onChange={() => setSobrenatural((v) => !v)} />
+        <span>Atacan con conjuros o poderes<small>Doblan el daño, en vez de sumarle la mitad.</small></span>
+      </label>
 
-      <div className="acciones-regla" style={{ marginBottom: 16 }}>
-        <button
-          className={`accion${abierto === 'masas' ? ' primaria' : ''}`}
-          onClick={() => setAbierto((a) => (a === 'masas' ? 'ninguno' : 'masas'))}
-        >
-          {abierto === 'masas' ? 'Cerrar Combate de Masas' : 'Combate de Masas'}
-        </button>
+      <h3>La masa</h3>
+      <div className="fila-datos grande">
+        <Dato nombre="Aguante" valor={masa.puntosVida} nota={`${masa.porComponente} por cabeza`} />
+        <Dato nombre="Ataque" valor={masa.ataque} nota={`${conSigno(masa.bonoAtaque)} por ser tantos`} />
+        <Dato nombre="Defensa Final" valor={masa.defensa} nota="no tira" />
+        <Dato nombre="Daño" valor={masa.dano} nota={sobrenatural ? 'doblado' : 'la mitad más'} />
+        <Dato nombre="TA" valor={masa.TA} />
+        <Dato nombre="Iniciativa" valor={masa.iniciativa} />
+      </div>
+      <Avisos avisos={masa.avisos} />
+      {onGuardar && (
+        <p>
+          <button
+            type="button"
+            className="accion"
+            onClick={() => onGuardar({
+              nombre: `${masa.cantidad} × ${base?.nombre || 'enemigos'}`,
+              tipo: 'Masa',
+              puntosVida: masa.puntosVida,
+              turno: masa.iniciativa,
+              ataque: masa.ataque,
+              defensa: masa.defensa,
+              tipoDefensa: base?.tipoDefensa ?? 'Parada',
+              dano: masa.dano,
+              tipoDano: base?.tipoDano ?? 'FIL',
+              TA: Object.fromEntries(TIPOS_DANO.map((t) => [t, masa.TA])) as Record<TipoDano, number>,
+              imagenId: undefined,
+              notas: [`${masa.porComponente} de aguante por cabeza.`, ...masa.avisos].join('\n'),
+            })}
+          >
+            Llevarla al bestiario
+          </button>
+        </p>
+      )}
+
+      <h3>Cuántos siguen en pie</h3>
+      <div className="fila-datos">
+        <div className="medio">
+          <CampoNumero id="masa-pvactual" etiqueta="Aguante que le queda" min={0} valor={pv} onCambiar={setQueda} />
+        </div>
+        <Dato nombre="En pie" valor={<>{enPie}<span className="de-tope"> / {masa.cantidad}</span></>} />
+        <Dato nombre="Bono al ataque" valor={conSigno(bonoPorCantidad(Math.floor(enPie / Math.max(adversarios, 1))))} nota="baja según caen" />
       </div>
 
-      {abierto === 'masas' && <CalculadoraMasas />}
-    </>
+      <h3>Un ataque en área contra ella</h3>
+      <div className="fila-datos">
+        <CampoNumero id="masa-alcanzados" etiqueta="A cuántos alcanza" min={1} valor={alcanzados} onCambiar={setAlcanzados} />
+        <CampoNumero id="masa-danoarea" etiqueta="Daño del ataque" min={0} valor={danoArea} onCambiar={setDanoArea} />
+        <Dato nombre="Daño final" valor={danoArea * multiplicador} nota={`multiplicado por ${multiplicador}`} />
+      </div>
+      <p className="menor debil">
+        Contra gente de tamaño humano, un arma Pequeña alcanza a dos o tres, una Media a tres o cuatro y
+        una Grande a unos cinco. Un conjuro, entre 5 y 10 por cada 10 metros de radio.
+      </p>
+
+      <h3>Un efecto que se resiste</h3>
+      <div className="medio">
+        <CampoNumero
+          id="masa-margen"
+          etiqueta="Por cuánto supera la Resistencia media"
+          valor={margen}
+          onCambiar={setMargen}
+          nota="En negativo, si la falla"
+        />
+      </div>
+      <p><strong>{efecto.resultado}.</strong> Penalizadores: {efecto.negativos} {efecto.otrosEfectos}</p>
+    </Seccion>
   );
 }

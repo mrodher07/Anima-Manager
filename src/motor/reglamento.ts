@@ -29,6 +29,18 @@ export type ClaveRegla =
   | 'limiteProyeccion'
   | 'zeonPorPD'
   | 'umbralCritico'
+  | 'tiradaAbierta'
+  | 'rangoPifia'
+  | 'nivelPifia'
+  | 'pifiaIniciativa'
+  | 'asaltosPorIniciativa'
+  | 'margenSorpresa'
+  | 'bonoContraataque'
+  | 'defensaAdicional'
+  | 'nivelCritico'
+  | 'bonoCansancio'
+  | 'dadoCaracteristica'
+  | 'dificultadCaracteristica'
   | 'kiPorCaracteristica'
   | 'kiPorPD'
   | 'acumulacionKi'
@@ -43,7 +55,7 @@ export interface DefinicionRegla {
   clave: ClaveRegla;
   nombre: string;
   /** Grupo para agrupar en la interfaz. */
-  grupo: 'Derivados' | 'Sobrenatural' | 'Combate' | 'Desarrollo' | 'Ki';
+  grupo: 'Derivados' | 'Sobrenatural' | 'Combate' | 'Dados' | 'Desarrollo' | 'Ki';
   /** Fórmula por defecto, según el Core Exxet. */
   formula: string;
   /** Variables que recibe, con una descripción para la interfaz de edición. */
@@ -310,6 +322,155 @@ export const REGLAS: readonly DefinicionRegla[] = [
       'Core Exxet, cap. 9. Un único impacto que quite la mitad de los PV actuales. ' +
       'Algunas mesas lo calculan sobre los PV máximos: cambia pvActuales por pvMaximos.',
     desactivable: true,
+  },
+  {
+    clave: 'bonoContraataque',
+    nombre: 'Bono al contraataque',
+    grupo: 'Combate',
+    formula: 'min(150, multiploInferior(diferencia / 2, 5))',
+    variables: { diferencia: 'Puntos por los que la defensa ha superado al ataque' },
+    referencia:
+      'Core Exxet, cap. 9: la mitad de la diferencia, redondeada hacia abajo de cinco en ' +
+      'cinco, y nunca más de +150. La fe de erratas da el ejemplo: por 76 puntos, +35.',
+    desactivable: true,
+  },
+  {
+    clave: 'defensaAdicional',
+    nombre: 'Penalizador por defensas adicionales',
+    grupo: 'Combate',
+    formula: 'numero <= 1 ? 0 : max(-90, -30 - 20 * (numero - 2))',
+    variables: { numero: 'Qué defensa del asalto es: 1 la primera, 2 la segunda…' },
+    referencia:
+      'Core Exxet, Tabla 44: −30 la segunda, −50 la tercera, −70 la cuarta y −90 de la ' +
+      'quinta en adelante. A los escudos sobrenaturales no se les aplica.',
+    desactivable: true,
+  },
+  {
+    clave: 'nivelCritico',
+    nombre: 'Nivel del crítico',
+    grupo: 'Combate',
+    formula:
+      'dano + dado + bono > 200 ? 200 + truncar((dano + dado + bono - 200) / 2) : dano + dado + bono',
+    variables: {
+      dano: 'PV que ha quitado el golpe',
+      dado: 'Un d100, sin tirada abierta ni pifia',
+      bono: 'Bonos al nivel del crítico (artes marciales, técnicas, puntos vitales…)',
+    },
+    referencia:
+      'Core Exxet, cap. 9: daño más un d100. De lo que pase de 200 sólo cuenta la mitad. El ' +
+      'golpeado tira RF contra ese nivel; si falla, lo que le ha faltado es la gravedad.',
+    desactivable: false,
+  },
+  // ─────────────────────────────── Dados ───────────────────────────────
+  {
+    clave: 'tiradaAbierta',
+    nombre: 'Tirada abierta',
+    grupo: 'Dados',
+    formula: '90 + vuelta - ventaja',
+    variables: {
+      vuelta: 'Cuántas veces se ha abierto ya: 0 en la primera tirada, 1 en la segunda…',
+      ventaja: 'Lo que bajan el número poderes y conjuros (la Buena Fortuna de Suzaku, 5)',
+      habilidad: 'Habilidad con la que se tira',
+    },
+    referencia:
+      'Core Exxet: con 90 o más se repite y se suma; la siguiente se abre con 91, la otra con ' +
+      '92… Un 100 se abre siempre, diga lo que diga la fórmula. Las Resistencias no se abren.',
+    desactivable: true,
+  },
+  {
+    clave: 'rangoPifia',
+    nombre: 'Rango de pifia',
+    grupo: 'Dados',
+    formula: 'max(1, (habilidad >= 200 ? 2 : 3) + suerte)',
+    variables: {
+      habilidad: 'Habilidad de la ficha, sin los modificadores del momento (200 es maestría)',
+      suerte: 'Lo que lo mueven ventajas y conjuros: Buena suerte −1, Mala suerte +2',
+    },
+    referencia:
+      'Core Exxet: se pifia con 1, 2 o 3, y con maestría sólo con 1 y 2. Desactívala si en tu ' +
+      'mesa no se pifia.',
+    desactivable: true,
+  },
+  {
+    clave: 'nivelPifia',
+    nombre: 'Nivel de pifia',
+    grupo: 'Dados',
+    formula: 'max(0, dado + 15 * (2 - min(3, resultado + (habilidad >= 200 ? 1 : 0))))',
+    variables: {
+      dado: 'El segundo d100, que no se abre',
+      resultado: 'Con qué número se ha pifiado (1, 2 o 3)',
+      habilidad: 'Habilidad de la ficha (200 es maestría)',
+    },
+    referencia:
+      'Core Exxet: d100, +15 si salió un 1 y −15 si salió un 3; con maestría, 0 con el 1 y ' +
+      '−15 con el 2. Un rango ampliado (4, 5…) se queda en −15, dice la fe de erratas.',
+    desactivable: false,
+  },
+  {
+    clave: 'pifiaIniciativa',
+    nombre: 'Pifia en la iniciativa',
+    grupo: 'Dados',
+    formula: '-150 + 25 * min(3, resultado)',
+    variables: { resultado: 'Con qué número se ha pifiado (1, 2 o 3)' },
+    referencia:
+      'Core Exxet, Tabla 52: −125 con un 1, −100 con un 2 y −75 con un 3. Se actúa el último, ' +
+      'y ese turno es el que se mira para saber si alguien sorprende.',
+    desactivable: false,
+  },
+  {
+    clave: 'asaltosPorIniciativa',
+    nombre: 'Cada cuántos asaltos se tira la iniciativa',
+    grupo: 'Dados',
+    formula: '1',
+    variables: { asalto: 'El asalto que empieza' },
+    referencia:
+      'Core Exxet, cap. 9: la iniciativa «no es algo fijo, sino que varía en cada asalto». ' +
+      'Desactívala si en tu mesa se tira una vez y el orden aguanta toda la pelea.',
+    desactivable: true,
+  },
+  {
+    clave: 'margenSorpresa',
+    nombre: 'Iniciativa para coger por sorpresa',
+    grupo: 'Dados',
+    formula: '150',
+    variables: {},
+    referencia:
+      'Core Exxet, cap. 9: quien supera la iniciativa de otro por 150 o más lo coge por ' +
+      'sorpresa, y contra él se defiende con −90.',
+    desactivable: true,
+  },
+  {
+    clave: 'bonoCansancio',
+    nombre: 'Bono por gastar Cansancio',
+    grupo: 'Dados',
+    formula: '15 * puntos',
+    variables: { puntos: 'Puntos de Cansancio gastados en la acción (dos por asalto como mucho)' },
+    referencia:
+      'Core Exxet: +15 a una acción física por cada punto, que se declara antes de tirar y ' +
+      'hasta dos por asalto. También sirve para +15 de ACT o +1 a las acumulaciones de Ki.',
+    desactivable: true,
+  },
+  {
+    clave: 'dadoCaracteristica',
+    nombre: 'El 1 y el 10 en un control de característica',
+    grupo: 'Dados',
+    formula: 'dado == 10 ? 13 : dado == 1 ? -2 : dado',
+    variables: { dado: 'Lo que ha salido en el dado de diez' },
+    referencia:
+      'Core Exxet, controles de característica: se tira un dado de diez y se le suma la ' +
+      'característica. Un 10 cuenta como 13 y un 1 como −2.',
+    desactivable: false,
+  },
+  {
+    clave: 'dificultadCaracteristica',
+    nombre: 'Dificultad de un control de característica',
+    grupo: 'Dados',
+    formula: '10',
+    variables: {},
+    referencia:
+      'Core Exxet: si nadie dice otra cosa, «el control tiene dificultad normal, o lo que es ' +
+      'lo mismo, de 10».',
+    desactivable: false,
   },
   // ─────────────────────────── Dominios del Ki ───────────────────────────
   {
@@ -582,12 +743,16 @@ export class Reglamento {
     const formulas = { ...this.ajustes.formulas };
     delete formulas[clave];
     const desactivadas = (this.ajustes.desactivadas ?? []).filter((c) => c !== clave);
-    return new Reglamento({ formulas, desactivadas });
+    return new Reglamento({ ...this.ajustes, formulas, desactivadas });
   }
 
-  /** Devuelve todo el reglamento a los valores por defecto. */
+  /**
+   * Devuelve todas las fórmulas a las del manual. Con qué se crean las fichas —nivel inicial,
+   * Puntos de Creación, Conocimiento Marcial— no son fórmulas: eso se queda como estaba.
+   */
   restablecerTodo(): Reglamento {
-    return new Reglamento(AJUSTES_VACIOS);
+    const { creacion } = this.ajustes;
+    return new Reglamento(creacion ? { ...AJUSTES_VACIOS, creacion } : AJUSTES_VACIOS);
   }
 
   activar(clave: ClaveRegla, activa: boolean): Reglamento {

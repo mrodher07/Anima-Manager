@@ -1,0 +1,368 @@
+/* El personaje: la lista, su cabecera y la hoja. */
+
+/* ── La lista ───────────────────────────────────────────────────────────── */
+
+.tarjetas-personajes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 0.4rem 2.6rem;
+}
+
+/* El nombre es el botón y se estira hasta ocupar la tarjeta entera. */
+.tarjeta-personaje {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.6rem 1.2rem;
+  align-items: start;
+  padding: 1rem;
+  margin-inline: -1rem;
+  border-radius: var(--radio);
+}
+
+.tarjeta-personaje:hover {
+  background: var(--panel);
+}
+
+.tarjeta-personaje .anillo {
+  --lado: 7rem;
+  grid-row: span 2;
+}
+
+.tarjeta-personaje h3 {
+  font-size: 1.55rem;
+}
+
+[data-tema='medieval'] .tarjeta-personaje h3 {
+  font-size: 1.95rem;
+}
+
+.abrir {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--titulo);
+  font: inherit;
+  text-align: left;
+}
+
+.tarjeta-personaje .abrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radio);
+}
+
+.tarjeta-personaje .abrir:focus-visible {
+  outline: none;
+}
+
+.tarjeta-personaje .abrir:focus-visible::after {
+  outline: 2px solid var(--acento-vivo);
+  outline-offset: -2px;
+}
+
+.tarjeta-personaje .menu {
+  z-index: 1;
+  grid-column: 3;
+  grid-row: 1;
+  margin: -0.4rem -0.5rem 0 0;
+}
+
+/* Abierto, por delante de las tarjetas de debajo. */
+.tarjeta-personaje:has(.menu-lista) {
+  z-index: 5;
+}
+
+.tarjeta-personaje .fila-datos {
+  grid-column: 2 / -1;
+  gap: 0.5rem 1.8rem;
+}
+
+.tarjeta-personaje .dato .cifra {
+  font-size: 1.45rem;
+}
+
+/* ── Cabecera ───────────────────────────────────────────────────────────── */
+
+.cabecera-personaje {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.3rem;
+  margin-bottom: 1.4rem;
+}
+
+.cabecera-personaje .anillo {
+  --lado: 6.6rem;
+}
+
+.cabecera-personaje .quien {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.cabecera-personaje .quien p {
+  margin-top: 0.25rem;
+  color: var(--texto-tenue);
+}
+
+.cabecera-personaje .pestanas {
+  align-self: flex-end;
+}
+
+/* ── La hoja ────────────────────────────────────────────────────────────── */
+
+/* Al saltar desde el índice, que el título no quede debajo de lo que acompaña. */
+.hoja > .panel {
+  scroll-margin-top: calc(var(--franja) + var(--control) + 0.6rem);
+}
+
+.avisos-ficha {
+  margin: -0.2rem 0 1.3rem;
+}
+
+.avisos-ficha > summary {
+  color: var(--cansancio);
+}
+
+.avisos-ficha > summary::before {
+  order: 9;
+}
+
+.avisos-ficha li {
+  padding: 0.4rem 0 0.4rem 1.95rem;
+  max-width: 72ch;
+}
+
+/* Las ocho características, en una línea y sin cajas. */
+.caracteristicas {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.caracteristicas > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.15rem;
+  padding: 0 0.4rem 0 0.95rem;
+  border-left: 1px solid var(--borde-suave);
+}
+
+.caracteristicas > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.caracteristicas abbr {
+  color: var(--texto-tenue);
+}
+
+.caracteristicas .cifra {
+  font-size: 2.6rem;
+}
+
+.caracteristicas .bono {
+  margin-top: 0.15rem;
+  color: var(--texto-tenue);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.caracteristicas small {
+  color: var(--texto-debil);
+  line-height: 1.2;
+}
+
+/* Un arma es una línea de la hoja: lo que se tira, en grande. */
+.linea-arma {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) repeat(5, minmax(3.9rem, auto));
+  align-items: end;
+  gap: 0.35rem 1.3rem;
+  padding: 0.95rem 0 0.8rem;
+  margin-top: 0;
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+h2 + .linea-arma {
+  padding-top: 0;
+}
+
+.panel > .linea-arma + .fila-datos {
+  margin-top: 1.3rem;
+}
+
+.pie-arma {
+  grid-column: 1 / -1;
+  max-width: none;
+  color: var(--texto-debil);
+  font-size: 0.9rem;
+}
+
+.tabla-ta,
+.tabla-ki {
+  width: auto;
+}
+
+.tabla-ta :is(td, th):not(:first-child),
+.tabla-ki :is(td, th):not(:first-child) {
+  padding-inline: 0.95rem;
+}
+
+.tabla-ta .cifra,
+.tabla-ta .destacado,
+.tabla-ki .destacado {
+  font-size: 1.2rem;
+}
+
+/* Las secundarias, en columnas como en la hoja de papel. */
+.secundarias {
+  columns: 3 13rem;
+  column-gap: 2.6rem;
+}
+
+.secundarias section {
+  break-inside: avoid;
+  margin-bottom: 1.3rem;
+}
+
+.secundarias h3 {
+  margin-bottom: 0.25rem;
+}
+
+.secundarias li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.secundarias abbr {
+  margin-left: 0.2rem;
+  color: var(--texto-debil);
+  font-size: 0.8rem;
+}
+
+.secundarias .cifra {
+  font-size: 1.15rem;
+}
+
+/* Las que no se han trabajado se leen, pero no compiten con las buenas. */
+.secundarias .baja {
+  color: var(--texto-debil);
+}
+
+.a-mano .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: 0.2rem;
+  color: var(--texto-tenue);
+}
+
+@media (pointer: coarse) {
+  /* Con el dedo, cada línea tiene que poder acertarse. */
+  .secundarias li {
+    min-height: 2.6rem;
+    padding-block: 0;
+  }
+
+  .secundarias .tirable {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: flex-end;
+    min-width: 3.4rem;
+    margin-block: 0;
+  }
+}
+
+/* ── Móvil ──────────────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  .hoja > .panel {
+    scroll-margin-top: calc(var(--control) + 0.6rem);
+  }
+}
+
+@media (max-width: 44rem) {
+  .tarjeta-personaje {
+    gap: 0.5rem 0.95rem;
+    padding: 0.85rem 0.6rem;
+    margin-inline: -0.6rem;
+  }
+
+  .tarjeta-personaje .anillo {
+    --lado: 5.4rem;
+  }
+
+  .tarjeta-personaje h3 {
+    font-size: 1.35rem;
+  }
+
+  .tarjeta-personaje .fila-datos {
+    gap: 0.4rem 1.4rem;
+  }
+
+  .cabecera-personaje {
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .cabecera-personaje .anillo {
+    --lado: 4.8rem;
+  }
+
+  .cabecera-personaje .quien {
+    flex-basis: 10rem;
+  }
+
+  .cabecera-personaje .pestanas {
+    flex-basis: 100%;
+    gap: 0.2rem 1.6rem;
+  }
+
+  .caracteristicas {
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 1.1rem;
+  }
+
+  .caracteristicas > div:nth-child(5) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .caracteristicas .cifra {
+    font-size: 2.2rem;
+  }
+
+  .linea-arma {
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+    gap: 0.45rem 0.4rem;
+  }
+
+  .linea-arma > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .linea-arma .dato .cifra {
+    font-size: 1.7rem;
+  }
+
+  .tabla-ta,
+  .tabla-ki {
+    width: 100%;
+  }
+
+  .tabla-ta :is(td, th):not(:first-child),
+  .tabla-ki :is(td, th):not(:first-child) {
+    padding-inline: 0.2rem;
+  }
+
+  .secundarias {
+    columns: 1;
+  }
+}

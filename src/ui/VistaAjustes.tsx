@@ -1,59 +1,45 @@
-import { useState } from 'react';
-import type { Cuenta } from '../nube/cuenta';
 import type { Personaje } from '../motor/personaje';
-import { VistaCuenta } from './VistaCuenta';
+import type { Cuenta } from '../nube/cuenta';
+import { Pestanas } from './Pestanas';
+import { ir } from './ruta';
+import { VistaAspecto } from './VistaAspecto';
 import { VistaCopia } from './VistaCopia';
+import { VistaCuenta } from './VistaCuenta';
 
-type Panel = 'cuenta' | 'copia';
+const PESTANAS = [
+  { id: 'cuenta', texto: 'Cuenta' },
+  { id: 'aspecto', texto: 'Aspecto' },
+  { id: 'copia', texto: 'Copia de seguridad' },
+] as const;
 
 interface Props {
+  pestana?: string;
   cuenta: Cuenta;
+  tema: string;
+  onTema: (id: string) => void;
   onRecargar: () => void;
-  /** Al unirse a una mesa, esa pasa a ser la campaña activa. */
-  onUnirse?: (campanaId: string) => void;
-  /** Mis fichas, para ofrecer llevar a la mesa las que ya tenía. */
-  fichas?: Personaje[];
-  onGuardarFicha?: (p: Personaje) => void;
+  onUnirse: (campanaId: string) => void;
+  fichas: Personaje[];
+  onGuardarFicha: (p: Personaje) => void;
 }
 
-/**
- * Ajustes: la cuenta y la copia de seguridad.
- *
- * Las dos van de lo mismo —**dónde están tus datos y cómo no perderlos**— y las dos se
- * tocan una vez y se olvidan. Cada una ocupaba un sitio en la barra de arriba, que ya iba
- * cargada; juntas dejan la barra en seis secciones y se explican mejor la una al lado de la
- * otra: la nube te salva de perder el dispositivo, la copia de equivocarte.
- */
-export function VistaAjustes({ cuenta, onRecargar, onUnirse, fichas, onGuardarFicha }: Props) {
-  const [panel, setPanel] = useState<Panel>('cuenta');
-
+/** Lo que se toca una vez y se olvida: la cuenta, el aspecto y la copia de seguridad. */
+export function VistaAjustes({ pestana: pedida, tema, onTema, ...resto }: Props) {
+  const pestana = PESTANAS.find((p) => p.id === pedida)?.id ?? 'cuenta';
   return (
-    <>
-      <nav className="pestanas">
-        <button
-          onClick={() => setPanel('cuenta')}
-          aria-current={panel === 'cuenta' ? 'page' : undefined}
-        >
-          Cuenta
-        </button>
-        <button
-          onClick={() => setPanel('copia')}
-          aria-current={panel === 'copia' ? 'page' : undefined}
-        >
-          Copia de seguridad
-        </button>
-      </nav>
-
-      {panel === 'cuenta' && (
-        <VistaCuenta
-          cuenta={cuenta}
-          onRecargar={onRecargar}
-          onUnirse={onUnirse}
-          fichas={fichas}
-          onGuardarFicha={onGuardarFicha}
-        />
-      )}
-      {panel === 'copia' && <VistaCopia onRecargar={onRecargar} />}
-    </>
+    <div className="pagina">
+      <header className="cabecera-pagina">
+        <h1>Ajustes</h1>
+      </header>
+      <Pestanas
+        etiqueta="Partes de los ajustes"
+        pestanas={PESTANAS}
+        actual={pestana}
+        onElegir={(id) => ir(['ajustes', id === 'cuenta' ? null : id])}
+      />
+      {pestana === 'cuenta' && <VistaCuenta {...resto} />}
+      {pestana === 'aspecto' && <VistaAspecto tema={tema} onTema={onTema} />}
+      {pestana === 'copia' && <VistaCopia onRecargar={resto.onRecargar} />}
+    </div>
   );
 }

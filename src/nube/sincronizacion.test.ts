@@ -83,6 +83,8 @@ const servidor = {
   } as Record<string, Map<string, FilaServidor>>,
   /** Tablas que deben fallar, para probar que un error no tumba la sincronización. */
   falla: new Set<string>(),
+  /** Y con qué mensaje. */
+  queja: 'algo ha ido mal',
   /** Orden en el que se ha escrito cada tabla. Sirve para comprobar que las campañas van antes. */
   escrituras: [] as string[],
 };
@@ -102,7 +104,7 @@ function clienteFalso(): SupabaseClient {
         },
         then(resolver: (r: { data: unknown[] | null; error: { message: string } | null }) => void) {
           if (servidor.falla.has(tabla)) {
-            resolver({ data: null, error: { message: 'la red se fue' } });
+            resolver({ data: null, error: { message: servidor.queja } });
             return;
           }
           const datos = [...filas.values()].filter((f) =>
@@ -115,7 +117,7 @@ function clienteFalso(): SupabaseClient {
           return {
             then(resolver: (r: { error: { message: string } | null }) => void) {
               if (servidor.falla.has(tabla)) {
-                resolver({ error: { message: 'la red se fue' } });
+                resolver({ error: { message: servidor.queja } });
                 return;
               }
               for (const f of nuevas) {
@@ -178,6 +180,7 @@ beforeEach(() => {
   bd.lapidas.clear();
   for (const t of Object.values(servidor.tablas)) t.clear();
   servidor.falla.clear();
+  servidor.queja = 'algo ha ido mal';
   servidor.escrituras = [];
   Object.assign(imagenes, { subidas: 0, bajadas: 0, borradasAqui: 0, lapidasEnviadas: 0, fallos: [] });
   imagenesLanza = null;
@@ -192,7 +195,7 @@ describe('sincronizar', () => {
 
     expect(resultado.ok).toBe(true);
     expect(servidor.tablas.personajes.get('a')?.actualizado_en).toBe(HOY);
-    expect(resumir(resultado)).toBe('1 enviados');
+    expect(resumir(resultado)).toBe('1 enviado');
   });
 
   it('le pone dueño a una ficha creada antes de tener cuenta', async () => {
@@ -280,7 +283,7 @@ describe('sincronizar', () => {
 
     const resultado = await sincronizar(clienteFalso(), YO);
     expect(bd.personajes.has('a')).toBe(false);
-    expect(resumir(resultado)).toBe('1 borrados aquí');
+    expect(resumir(resultado)).toBe('1 borrado aquí');
   });
 
   it('no se baja una lápida como si fuera una ficha', async () => {
@@ -350,11 +353,28 @@ describe('sincronizar', () => {
     const resultado = await sincronizar(clienteFalso(), YO);
 
     expect(resultado.ok).toBe(false);
-    expect(resultado.error).toContain('la red se fue');
+    expect(resultado.error).toContain('algo ha ido mal');
     // La ficha se subió igual: el fallo de una tabla no cancela las otras.
     expect(servidor.tablas.personajes.has('a')).toBe(true);
     expect(resultado.tiendas.find((t) => t.tienda === 'enemigos')?.error).toBeTruthy();
     expect(resumir(resultado)).toContain('Error al sincronizar');
+  });
+
+  it('sin conexión para en la primera y no lo da por un error', async () => {
+    // Las demás van a fallar igual, y mientras tanto se queda «sincronizando» para nada.
+    for (const tabla of ['campanas', 'personajes', 'enemigos', 'tiradas', 'combates']) servidor.falla.add(tabla);
+    for (const queja of [
+      'TypeError: Failed to fetch',
+      'TypeError: NetworkError when attempting to fetch resource.',
+      'TypeError: Load failed',
+    ]) {
+      servidor.queja = queja;
+      const resultado = await sincronizar(clienteFalso(), YO);
+      expect(resultado.ok).toBe(false);
+      expect(resultado.sinRed).toBe(true);
+      expect(resultado.tiendas).toHaveLength(1);
+      expect(resumir(resultado)).toMatch(/^Sin conexión/);
+    }
   });
 
   it('sube las fichas aunque las imágenes fallen', async () => {
@@ -373,7 +393,7 @@ describe('sincronizar', () => {
   it('cuenta las imágenes en el resumen', async () => {
     Object.assign(imagenes, { subidas: 2, bajadas: 1 });
     const resultado = await sincronizar(clienteFalso(), YO);
-    expect(resumir(resultado)).toBe('2 enviados, 1 recibidos');
+    expect(resumir(resultado)).toBe('2 enviados, 1 recibido');
   });
 
   it('no toca nada si no hay nada que hacer', async () => {
@@ -434,7 +454,7 @@ describe('fichasDeCampana', () => {
     servidor.falla.add('personajes');
     const { personajes, error } = await fichasDeCampana(clienteFalso(), 'c1');
     expect(personajes).toEqual([]);
-    expect(error).toBe('la red se fue');
+    expect(error).toBe('algo ha ido mal');
   });
 });
 

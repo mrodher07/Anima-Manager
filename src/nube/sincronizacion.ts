@@ -18,6 +18,7 @@ import { migrarPersonaje, type Personaje } from '../motor/personaje';
 import { migrarCombate, type Combate } from '../motor/combatePorTurnos';
 import { planificar, lapidasPendientes, type FilaRemota, type Sincronizable } from './fusion';
 import { sincronizarImagenes } from './imagenesNube';
+import { esDeRed } from './supabase';
 
 /** Cada tienda local se corresponde con una tabla que se llama igual. */
 const TABLAS: Record<Tienda, string> = {
@@ -43,6 +44,8 @@ export interface Resultado {
   tiendas: ResultadoTienda[];
   /** El primer error que impidió terminar, si lo hubo. */
   error?: string;
+  /** Si ha sido porque no hay conexión. No es un fallo de nada: se vuelve a probar y ya está. */
+  sinRed?: boolean;
 }
 
 /** Nombres para enseñar; `imagenes` no es una tienda de IndexedDB pero cuenta igual. */
@@ -104,6 +107,8 @@ export async function sincronizar(supa: SupabaseClient, usuario: string): Promis
         error: mensaje,
       });
       error ??= mensaje;
+      // Sin conexión, las demás van a fallar igual: no hace falta comprobarlo una por una.
+      if (esDeRed(mensaje)) return { ok: false, cuando: new Date().toISOString(), tiendas, error, sinRed: true };
     }
   }
 
@@ -134,7 +139,7 @@ export async function sincronizar(supa: SupabaseClient, usuario: string): Promis
     error ??= m;
   }
 
-  return { ok: !error, cuando: new Date().toISOString(), tiendas, error };
+  return { ok: !error, cuando: new Date().toISOString(), tiendas, error, sinRed: error !== undefined && esDeRed(error) };
 }
 
 function mensajeDe(e: unknown): string {
@@ -468,14 +473,15 @@ export async function tiradasDeCampana(
 
 /** Resumen de una sincronización, para enseñarlo de una línea. */
 export function resumir(resultado: Resultado): string {
+  if (resultado.sinRed) return 'Sin conexión. Lo que hagas se queda en este aparato y se sube al volver.';
   if (resultado.error) return `Error al sincronizar: ${resultado.error}`;
   const subidos = suma(resultado.tiendas, (t) => t.subidos + t.lapidasEnviadas);
   const bajados = suma(resultado.tiendas, (t) => t.bajados);
   const borrados = suma(resultado.tiendas, (t) => t.borradosAqui);
   const partes: string[] = [];
-  if (subidos) partes.push(`${subidos} enviados`);
-  if (bajados) partes.push(`${bajados} recibidos`);
-  if (borrados) partes.push(`${borrados} borrados aquí`);
+  if (subidos) partes.push(subidos === 1 ? '1 enviado' : `${subidos} enviados`);
+  if (bajados) partes.push(bajados === 1 ? '1 recibido' : `${bajados} recibidos`);
+  if (borrados) partes.push(borrados === 1 ? '1 borrado aquí' : `${borrados} borrados aquí`);
   return partes.length ? partes.join(', ') : 'Ya estaba todo al día';
 }
 

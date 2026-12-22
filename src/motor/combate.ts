@@ -7,7 +7,7 @@
 
 import { Reglamento, REGLAMENTO_OFICIAL } from './reglamento';
 import { evaluar } from './expresiones';
-import { tirarD100, type Aleatorio, type Tirada, azarReal } from './dados';
+import { azarReal, tirarD100, tirarSeco, type Aleatorio, type Suerte, type Tirada } from './dados';
 import type { Arma, Armadura, TablasBase } from '../datos/tipos';
 
 /** Los siete tipos de daño de Anima. Cada armadura da un TA distinto contra cada uno. */
@@ -465,9 +465,20 @@ export function calcularArma(
 
 export interface Atacante {
   nombre: string;
+  /** La de la ficha. De ella sale la maestría; lo del momento va en `modificador`. */
   habilidadAtaque: number;
   dano: number;
   tipoDano: TipoDano;
+  /** Lo que suma o resta la situación: flanco, cansancio gastado, un ataque de más… */
+  modificador?: number;
+  suerte?: Suerte;
+  /** Bono al nivel del crítico que dan artes marciales, técnicas o puntos vitales. */
+  bonoCritico?: number;
+  /**
+   * El total que ya ha cantado quien ataca. Con él no se tira su dado: es lo que pasa cuando
+   * el Director ataca con los suyos y al jugador sólo le toca defenderse.
+   */
+  totalCantado?: number;
 }
 
 export interface Defensor {
@@ -477,6 +488,40 @@ export interface Defensor {
   tipoDefensa: 'Parada' | 'Esquiva';
   TA: Record<TipoDano, number>;
   pvActuales: number;
+  /** Para las mesas que calculan el crítico sobre los PV máximos. */
+  pvMaximos?: number;
+  modificador?: number;
+  suerte?: Suerte;
+  /** Qué defensa del asalto es: de la segunda en adelante penalizan. */
+  numeroDefensa?: number;
+  /** Resistencia Física, para tirar contra el crítico. Sin ella sólo se da su nivel. */
+  RF?: number;
+  /** El total que ya ha cantado quien se defiende, con todo lo suyo puesto. */
+  totalCantado?: number;
+}
+
+/**
+ * Cómo le llega el ataque a quien se defiende. Los números son los que sufre **él**, tanto si
+ * se defiende como si ataca mientras lo tienen así (`docs/REGLAS-DE-MESA.md`).
+ */
+export const SITUACIONES: readonly { clave: string; nombre: string; defensa: number; ataque: number }[] = [
+  { clave: 'frente', nombre: 'De frente', defensa: 0, ataque: 0 },
+  { clave: 'flanco', nombre: 'De flanco', defensa: -30, ataque: -10 },
+  { clave: 'espalda', nombre: 'Por la espalda', defensa: -80, ataque: -30 },
+  { clave: 'sorpresa', nombre: 'Por sorpresa', defensa: -90, ataque: 0 },
+];
+
+/** Lo que pasa después de un crítico. */
+export interface ResultadoCritico {
+  /** Daño más un d100: contra esto tira RF el golpeado. */
+  nivel: number;
+  dado: number;
+  /** RF más su d100, si se conoce la RF. */
+  totalRF?: number;
+  dadoRF?: number;
+  /** Lo que le ha faltado para resistir. 0 si resiste; sin valor si no se ha tirado. */
+  gravedad?: number;
+  efecto: string;
 }
 
 export interface ResultadoAsalto {
@@ -484,16 +529,55 @@ export interface ResultadoAsalto {
   tiradaDefensa: Tirada;
   totalAtaque: number;
   totalDefensa: number;
+  /** Penalizador que ha llevado la defensa por no ser la primera del asalto. */
+  penalizadorDefensa: number;
   /** Diferencia entre ataque y defensa. */
   resultado: number;
   impacta: boolean;
   contraataque: boolean;
+  /** Lo que suma quien contraataca a su habilidad de ataque. */
+  bonoContraataque: number;
   absorcion: number;
   margen: number;
   porcentajeDano: number;
   danoInfligido: number;
   critico: boolean;
+  detalleCritico?: ResultadoCritico;
   descripcion: string;
+}
+
+/**
+ * Lo que le pasa al que no resiste un crítico, según por cuánto haya fallado.
+ * Core Exxet, cap. 9, tabla de críticos.
+ */
+export function efectoCritico(gravedad: number): string {
+  if (gravedad <= 0) return 'Lo resiste: sólo pierde los PV.';
+  const mitad = Math.ceil(gravedad / 2);
+  if (gravedad <= 50) return `−${gravedad} a toda acción, que baja 5 por asalto.`;
+  const duradero =
+    `−${gravedad} a toda acción, que baja 5 por asalto hasta quedarse en −${mitad}, y hay que ver dónde ha dado`;
+  if (gravedad <= 100) return `${duradero}: en la cabeza, cae inconsciente.`;
+  const destrozo = `${duradero}: el miembro queda destrozado; en la cabeza o el corazón, muere`;
+  if (gravedad <= 150) return `${destrozo}.`;
+  return `${destrozo}. Además cae inconsciente y, sin ayuda, muere en tantos minutos como su Constitución.`;
+}
+
+/** El nivel de un crítico y, si se sabe la RF de quien lo recibe, lo que le hace. */
+export function resolverCritico(
+  opciones: { dano: number; bono?: number; RF?: number },
+  reglamento: Reglamento = REGLAMENTO_OFICIAL,
+  azar: Aleatorio = azarReal,
+): ResultadoCritico {
+  const { dano, bono = 0, RF } = opciones;
+  const dado = tirarSeco(azar).total;
+  const nivel = reglamento.aplicar('nivelCritico', { dano, dado, bono });
+  if (RF === undefined) {
+    return { nivel, dado, efecto: `Tira RF contra ${nivel}: lo que le falte es la gravedad.` };
+  }
+  const dadoRF = tirarSeco(azar).total;
+  const totalRF = RF + dadoRF;
+  const gravedad = Math.max(0, nivel - totalRF);
+  return { nivel, dado, dadoRF, totalRF, gravedad, efecto: efectoCritico(gravedad) };
 }
 
 /**
@@ -506,23 +590,70 @@ export function resolverAsalto(
   reglamento: Reglamento = REGLAMENTO_OFICIAL,
   azar: Aleatorio = azarReal,
 ): ResultadoAsalto {
-  const tiradaAtaque = tirarD100(atacante.habilidadAtaque, azar);
-  const tiradaDefensa = tirarD100(defensor.habilidadDefensa, azar);
+  // De un total cantado no se sabe el dado: sólo cuánto es.
+  const sinDado = (total: number): Tirada =>
+    ({ total, dados: [], abierta: false, pifia: false, nivelPifia: 0 });
+  const cantado = atacante.totalCantado;
+  const tiradaAtaque = cantado !== undefined
+    ? sinDado(cantado - atacante.habilidadAtaque)
+    : tirarD100({ habilidad: atacante.habilidadAtaque, suerte: atacante.suerte, reglamento }, azar);
+  const defensaCantada = defensor.totalCantado;
+  const tiradaDefensa = defensaCantada !== undefined
+    ? sinDado(defensaCantada - defensor.habilidadDefensa)
+    : tirarD100({ habilidad: defensor.habilidadDefensa, suerte: defensor.suerte, reglamento }, azar);
 
-  const totalAtaque = atacante.habilidadAtaque + tiradaAtaque.total;
-  const totalDefensa = defensor.habilidadDefensa + tiradaDefensa.total;
+  // Quien canta su defensa ya ha restado lo que le toque por defenderse más de una vez.
+  const penalizadorDefensa = defensaCantada !== undefined
+    ? 0
+    : reglamento.aplicar('defensaAdicional', { numero: defensor.numeroDefensa ?? 1 });
+  const totalAtaque =
+    cantado ?? atacante.habilidadAtaque + (atacante.modificador ?? 0) + tiradaAtaque.total;
+  const totalDefensa =
+    defensaCantada ??
+    defensor.habilidadDefensa + (defensor.modificador ?? 0) + penalizadorDefensa + tiradaDefensa.total;
   const resultado = totalAtaque - totalDefensa;
 
   const TA = defensor.TA[atacante.tipoDano] ?? 0;
   const absorcion = reglamento.aplicar('absorcion', { TA });
 
-  if (resultado <= 0) {
+  const sinDano = {
+    tiradaAtaque, tiradaDefensa, totalAtaque, totalDefensa, penalizadorDefensa, resultado,
+    impacta: false, absorcion, margen: 0, porcentajeDano: 0, danoInfligido: 0, critico: false,
+  };
+
+  // Una pifia al atacar falla sin mirar la defensa, y su nivel es lo que aprovecha el otro.
+  if (tiradaAtaque.pifia) {
+    const bonoContraataque = tiradaAtaque.nivelPifia;
     return {
-      tiradaAtaque, tiradaDefensa, totalAtaque, totalDefensa, resultado,
-      impacta: false,
+      ...sinDano,
       contraataque: true,
-      absorcion, margen: 0, porcentajeDano: 0, danoInfligido: 0, critico: false,
-      descripcion: `${defensor.nombre} se defiende y consigue contraataque (Acción Respuesta).`,
+      bonoContraataque,
+      descripcion:
+        `${atacante.nombre} pifia y falla sin remedio. ${defensor.nombre} puede contraatacar` +
+        (bonoContraataque > 0 ? ` con +${bonoContraataque}` : '') +
+        (bonoContraataque > 80 ? '. Una pifia de más de 80 tiene consecuencias: las decide el máster.' : '.'),
+    };
+  }
+
+  if (resultado < 0) {
+    const bonoContraataque = reglamento.aplicar('bonoContraataque', { diferencia: -resultado });
+    return {
+      ...sinDano,
+      contraataque: true,
+      bonoContraataque,
+      descripcion:
+        `${defensor.nombre} se defiende y puede contraatacar` +
+        (bonoContraataque > 0 ? ` con +${bonoContraataque} al ataque.` : '.'),
+    };
+  }
+
+  // El manual pide un resultado negativo para contraatacar: con cero no gana nadie.
+  if (resultado === 0) {
+    return {
+      ...sinDano,
+      contraataque: false,
+      bonoContraataque: 0,
+      descripcion: `Empate: ni daño para ${defensor.nombre} ni contraataque.`,
     };
   }
 
@@ -532,10 +663,14 @@ export function resolverAsalto(
 
   const umbral = reglamento.aplicar(
     'umbralCritico',
-    { pvActuales: defensor.pvActuales, pvMaximos: defensor.pvActuales },
+    { pvActuales: defensor.pvActuales, pvMaximos: defensor.pvMaximos ?? defensor.pvActuales },
     Number.POSITIVE_INFINITY,
   );
   const critico = danoInfligido > 0 && danoInfligido >= umbral;
+  const detalleCritico = critico
+    ? resolverCritico(
+        { dano: danoInfligido, bono: atacante.bonoCritico, RF: defensor.RF }, reglamento, azar)
+    : undefined;
 
   let descripcion: string;
   if (porcentajeDano === 0) {
@@ -543,14 +678,15 @@ export function resolverAsalto(
   } else {
     descripcion =
       `Impacta: ${porcentajeDano} % de ${atacante.dano} = ${danoInfligido} PV` +
-      (critico ? '. ¡CRÍTICO!' : '.');
+      (detalleCritico ? `. ¡CRÍTICO de nivel ${detalleCritico.nivel}! ${detalleCritico.efecto}` : '.');
   }
 
   return {
-    tiradaAtaque, tiradaDefensa, totalAtaque, totalDefensa, resultado,
+    tiradaAtaque, tiradaDefensa, totalAtaque, totalDefensa, penalizadorDefensa, resultado,
     impacta: true,
     contraataque: false,
-    absorcion, margen, porcentajeDano, danoInfligido, critico,
+    bonoContraataque: 0,
+    absorcion, margen, porcentajeDano, danoInfligido, critico, detalleCritico,
     descripcion,
   };
 }

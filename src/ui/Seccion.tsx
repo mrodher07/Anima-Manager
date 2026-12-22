@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /**
  * «1 elegido», «3 elegidos», «ninguno». El plural se hace bien porque estos resúmenes se
@@ -12,14 +12,13 @@ export function cuenta(n: number, singular: string, plural: string, vacio = 'nin
 /**
  * La explicación de una sección, plegada.
  *
- * Los textos de este editor están bien escritos y hacen falta —Anima tiene reglas que no
- * se adivinan—, pero se leen **una vez**. Puestos delante de los controles, a partir de la
- * segunda visita son diez líneas que hay que saltarse cada vez para llegar a lo que vienes
- * a hacer. Aquí ocupan una línea hasta que alguien pregunta.
+ * Los textos de este editor hacen falta —Anima tiene reglas que no se adivinan—, pero se leen
+ * **una vez**. Puestos delante de los controles, a partir de la segunda visita son diez líneas
+ * que hay que saltarse. Aquí ocupan una línea hasta que alguien pregunta.
  */
 export function Ayuda({ children }: { children: ReactNode }) {
   return (
-    <details className="ayuda-plegable">
+    <details className="ayuda">
       <summary>Cómo funciona</summary>
       <div>{children}</div>
     </details>
@@ -27,20 +26,11 @@ export function Ayuda({ children }: { children: ReactNode }) {
 }
 
 /**
- * Un panel que se puede plegar.
- *
- * Nace de un problema concreto: al crear un personaje nuevo, la pestaña «Poderes» pintaba
- * cinco paneles seguidos —Teorema, Sheele, Metamagia, Conjuros, Psíquicos— cada uno con su
- * párrafo de explicación, y había que recorrer más de tres mil píxeles aunque el personaje
- * no tuviera ni una gota de magia. Lo mismo en Ventajas, en Equipo y en Ki.
- *
- * La solución es la de siempre y no hace falta inventar nada: `<details>` y `<summary>`,
- * que el navegador ya sabe abrir, cerrar y leer en voz alta. Sin estado de React, sin
- * animaciones, sin recordar nada entre visitas.
+ * Una sección que se puede plegar, con un resumen que se lee sin abrirla.
  *
  * La regla para decidir qué se abre: **está abierto lo que el personaje usa**. Un mago ve
- * sus conjuros desplegados; alguien que no lanza magia ve una línea que dice «sin conjuros»
- * y sigue bajando. Nada se esconde —todo está a un toque— pero deja de estorbar.
+ * sus conjuros desplegados; alguien que no lanza magia ve una línea que dice «ninguno» y sigue
+ * bajando. Nada se esconde —todo está a un toque— pero deja de estorbar.
  */
 export function Seccion({
   titulo,
@@ -52,15 +42,19 @@ export function Seccion({
   titulo: ReactNode;
   /** Lo que se lee sin abrir: «3 conjuros», «sin armadura». */
   resumen?: ReactNode;
+  /** Cómo empieza. Después manda quien la abre y la cierra. */
   abierta?: boolean;
   /** La explicación larga. Va plegada, detrás de «Cómo funciona». */
   ayuda?: ReactNode;
   children: ReactNode;
 }) {
+  // Se decide una vez. Con `open={abierta}` a secas, quitar la última desventaja cerraba la
+  // sección de golpe mientras se estaba eligiendo otra.
+  const [inicial] = useState(abierta);
   return (
-    <details className="panel plegable" open={abierta}>
+    <details className="panel plegable" open={inicial}>
       <summary>
-        <span className="titulo">{titulo}</span>
+        <h2>{titulo}</h2>
         {resumen !== undefined && <span className="resumen">{resumen}</span>}
       </summary>
       {ayuda && <Ayuda>{ayuda}</Ayuda>}

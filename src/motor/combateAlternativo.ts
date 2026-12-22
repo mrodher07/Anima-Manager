@@ -71,7 +71,7 @@ export function topeRecomendado(habilidadMedia: number): { segundos: number; avi
  */
 export const NEUTRALIZAN_LA_DURACION =
   'Si un personaje es apresado o queda paralizado, el asalto siguiente vuelve a durar tres ' +
-  'segundos y sigue así hasta que se resuelva la situación. El Director puede acortar un ' +
+  'segundos y sigue así hasta que se resuelva la situación. El máster puede acortar un ' +
   'turno siempre que la escena lo pida.';
 
 // ─────────────────────── Combate de Masas ───────────────────────

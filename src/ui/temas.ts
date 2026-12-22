@@ -1,18 +1,18 @@
+import type { NombreIcono } from './Icono';
+
 /**
  * Temas visuales.
  *
- * Cada tema es un bloque de variables CSS en `estilos.css` bajo
- * `:root[data-tema='<id>']`. Aquí sólo vive el catálogo: qué temas hay, cómo se llaman y
- * en qué orden se ofrecen. Añadir uno nuevo es escribir su bloque de variables y una
- * entrada en esta lista.
+ * Cada tema es un bloque de variables CSS en `estilos/temas.css`, bajo `[data-tema='<id>']`.
+ * Aquí sólo vive el catálogo: qué temas hay, cómo se llaman y en qué orden se ofrecen. Añadir
+ * uno es escribir su bloque de variables y una entrada en esta lista.
  */
 
 export interface Tema {
   id: string;
   nombre: string;
   descripcion: string;
-  /** Emoji o símbolo para el selector. */
-  icono: string;
+  icono: NombreIcono;
   /** Le dice al navegador si los controles nativos van en claro u oscuro. */
   esquema: 'dark' | 'light';
 }
@@ -21,29 +21,29 @@ export const TEMAS: readonly Tema[] = [
   {
     id: 'oscuro',
     nombre: 'Oscuro',
-    descripcion: 'Fantasía oscura: violeta arcano y oro viejo. El de casa.',
-    icono: '☾',
+    descripcion: 'Tinta azul y hueso, como el icono.',
+    icono: 'luna',
     esquema: 'dark',
   },
   {
     id: 'claro',
     nombre: 'Claro',
-    descripcion: 'Pergamino claro, para jugar a plena luz.',
-    icono: '☀',
+    descripcion: 'Papel gris, para jugar a plena luz sin que deslumbre.',
+    icono: 'sol',
     esquema: 'light',
   },
   {
     id: 'steampunk',
     nombre: 'Steampunk',
-    descripcion: 'Latón, cobre y cardenillo sobre cuero oscuro.',
-    icono: '⚙',
+    descripcion: 'Chapa esmaltada en verde de máquina y letras de latón.',
+    icono: 'engranaje',
     esquema: 'dark',
   },
   {
     id: 'medieval',
     nombre: 'Medieval',
-    descripcion: 'Pergamino, tinta ferrogálica y capitulares en bermellón.',
-    icono: '⚔',
+    descripcion: 'Pergamino, tinta y rúbricas en rojo minio.',
+    icono: 'pluma',
     esquema: 'light',
   },
 ];
@@ -74,9 +74,12 @@ export function temaDe(id: string): Tema {
   return TEMAS.find((t) => t.id === id) ?? TEMAS[0];
 }
 
-/** Aplica el tema al documento. */
+/** Aplica el tema al documento, y a la barra del navegador en el móvil. */
 export function aplicarTema(id: string): void {
   const tema = temaDe(id);
-  document.documentElement.dataset.tema = tema.id;
-  document.documentElement.style.colorScheme = tema.esquema;
+  const raiz = document.documentElement;
+  raiz.dataset.tema = tema.id;
+  raiz.style.colorScheme = tema.esquema;
+  const fondo = getComputedStyle(raiz).getPropertyValue('--fondo').trim();
+  if (fondo) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fondo);
 }

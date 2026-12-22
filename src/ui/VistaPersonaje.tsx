@@ -1,142 +1,129 @@
-import { useState } from 'react';
-import type { Catalogo } from '../datos/paquetes';
-import { nivelTotalDe, type DatosCalculo, type Personaje } from '../motor/personaje';
-import type { Reglamento } from '../motor/reglamento';
+import { useMemo } from 'react';
+import type { Combate } from '../almacen/almacen';
 import type { SistemaCombate } from '../motor/combateAlternativo';
+import { calcular, nivelTotalDe, type Personaje } from '../motor/personaje';
+import { Anillo } from './Anillo';
+import { BandejaEditor } from './BandejaEditor';
+import { BandejaPersonaje } from './Bandeja';
+import { CombatePersonaje } from './CombatePersonaje';
+import { Lanzar } from './Dados';
 import { EditorPersonaje } from './EditorPersonaje';
+import { useDatosCalculo, type Contexto } from './estado';
+import { turnoDe, useMesaPersonaje } from './mesaPersonaje';
+import { Pestanas } from './Pestanas';
+import { ir } from './ruta';
 import { VistaFicha } from './VistaFicha';
-import { VistaMesa } from './VistaMesa';
-import { Imagen } from './Imagen';
+import { describirPersonaje } from './VistaPersonajes';
+import { enLinea } from './texto';
 
-type Vista = 'ficha' | 'editor' | 'mesa';
-
-const VISTAS: { id: Vista; texto: string }[] = [
+const VISTAS = [
   { id: 'ficha', texto: 'Ficha' },
-  { id: 'editor', texto: 'Editar' },
-  { id: 'mesa', texto: 'Mesa' },
-];
+  { id: 'combate', texto: 'Combate' },
+  { id: 'editar', texto: 'Editar' },
+] as const;
 
-interface Props {
+interface Props extends Contexto {
   personaje: Personaje;
-  datos: DatosCalculo | null;
-  catalogo: Catalogo;
-  reglamento: Reglamento;
+  /** `combate`, `editar` o nada, que es la ficha. Va en la dirección. */
+  vista?: string;
+  /** La pestaña del editor. */
+  pestana?: string;
   campanaId: string | null;
+  /** El combate en marcha en su mesa. */
+  combate: Combate | null;
   sistemaCombate: SistemaCombate;
-  /** Qué herramientas usa la mesa. Sin campaña activa, ninguna: no hay combate que seguir. */
-  conCombate: boolean;
   conMapa: boolean;
-  onCambiar: (p: Personaje) => void;
-  onCerrar: () => void;
   /** Las campañas a las que puede pertenecer la ficha. */
-  campanas?: { id: string; nombre: string; mia: boolean }[];
+  campanas: { id: string; nombre: string; mia: boolean }[];
+  onCambiar: (p: Personaje) => void;
 }
 
 /**
- * Un personaje abierto, con sus tres vistas dentro.
- *
- * Antes «Ficha», «Editar» y «Mesa» eran pestañas de la barra de arriba, al lado de
- * «Bestiario» o «Campañas», y aparecían y desaparecían según si había una ficha abierta.
- * Eso mezclaba dos cosas distintas: **dónde estás en la aplicación** y **qué haces con el
- * personaje que tienes delante**. Y una barra que cambia de contenido según el estado
- * obliga a mirarla cada vez en lugar de aprendérsela.
- *
- * Ahora abrir un personaje es entrar en él: la barra de arriba no se mueve, y aquí dentro
- * están sus tres vistas, con su nombre y un camino de vuelta.
+ * Un personaje abierto: su hoja a la izquierda y, a la derecha, la bandeja con lo que cambia
+ * durante la partida.
  */
 export function VistaPersonaje({
   personaje,
-  datos,
+  vista: pedida,
+  pestana,
   catalogo,
   reglamento,
   campanaId,
+  combate,
   sistemaCombate,
-  conCombate,
   conMapa,
+  campanas,
   onCambiar,
-  onCerrar,
-  campanas = [],
 }: Props) {
-  const [vista, setVista] = useState<Vista>('ficha');
+  const vista = VISTAS.find((v) => v.id === pedida)?.id ?? 'ficha';
+  const datos = useDatosCalculo(catalogo, personaje);
+  // Una sola vez para todo lo que hay en pantalla. Es lo más caro que hace la aplicación, y
+  // se repetía al pulsar cualquier botón.
+  const ficha = useMemo(
+    () => (datos ? calcular(personaje, datos, reglamento) : null),
+    [personaje, datos, reglamento],
+  );
+  const mesa = useMesaPersonaje({ personaje, ficha, reglamento, campanaId, combate, onCambiar });
 
-  // Sólo las categorías que tienen nombre: una ficha recién creada las trae en blanco, y
-  // sin este filtro la línea salía como «1 · Nivel 1», con un número suelto sin explicar.
-  const categorias = personaje.categorias
-    .filter((c) => c.nivel > 0 && c.categoria)
-    .map((c) => `${c.categoria} ${c.nivel}`)
-    .join(' / ');
-  const contexto = [personaje.raza, categorias, `Nivel ${nivelTotalDe(personaje)}`]
-    .filter(Boolean)
-    .join(' · ');
+  const nombre = personaje.nombre || 'Sin nombre';
+  const vida = mesa.recursos.find((r) => r.clave === 'pvActuales');
+  const contexto = enLinea(`${describirPersonaje(personaje)}, nivel\u00a0${nivelTotalDe(personaje)}`, personaje.jugador);
 
   return (
-    <>
-      <nav className="migas">
-        <button className="volver" onClick={onCerrar}>
-          Personajes
-        </button>
-        <span aria-hidden="true">›</span>
-        <strong>{personaje.nombre || 'Sin nombre'}</strong>
-      </nav>
+    <Lanzar.Provider value={ficha ? mesa.lanzar : null}>
+      <div className="con-bandeja">
+        <div className="pagina">
+          <header className="cabecera-personaje">
+            <Anillo
+              nombre={nombre}
+              imagenId={personaje.retratoId}
+              parte={vida && vida.maximo > 0 ? vida.actual / vida.maximo : undefined}
+            />
+            <div className="quien">
+              <h1>{nombre}</h1>
+              <p>{contexto}</p>
+            </div>
+            <Pestanas
+              etiqueta="Partes del personaje"
+              pestanas={VISTAS}
+              actual={vista}
+              onElegir={(id) => ir(['personajes', personaje.id, id === 'ficha' ? null : id])}
+            />
+          </header>
 
-      <div className="cabecera-ficha">
-        {personaje.retratoId && (
-          <Imagen
-            id={personaje.retratoId}
-            alt={`Retrato de ${personaje.nombre}`}
-            className="retrato-mini"
-          />
-        )}
-        <div>
-          <h1 style={{ marginBottom: 2 }}>{personaje.nombre || 'Sin nombre'}</h1>
-          <p style={{ color: 'var(--texto-tenue)', margin: 0 }}>{contexto}</p>
-        </div>
-      </div>
-
-      <nav className="pestanas">
-        {VISTAS.map((v) => (
-          <button
-            key={v.id}
-            onClick={() => setVista(v.id)}
-            aria-current={vista === v.id ? 'page' : undefined}
-          >
-            {v.texto}
-          </button>
-        ))}
-      </nav>
-
-      {!datos ? (
-        <p style={{ color: 'var(--texto-tenue)' }}>Cargando el catálogo…</p>
-      ) : (
-        <>
-          {vista === 'ficha' && (
-            <VistaFicha personaje={personaje} datos={datos} reglamento={reglamento} />
-          )}
-          {vista === 'editor' && (
+          {!datos || !ficha ? (
+            <p className="debil">Abriendo la ficha…</p>
+          ) : vista === 'editar' ? (
             <EditorPersonaje
               personaje={personaje}
               datos={datos}
+              ficha={ficha}
               catalogo={catalogo}
-              reglamento={reglamento}
               onCambiar={onCambiar}
               campanas={campanas}
+              pestana={pestana}
             />
-          )}
-          {vista === 'mesa' && (
-            <VistaMesa
+          ) : vista === 'combate' ? (
+            <CombatePersonaje
               personaje={personaje}
-              datos={datos}
+              ficha={ficha}
               catalogo={catalogo}
               reglamento={reglamento}
+              mesa={mesa}
+              combate={combate}
               campanaId={campanaId}
               sistemaCombate={sistemaCombate}
-              conCombate={conCombate}
               conMapa={conMapa}
-              onCambiar={onCambiar}
             />
+          ) : (
+            <VistaFicha personaje={personaje} datos={datos} ficha={ficha} catalogo={catalogo} mesa={mesa} />
           )}
-        </>
-      )}
-    </>
+        </div>
+
+        {ficha && (vista === 'editar'
+          ? <BandejaEditor personaje={personaje} ficha={ficha} />
+          : <BandejaPersonaje mesa={mesa} turno={turnoDe(ficha)} />)}
+      </div>
+    </Lanzar.Provider>
   );
 }

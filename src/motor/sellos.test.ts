@@ -17,6 +17,7 @@ import {
   mantenimiento,
   resumirSellos,
   type Ejecucion,
+  nivelDeInvocador,
 } from './sellos';
 
 describe('los cinco Sellos', () => {
@@ -163,6 +164,19 @@ describe('Control de Invocación', () => {
       gnosisInvocador: 40,
     });
     expect(r.avisos).toEqual([]);
+  });
+});
+
+describe('Sellos magistrales', () => {
+  it('cuenta como de dos niveles más, y sólo para el Control', () => {
+    expect(nivelDeInvocador(3, [])).toBe(3);
+    expect(nivelDeInvocador(3, ['Sellos magistrales'])).toBe(5);
+    // Una criatura de nivel 5 le viene sola a quien la tendría a dos niveles.
+    const control = controlDeInvocacion({
+      nivelInvocador: nivelDeInvocador(3, ['Sellos magistrales']),
+      nivelCriatura: 5,
+    });
+    expect(control.automatica).toBe(true);
   });
 });
 

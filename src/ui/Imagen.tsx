@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
-import { obtenerImagen } from '../almacen/imagenes';
+import { useEffect, useRef } from 'react';
+import { Icono } from './Icono';
+import { useImagen } from './imagenes';
 
-/**
- * Muestra una imagen guardada en IndexedDB.
- * Crea una URL de objeto y la revoca al desmontar para no filtrar memoria.
- */
+/** Una imagen de las guardadas, por su identificador. Si es de otro de la mesa, de la nube. */
 export function Imagen({
   id,
   alt,
@@ -16,59 +14,50 @@ export function Imagen({
   className?: string;
   onClick?: () => void;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [fallo, setFallo] = useState(false);
-
-  useEffect(() => {
-    if (!id) { setUrl(null); return; }
-    let vigente = true;
-    let creada: string | null = null;
-
-    obtenerImagen(id)
-      .then((img) => {
-        if (!vigente) return;
-        if (!img) { setFallo(true); return; }
-        creada = URL.createObjectURL(img.datos);
-        setUrl(creada);
-      })
-      .catch(() => vigente && setFallo(true));
-
-    return () => {
-      vigente = false;
-      if (creada) URL.revokeObjectURL(creada);
-    };
-  }, [id]);
-
+  const imagen = useImagen(id);
   if (!id) return null;
-  if (fallo) {
-    return <div className={`imagen-fallo ${className ?? ''}`} title="La imagen ya no está guardada">?</div>;
+  if (imagen === undefined) return <span className={`imagen-cargando ${className ?? ''}`} />;
+  if (imagen === null) {
+    return (
+      <span className={`imagen-fallo ${className ?? ''}`} title="La imagen ya no está guardada">
+        <Icono nombre="galeria" />
+      </span>
+    );
   }
-  if (!url) return <div className={`imagen-cargando ${className ?? ''}`} />;
-
   return (
     <img
-      src={url}
+      src={imagen.url}
+      width={imagen.anchura || undefined}
+      height={imagen.altura || undefined}
       alt={alt}
       className={className}
-      loading="lazy"
       onClick={onClick}
-      style={onClick ? { cursor: 'zoom-in' } : undefined}
     />
   );
 }
 
 /** Visor a pantalla completa, para mirar un mapa con detalle. */
 export function VisorImagen({ id, alt, onCerrar }: { id: string; alt: string; onCerrar: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const alPulsar = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar();
-    window.addEventListener('keydown', alPulsar);
-    return () => window.removeEventListener('keydown', alPulsar);
-  }, [onCerrar]);
-
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  }, []);
   return (
-    <div className="visor" role="dialog" aria-modal="true" aria-label={alt} onClick={onCerrar}>
-      <button className="accion visor-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
+    <dialog
+      ref={ref}
+      className="visor"
+      aria-label={alt}
+      onClick={onCerrar}
+      onCancel={(e) => {
+        e.preventDefault();
+        onCerrar();
+      }}
+    >
+      <button className="accion solo-icono visor-cerrar" onClick={onCerrar} aria-label="Cerrar">
+        <Icono nombre="cerrar" />
+      </button>
       <Imagen id={id} alt={alt} className="visor-imagen" />
-    </div>
+      <p>{alt}</p>
+    </dialog>
   );
 }

@@ -10,7 +10,7 @@
 import { direccionVuelta } from '../escritorio/escritorio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { cliente, hayNube } from './supabase';
+import { cliente, esDeRed, hayNube } from './supabase';
 import { sincronizar, subirRegistros, resumir, type Resultado } from './sincronizacion';
 import { alCambiar } from '../almacen/cambios';
 import type { Tienda } from '../almacen/bd';
@@ -23,6 +23,7 @@ import {
   versionesDondeJuego,
 } from './mesa';
 import type { Campana } from '../almacen/almacen';
+import { guardarMesas, mesasGuardadas } from './mesasGuardadas';
 
 export type EstadoCuenta = 'sin-configurar' | 'comprobando' | 'fuera' | 'dentro';
 
@@ -40,6 +41,8 @@ export interface Usuario {
  * volver la conexión y al volver a la pestaña, que es cuando de verdad suele hacer falta.
  */
 const CADA = 3 * 60 * 1000;
+/** Y cuando no ha habido conexión. No todos los aparatos avisan de que ha vuelto. */
+const CADA_SIN_RED = 20 * 1000;
 
 /**
  * Cada cuánto se mira si el máster ha tocado alguna de mis campañas.
@@ -64,13 +67,20 @@ export interface Cuenta {
   /**
    * Campañas en las que juego sin ser el máster. Son de **sólo lectura** y no entran en el
    * almacén local: si entraran, la siguiente sincronización intentaría subirlas y el
-   * servidor la rechazaría, porque no son mías.
+   * servidor la rechazaría, porque no son mías. Hay una copia de lectura aparte, para que
+   * sigan estando sin conexión: `mesasGuardadas`.
    */
   campanasAjenas: Campana[];
   registrar: (correo: string, clave: string) => Promise<void>;
   entrar: (correo: string, clave: string) => Promise<void>;
   salir: () => Promise<void>;
   recuperar: (correo: string) => Promise<void>;
+  /** Se ha entrado con el enlace del correo de recuperación: toca poner una contraseña nueva. */
+  recuperando: boolean;
+  /** Cambia la contraseña de la cuenta con la que se ha entrado. Devuelve el fallo, si lo hay. */
+  cambiarClave: (nueva: string) => Promise<string | null>;
+  /** Se sale de poner la contraseña nueva sin cambiarla. */
+  dejarRecuperacion: () => void;
   sincronizarAhora: () => Promise<void>;
   ponerNombre: (nombre: string) => Promise<void>;
   /** Guarda una preferencia en la nube para que viaje entre dispositivos. */
@@ -99,6 +109,7 @@ export function useCuenta(
   const [sincronizando, setSincronizando] = useState(false);
   const [ultima, setUltima] = useState<Resultado | null>(null);
   const [campanasAjenas, setCampanasAjenas] = useState<Campana[]>([]);
+  const [recuperando, setRecuperando] = useState(false);
   // Para compararlas desde el reloj sin rehacerlo cada vez que cambian.
   const campanasAjenasRef = useRef<Campana[]>([]);
   campanasAjenasRef.current = campanasAjenas;
@@ -117,23 +128,39 @@ export function useCuenta(
    */
   const otraVez = useRef(false);
 
-  const deSesion = (sesion: Session | null): Usuario | null =>
-    sesion?.user ? { id: sesion.user.id, correo: sesion.user.email ?? '' } : null;
+  /*
+   * Quién ha entrado. Si es quien ya estaba, no cambia: el cliente avisa de la sesión cada vez
+   * que se vuelve a la pestaña, y con un objeto nuevo se volvía a pedir todo desde el principio.
+   */
+  const ponerSesion = (sesion: Session | null) => {
+    const u = sesion?.user ? { id: sesion.user.id, correo: sesion.user.email ?? '' } : null;
+    setUsuario((antes) => (antes?.id === u?.id && antes?.correo === u?.correo ? antes : u));
+    setEstado(u ? 'dentro' : 'fuera');
+  };
+
+  const usuarioId = usuario?.id;
+  // De entrada, las mesas como estaban la última vez: con red se cambian enseguida por las
+  // buenas, y sin ella son las que hay.
+  useEffect(() => {
+    setCampanasAjenas(usuarioId ? mesasGuardadas(usuarioId) : []);
+  }, [usuarioId]);
+
+  const ponerMesas = useCallback((mesas: Campana[]) => {
+    setCampanasAjenas(mesas);
+    if (usuarioId) guardarMesas(usuarioId, mesas);
+  }, [usuarioId]);
 
   useEffect(() => {
     const supa = cliente();
     if (!supa) return;
 
-    void supa.auth.getSession().then(({ data }) => {
-      const u = deSesion(data.session);
-      setUsuario(u);
-      setEstado(u ? 'dentro' : 'fuera');
-    });
+    void supa.auth.getSession().then(({ data }) => ponerSesion(data.session));
 
-    const { data } = supa.auth.onAuthStateChange((_evento, sesion) => {
-      const u = deSesion(sesion);
-      setUsuario(u);
-      setEstado(u ? 'dentro' : 'fuera');
+    const { data } = supa.auth.onAuthStateChange((evento, sesion) => {
+      // El enlace del correo entra en la cuenta y nada más: si no se pide aquí la contraseña
+      // nueva, quien la ha perdido sigue sin saber la suya y a la próxima está igual.
+      if (evento === 'PASSWORD_RECOVERY') setRecuperando(true);
+      ponerSesion(sesion);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -153,9 +180,10 @@ export function useCuenta(
 
       // Las campañas donde juego sin ser el máster se refrescan aquí y no se guardan: son
       // de otro y no se pueden editar, pero llevan las reglas caseras con las que hay que
-      // calcular mi ficha.
-      const { campanas } = await campanasDondeJuego(supa, usuario.id);
-      setCampanasAjenas(campanas);
+      // calcular mi ficha. Si no se ha podido preguntar, se queda lo que había: «no contesta»
+      // no es lo mismo que «no juegas en ninguna».
+      const { campanas, error } = await campanasDondeJuego(supa, usuario.id);
+      if (!error) ponerMesas(campanas);
     } catch (e) {
       // No debería llegar aquí —`sincronizar` no lanza— pero un fallo de sincronización
       // nunca puede tumbar la aplicación: lo importante ya está guardado en local.
@@ -169,7 +197,7 @@ export function useCuenta(
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuario]);
+  }, [usuario, ponerMesas]);
 
   // El perfil y las preferencias se piden una vez al entrar, no en cada sincronización:
   // cambian de higos a brevas y no merecen dos consultas cada tres minutos.
@@ -251,11 +279,11 @@ export function useCuenta(
         conocidas.some((c) => versiones.get(c.id) !== c.actualizadoEn);
       if (!cambia) return;
       const { campanas, error } = await campanasDondeJuego(supa, usuario.id);
-      if (vigente && !error) setCampanasAjenas(campanas);
+      if (vigente && !error) ponerMesas(campanas);
     };
     const reloj = setInterval(() => void mirar(), CADA_CAMPANAS);
     return () => { vigente = false; clearInterval(reloj); };
-  }, [estado, usuario]);
+  }, [estado, usuario, ponerMesas]);
 
   // Al entrar, cada tanto, al volver la conexión y al volver a la pestaña.
   useEffect(() => {
@@ -277,6 +305,13 @@ export function useCuenta(
       document.removeEventListener('visibilitychange', alVolverALaPestana);
     };
   }, [estado, usuario, sincronizarAhora]);
+
+  const sinRed = estado === 'dentro' && Boolean(ultima?.sinRed);
+  useEffect(() => {
+    if (!sinRed) return;
+    const reloj = setInterval(() => void sincronizarAhora(), CADA_SIN_RED);
+    return () => clearInterval(reloj);
+  }, [sinRed, sincronizarAhora]);
 
   const registrar = useCallback(async (correo: string, clave: string) => {
     const supa = cliente();
@@ -309,12 +344,13 @@ export function useCuenta(
     if (!supa) return;
     await supa.auth.signOut();
     setUltima(null);
-    setCampanasAjenas([]);
+    // Las mesas son de quien se va, y el aparato puede ser de otro.
+    ponerMesas([]);
     setNombre('');
     // Lo que hay en este dispositivo **se queda**. Salir de la cuenta no es borrar tus
     // fichas: la aplicación vuelve a ser lo que era antes de registrarse.
     setMensaje('Has salido. Tus fichas siguen guardadas en este dispositivo.');
-  }, []);
+  }, [ponerMesas]);
 
   const recuperar = useCallback(async (correo: string) => {
     const supa = cliente();
@@ -328,6 +364,18 @@ export function useCuenta(
         : `Si hay una cuenta con ${correo}, le llegará un correo para cambiar la contraseña.`,
     );
   }, []);
+
+  const cambiarClave = useCallback(async (nueva: string): Promise<string | null> => {
+    const supa = cliente();
+    if (!supa) return 'No hay nube configurada.';
+    const { error } = await supa.auth.updateUser({ password: nueva });
+    if (error) return traducir(error.message);
+    setRecuperando(false);
+    setMensaje('Contraseña cambiada.');
+    return null;
+  }, []);
+
+  const dejarRecuperacion = useCallback(() => setRecuperando(false), []);
 
   const ponerNombre = useCallback(
     async (nuevo: string) => {
@@ -367,6 +415,9 @@ export function useCuenta(
     entrar,
     salir,
     recuperar,
+    recuperando,
+    cambiarClave,
+    dejarRecuperacion,
     sincronizarAhora,
     ponerNombre,
     guardarPreferencia,
@@ -391,13 +442,19 @@ export function traducir(mensaje: string): string {
     const minimo = /at least (\d+)/.exec(m)?.[1] ?? '6';
     return `La contraseña tiene que tener al menos ${minimo} caracteres.`;
   }
+  if (m.includes('should be different from the old password')) {
+    return 'Es la misma contraseña que ya tenías. Pon otra.';
+  }
+  if (m.includes('session') && (m.includes('missing') || m.includes('expired'))) {
+    return 'El enlace ha caducado. Pide otro correo para cambiar la contraseña.';
+  }
   if (m.includes('unable to validate email') || m.includes('invalid email')) {
     return 'Ese correo no parece válido.';
   }
   if (m.includes('rate limit') || m.includes('too many requests')) {
     return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
   }
-  if (m.includes('failed to fetch') || m.includes('networkerror')) {
+  if (esDeRed(m)) {
     return 'No se ha podido contactar con el servidor. ¿Hay conexión?';
   }
   return mensaje;

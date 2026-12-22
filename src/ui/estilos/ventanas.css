@@ -1,0 +1,276 @@
+/* Lo que flota por encima de la página: menús, diálogos, recados y el visor de imágenes. */
+
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu-lista {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 40;
+  min-width: 15rem;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2rem));
+  max-height: min(28rem, 70dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0.35rem;
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  box-shadow: var(--sombra);
+  animation: asomar 0.12s ease-out;
+}
+
+.menu-lista.derecha {
+  left: auto;
+  right: 0;
+}
+
+.menu-lista button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: var(--radio);
+  background: none;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.menu-lista button > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-lista button > .ico {
+  color: var(--texto-debil);
+}
+
+.menu-lista small {
+  display: block;
+  color: var(--texto-tenue);
+}
+
+.menu-lista button:hover:not(:disabled),
+.menu-lista button:focus-visible {
+  background: var(--acento);
+  color: var(--sobre-acento);
+  outline: none;
+}
+
+.menu-lista button:is(:hover, :focus-visible):not(:disabled) :is(small, .ico) {
+  color: inherit;
+}
+
+.menu-lista button.peligro,
+.menu-lista button.peligro > .ico {
+  color: var(--vida);
+}
+
+.menu-lista button.peligro:is(:hover, :focus-visible) {
+  background: var(--vida);
+  color: var(--fondo);
+}
+
+.menu-lista button:disabled {
+  color: var(--texto-debil);
+}
+
+.menu-lista hr {
+  margin: 0.35rem 0.7rem;
+  border: 0;
+  border-top: 1px solid var(--borde);
+}
+
+@keyframes asomar {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3rem);
+  }
+}
+
+/* ── Diálogos ───────────────────────────────────────────────────────────── */
+
+.dialogo {
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  overflow: visible;
+}
+
+.dialogo.ancho {
+  width: min(48rem, calc(100vw - 2rem));
+}
+
+.dialogo::backdrop,
+.visor::backdrop {
+  background: var(--velo, #040a12c9);
+}
+
+.dialogo-hoja {
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 1.3rem 1.5rem 1.5rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+  box-shadow: var(--sombra);
+}
+
+.dialogo[open] > .dialogo-hoja {
+  animation: subir 0.16s ease-out;
+}
+
+.dialogo-hoja > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dialogo-hoja > header .accion {
+  margin: -0.4rem -0.6rem 0 0;
+}
+
+.dialogo-hoja > .acciones,
+.dialogo-hoja > form > .acciones:last-child {
+  margin-top: 1.4rem;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+
+/* ── Recados ────────────────────────────────────────────────────────────── */
+
+.recados {
+  position: fixed;
+  z-index: 60;
+  bottom: 1.2rem;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.recado {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.3rem 0.4rem 0.3rem 1rem;
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  box-shadow: var(--sombra);
+  pointer-events: auto;
+  animation: subir 0.18s ease-out;
+}
+
+.recado > span {
+  flex: 1;
+  padding-block: 0.35rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.recado.error > .ico {
+  color: var(--vida);
+}
+
+.recado > .accion:not(.solo-icono) {
+  color: var(--titulo);
+  font-weight: var(--peso-fuerte);
+}
+
+/* ── Imágenes ───────────────────────────────────────────────────────────── */
+
+.visor {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 1rem;
+  border: 0;
+  background: none;
+  color: var(--texto);
+}
+
+.visor[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  place-items: center;
+}
+
+.visor-imagen {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.visor > p {
+  padding: 0.3rem 0.9rem;
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+}
+
+.visor-cerrar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: var(--panel-alto);
+}
+
+.imagen-cargando,
+.imagen-fallo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--fondo-2);
+  color: var(--texto-debil);
+}
+
+/* ── Móvil ──────────────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  /* Por encima del asa de la bandeja, que es donde está el pulgar. */
+  .recados {
+    bottom: calc(var(--bajo) + 4.4rem);
+  }
+}
+
+@media (max-width: 44rem) {
+  /* Una ventana en el móvil sale desde abajo: los botones quedan a mano. */
+  .dialogo,
+  .dialogo.ancho {
+    width: 100vw;
+    margin: auto 0 0;
+  }
+
+  .dialogo-hoja {
+    padding: 1.1rem 1rem calc(1.2rem + env(safe-area-inset-bottom));
+  }
+
+  .dialogo-hoja .acciones .accion {
+    flex: 1 1 auto;
+  }
+}

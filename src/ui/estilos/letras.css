@@ -1,0 +1,57 @@
+/*
+ * Las letras van dentro de la aplicación, no en el servidor de nadie: así se ven igual en
+ * todos los aparatos, funcionan sin conexión y la política de contenido del escritorio las
+ * deja pasar. El navegador sólo descarga las del tema puesto.
+ *
+ * Todas son libres (SIL Open Font License 1.1).
+ */
+
+/* Eczar: los nombres y las cifras del tema de casa. */
+@font-face {
+  font-family: 'Eczar';
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('@fontsource-variable/eczar/files/eczar-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Alegreya Sans: el texto. Se usan el 500 y el 800; el 400 se queda fino sobre fondo oscuro. */
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2') format('woff2');
+}
+
+/* Besley y Libre Franklin: la placa de fábrica y el catálogo del tema steampunk. */
+@font-face {
+  font-family: 'Besley';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Libre Franklin';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Grenze Gotisch y Alegreya: la rúbrica y el texto del códice. */
+@font-face {
+  font-family: 'Grenze Gotisch';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/grenze-gotisch/files/grenze-gotisch-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2') format('woff2');
+}

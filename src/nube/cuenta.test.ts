@@ -32,7 +32,17 @@ describe('traducir', () => {
   });
 
   it('reconoce un fallo de red', () => {
-    expect(traducir('TypeError: Failed to fetch')).toContain('¿Hay conexión?');
+    // Chrome, Firefox y Safari, por ese orden.
+    for (const queja of [
+      'TypeError: Failed to fetch',
+      'NetworkError when attempting to fetch resource.',
+      'Load failed',
+    ]) expect(traducir(queja)).toContain('¿Hay conexión?');
+  });
+
+  it('explica los fallos al poner una contraseña nueva', () => {
+    expect(traducir('New password should be different from the old password.')).toContain('la misma contraseña');
+    expect(traducir('Auth session missing!')).toContain('El enlace ha caducado');
   });
 
   it('deja pasar lo que no sabe traducir en vez de tragárselo', () => {

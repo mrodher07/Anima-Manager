@@ -5,6 +5,7 @@ import {
   calcularTecnica,
   disenoVacio,
   leerCaracteristicas,
+  leerCoste,
   puedeCrearNivel,
   repartoPorDefecto,
   resumirCoste,
@@ -13,6 +14,7 @@ import {
 } from './tecnicas';
 import opcionesJson from '../../data/reglas/efectosTecnica.json';
 import fichasJson from '../../data/reglas/tiposEfectoTecnica.json';
+import compendioJson from '../../data/reglas/tecnicasCompendio.json';
 import type { EfectoTecnica, TipoEfectoTecnica } from '../datos/tipos';
 
 const catalogo: CatalogoTecnicas = {
@@ -25,6 +27,20 @@ const opcion = (ref: string) => catalogo.opciones.find((o) => o.referencia === r
 function diseno(cambios: Partial<DisenoTecnica>): DisenoTecnica {
   return { ...disenoVacio('Prueba'), ...cambios };
 }
+
+describe('leer lo que cuesta una Técnica del compendio', () => {
+  it('suma el Ki de cada característica y, entre paréntesis, el de mantenerla', () => {
+    expect(leerCoste('AGI 4 DES 4 POD 2')).toEqual({ ki: 10, mantenimiento: 0 });
+    expect(leerCoste('AGI 10 (2) DES 10 (2) POD 10 (2) CON 10 (2)')).toEqual({ ki: 40, mantenimiento: 8 });
+    expect(leerCoste('AGI 3 (1) CON 3 (1) POD 3')).toEqual({ ki: 9, mantenimiento: 2 });
+  });
+
+  it('entiende las 159 del catálogo', () => {
+    for (const t of compendioJson as { tecnica: string; coste: string }[]) {
+      expect(leerCoste(t.coste).ki, `${t.tecnica}: ${t.coste}`).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe('leer las características de un efecto', () => {
   it('separa la principal de las opcionales con su recargo', () => {
