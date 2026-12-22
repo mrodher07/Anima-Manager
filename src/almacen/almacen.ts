@@ -115,6 +115,8 @@ export interface Tirada {
    */
   combateId?: string;
   iniciativa?: number;
+  /** Para qué asalto es la iniciativa: en Anima se vuelve a tirar en cada uno. */
+  asalto?: number;
   /** A qué casilla se ha movido, cuando un jugador mueve su ficha en el mapa. */
   movimiento?: { x: number; y: number };
 }

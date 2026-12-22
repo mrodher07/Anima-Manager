@@ -5,7 +5,13 @@ import {
   type ResultadoAsalto,
   type TipoDano,
 } from '../motor/combate';
-import { tirarD100, type Tirada } from '../motor/dados';
+import {
+  describirTirada,
+  dificultadAlcanzada,
+  tirarD100,
+  tirarIniciativa as tirarDadoDeIniciativa,
+} from '../motor/dados';
+import { asaltoDeIniciativa } from '../motor/combatePorTurnos';
 import {
   consecuenciaFracaso,
   controlDeInvocacion,
@@ -36,13 +42,6 @@ interface Props {
   conCombate: boolean;
   conMapa: boolean;
   onCambiar: (p: Personaje) => void;
-}
-
-function describeTirada(t: Tirada): string {
-  const dados = t.dados.join(' + ');
-  if (t.pifia) return `${dados} → pifia (−${t.nivelPifia}) = ${t.total}`;
-  if (t.abierta) return `${dados} → abierta = ${t.total}`;
-  return `${t.total}`;
 }
 
 export function VistaMesa({
@@ -88,7 +87,12 @@ export function VistaMesa({
     texto: string,
     detalle: string,
     critico = false,
-    extra?: { combateId?: string; iniciativa?: number; movimiento?: { x: number; y: number } },
+    extra?: {
+      combateId?: string;
+      iniciativa?: number;
+      asalto?: number;
+      movimiento?: { x: number; y: number };
+    },
   ) => {
     void guardarTirada({
       personajeId: personaje.id,
@@ -132,6 +136,7 @@ export function VistaMesa({
     });
 
   const arma = ficha.combate.armas[armaElegida];
+  const suerte = { pifia: ficha.efectos.pifia };
 
   /*
    * La iniciativa la tira el jugador desde su propia pantalla, como tiraría su dado.
@@ -144,14 +149,18 @@ export function VistaMesa({
     // Con el combate en marcha manda el turno con el que te apuntaron: el máster pudo
     // ajustarlo, y tirar sobre otro número dejaría dos verdades distintas.
     const base = miSitioEnCombate?.turnoBase ?? arma?.turno ?? ficha.combate.turnoSinArma;
-    const t = tirarD100(base);
+    const t = tirarDadoDeIniciativa({ suerte, reglamento });
     const total = base + t.total;
     anotar(
       `Iniciativa: ${total}`,
-      `${base} de turno + ${describeTirada(t)}`,
+      `${base} de turno + ${describirTirada(t)}`,
       false,
       combateEnCurso && miSitioEnCombate
-        ? { combateId: combateEnCurso.id, iniciativa: total }
+        ? {
+            combateId: combateEnCurso.id,
+            iniciativa: total,
+            asalto: asaltoDeIniciativa(combateEnCurso),
+          }
         : undefined,
     );
   };
@@ -178,19 +187,12 @@ export function VistaMesa({
       esPacto,
     );
 
-    if (control.automatica) {
-      anotar(
-        `Invocación automática (criatura de nivel ${nivelCriatura})`,
-        'Las criaturas de nivel igual o inferior vienen solas, salvo Pifia.',
-      );
-      return;
-    }
-
-    const t = tirarD100(0);
-    const margen = t.total - control.objetivo;
+    // Las de nivel igual o inferior vienen solas, **salvo pifia**: también hay que tirar.
+    const t = tirarD100({ suerte, reglamento });
+    const margen = control.automatica && !t.pifia ? 0 : t.total - control.objetivo;
     const exito = margen >= 0 && !t.pifia;
     const detalle =
-      `${describeTirada(t)} contra ${control.objetivo}` +
+      `${describirTirada(t)} contra ${control.automatica ? 'pifia: viene sola' : control.objetivo}` +
       (control.bonoRefuerzo > 0
         ? ` (dificultad ${control.dificultad} − ${control.bonoRefuerzo} de refuerzo)`
         : '') +
@@ -202,10 +204,9 @@ export function VistaMesa({
         detalle,
       );
     } else {
-      const nivelFracaso = t.pifia ? Math.min(margen, -21) : margen;
       anotar(
-        `Invocación fallida por ${Math.abs(nivelFracaso)}`,
-        `${detalle}. ${consecuenciaFracaso(nivelFracaso).efecto}`,
+        `Invocación fallida por ${Math.abs(margen)}`,
+        `${detalle}. ${consecuenciaFracaso(margen).efecto}`,
         true,
       );
     }
@@ -219,13 +220,14 @@ export function VistaMesa({
     const tipoDano = (arma.criticos[0] as TipoDano) ?? 'CON';
     const pv = enemigo ? enemigo.pvActuales ?? enemigo.puntosVida : pvEnemigo;
     const r: ResultadoAsalto = resolverAsalto(
-      { nombre: personaje.nombre, habilidadAtaque: arma.ataque, dano: arma.dano, tipoDano },
+      { nombre: personaje.nombre, habilidadAtaque: arma.ataque, dano: arma.dano, tipoDano, suerte },
       {
         nombre: enemigo?.nombre ?? 'Enemigo',
         habilidadDefensa: enemigo ? enemigo.defensa : defensa,
         tipoDefensa: enemigo?.tipoDefensa ?? 'Parada',
         TA,
         pvActuales: pv,
+        pvMaximos: enemigo?.puntosVida,
       },
       reglamento,
     );
@@ -243,16 +245,22 @@ export function VistaMesa({
       : `${nombreEnemigo}: ${r.descripcion}`;
     anotar(
       titulo,
-      `Ataque ${arma.ataque} + ${describeTirada(r.tiradaAtaque)} = ${r.totalAtaque} · ` +
-        `Defensa ${defensaUsada} + ${describeTirada(r.tiradaDefensa)} = ${r.totalDefensa} · ` +
+      `Ataque ${arma.ataque} + ${describirTirada(r.tiradaAtaque)} = ${r.totalAtaque} · ` +
+        `Defensa ${defensaUsada} + ${describirTirada(r.tiradaDefensa)} = ${r.totalDefensa} · ` +
         `Resultado ${r.resultado} − absorción ${r.absorcion} = margen ${r.margen}`,
       r.critico,
     );
   };
 
   const tirarSecundaria = (nombre: string, valor: number) => {
-    const t = tirarD100(valor);
-    anotar(`${nombre}: ${valor + t.total}`, `${valor} + ${describeTirada(t)}`);
+    const t = tirarD100({ habilidad: valor, suerte, reglamento });
+    const total = valor + t.total;
+    const llega = dificultadAlcanzada(total);
+    anotar(
+      `${nombre}: ${total}`,
+      `${valor} + ${describirTirada(t)}` +
+        (t.pifia ? '' : llega ? ` · llega a ${llega.nombre} (${llega.valor})` : ' · no llega ni a Rutinaria'),
+    );
   };
 
   // Para el aviso del tope recomendado del Combate Dramático: la media de lo que este

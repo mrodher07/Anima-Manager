@@ -479,8 +479,12 @@ fácil es criticarlo.
 
 ### Cansancio
 
-Cada punto de Cansancio gastado **baja un nivel** el resultado de un dado (uso voluntario
-antes de tirar). Con Cansancio 0 el personaje sufre **−120 a la acción**.
+Cada punto de Cansancio gastado antes de tirar da **+15** a una acción física, con un máximo
+de dos por asalto; en un control de característica lo que hace es **bajar un punto** el
+resultado del dado. Con Cansancio 0 el personaje sufre **−120 a la acción**.
+
+> Cómo se tira, los contraataques, los críticos y la iniciativa están en
+> [`REGLAS-DE-MESA.md`](REGLAS-DE-MESA.md).
 
 ---
 
@@ -675,8 +679,8 @@ del libro en busca de referencias a `Tablas!G###` dentro del rango de la tabla d
 
 **109 ventajas** tienen efecto mecánico detectable en la hoja. Están implementadas en
 `src/motor/efectos.ts` las que se pueden automatizar sin ambigüedad; el resto llevan una
-**nota** que aparece en la ficha como recordatorio (por ejemplo, Endeble: «recibe crítico
-con sólo un tercio de sus PV»).
+**nota** que aparece en la ficha como recordatorio (por ejemplo, Al límite: «con un cuarto de
+los PV o menos, +20 a toda acción»).
 
 Las que no tienen efecto registrado siguen pudiendo elegirse, y la ficha **avisa** de que
 esas hay que aplicarlas a mano.

@@ -70,6 +70,8 @@ export type Efecto =
    */
   | { tipo: 'regeneracionZeonGrados'; valor: number }
   | { tipo: 'regeneracionZeonFactor'; factor: number }
+  /** Mueve el rango de pifia de todas las tiradas: Buena suerte −1, Mala suerte +2. */
+  | { tipo: 'pifia'; valor: number }
   /** Efecto real pero no automatizable: se muestra como recordatorio. */
   | { tipo: 'nota'; texto: string };
 
@@ -323,8 +325,20 @@ export const EFECTOS: Record<string, Efecto[]> = {
   'Vulnerable a la magia': [{ tipo: 'resistenciaFactor', res: 'RM', factor: 0.5 }],
 
   // ── Efectos reales que decide la mesa en el momento ──
-  Endeble: [{ tipo: 'nota', texto: 'Recibe crítico con sólo un tercio de sus PV, no la mitad.' }],
-  'Al límite': [{ tipo: 'nota', texto: 'Recibe crítico con sólo un cuarto de sus PV.' }],
+  // Principal!AY5: el −30 lo aplica el cálculo, que es quien sabe los PV que quedan.
+  Endeble: [{ tipo: 'nota', texto: 'Con menos de un tercio de los PV, −30 a toda acción. Ya se aplica sola.' }],
+  // Pantalla del Director. La hoja no la implementa, así que se recuerda y la suma la mesa.
+  'Al límite': [
+    { tipo: 'nota', texto: 'Con un cuarto de los PV o menos y en peligro de verdad, +20 a toda acción. Súmalo como modificador al tirar.' },
+  ],
+  'Buena suerte': [
+    { tipo: 'pifia', valor: -1 },
+    { tipo: 'nota', texto: 'Pifia un punto menos: con 1 y 2, y con maestría sólo con 1. Ya se aplica en las tiradas.' },
+  ],
+  'Mala suerte': [
+    { tipo: 'pifia', valor: 2 },
+    { tipo: 'nota', texto: 'Pifia dos puntos más: hasta el 5, y con maestría hasta el 4. Ya se aplica en las tiradas.' },
+  ],
   'Vulnerable al dolor': [{ tipo: 'nota', texto: 'Penalizador por Dolor doblado.' }],
   Exhausto: [
     { tipo: 'cansancio', valor: -1 },
@@ -418,6 +432,8 @@ export interface EfectosAplicados {
   nivelMagiaPorNivel: number;
   regeneracionZeonGrados: number;
   regeneracionZeonFactor: number;
+  /** Lo que mueven las ventajas el rango de pifia. */
+  pifia: number;
   /** Ventajas de una habilidad elegida a las que todavía no se les ha dicho cuál. */
   sinHabilidad: string[];
   /** Recordatorios de lo que la aplicación no automatiza. */
@@ -464,6 +480,7 @@ export function acumularEfectos(
     nivelMagiaPorNivel: 0,
     regeneracionZeonGrados: 0,
     regeneracionZeonFactor: 1,
+    pifia: 0,
     sinHabilidad: [],
     notas: [],
     sinEfecto: [],
@@ -525,6 +542,7 @@ export function acumularEfectos(
         case 'nivelMagiaPorNivel': out.nivelMagiaPorNivel += e.valor; break;
         case 'regeneracionZeonGrados': out.regeneracionZeonGrados += e.valor; break;
         case 'regeneracionZeonFactor': out.regeneracionZeonFactor *= e.factor; break;
+        case 'pifia': out.pifia += e.valor; break;
         case 'nota': out.notas.push({ origen: nombre, texto: e.texto }); break;
       }
     }

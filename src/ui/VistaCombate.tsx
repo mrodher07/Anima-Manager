@@ -3,15 +3,20 @@ import { almacen, type Combate, type Enemigo } from '../almacen/almacen';
 import { cliente } from '../nube/supabase';
 import { combateDeCampana, fichasDeCampana, tiradasDeCampana } from '../nube/sincronizacion';
 import {
+  aQuienSorprende,
   actuando,
+  asaltoDeIniciativa,
   combateVacio,
   conParticipante,
   conTirada,
   empezar,
   enJuego,
+  esElUltimo,
   orden,
   siguiente,
   terminar,
+  tirandoIniciativa,
+  tocaTirar,
   ultimaIniciativaPorPersonaje,
   ultimoMovimientoPorPersonaje,
   type Participante,
@@ -19,7 +24,7 @@ import {
 import { calcular, cargarDatosCalculo, type Personaje } from '../motor/personaje';
 import type { Catalogo } from '../datos/paquetes';
 import type { Reglamento } from '../motor/reglamento';
-import { tirarD100 } from '../motor/dados';
+import { describirTirada, tirarIniciativa, type Tirada as Dados } from '../motor/dados';
 import { Seccion, cuenta as contar } from './Seccion';
 import { MapaBatalla } from './MapaBatalla';
 import { useColeccion } from './estado';
@@ -224,7 +229,7 @@ export function useCombateActivo(campanaId: string | null): Combate | null {
  * Devuelve, por personaje, la **última** que haya tirado: si alguien repite la tirada
  * porque se equivocó, manda la de después.
  */
-function useIniciativasTiradas(campanaId: string | null, combateId: string | null) {
+function useIniciativasTiradas(campanaId: string | null, combateId: string | null, asalto: number) {
   const [porPersonaje, setPorPersonaje] = useState<Map<string, number>>(new Map());
   const [movimientos, setMovimientos] = useState<Map<string, { x: number; y: number }>>(new Map());
 
@@ -243,7 +248,7 @@ function useIniciativasTiradas(campanaId: string | null, combateId: string | nul
         todas = [...locales, ...tiradas];
       }
       if (!vigente) return;
-      setPorPersonaje(ultimaIniciativaPorPersonaje(todas, combateId));
+      setPorPersonaje(ultimaIniciativaPorPersonaje(todas, combateId, asalto));
       setMovimientos(ultimoMovimientoPorPersonaje(todas, combateId));
       reloj = setTimeout(() => void mirar(), CADA_EN_COMBATE);
     };
@@ -259,7 +264,7 @@ function useIniciativasTiradas(campanaId: string | null, combateId: string | nul
       clearTimeout(reloj);
       document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [campanaId, combateId]);
+  }, [campanaId, combateId, asalto]);
 
   return { iniciativas: porPersonaje, movimientos };
 }
@@ -360,9 +365,14 @@ export function PanelIniciativa({
          */
         <p className="quien-va" role="status">
           {miSitio < 0 ? (
-            'Se está montando un combate y no estás en él.'
+            combate.estado === 'preparando'
+              ? 'Se está montando un combate y no estás en él.'
+              : `Empieza el asalto ${combate.asalto} y no estás en él.`
           ) : yo?.iniciativa === undefined ? (
-            <strong>Tira tu iniciativa, abajo en Recursos.</strong>
+            <strong>
+              {combate.asalto > 1 ? `Asalto ${combate.asalto}: vuelve a tirar` : 'Tira'} tu iniciativa,
+              abajo en Recursos.
+            </strong>
           ) : (
             <>
               Tu iniciativa: <strong>{yo.iniciativa}</strong> · esperando a los demás.
@@ -490,6 +500,7 @@ export function VistaCombate({
             onBorrar={() => void borrar(c.id)}
             onAnotar={onAnotar}
             cosasPropias={cosasPropias}
+            reglamento={reglamento}
           />
         </Seccion>
       ))}
@@ -509,9 +520,11 @@ function Encuentro({
   onBorrar,
   onAnotar,
   cosasPropias,
+  reglamento,
 }: {
   combate: Combate;
   campanaId: string;
+  reglamento: Reglamento;
   /** Si la mesa usa el campo de batalla. */
   conMapa: boolean;
   cosasPropias: CosaMapa[];
@@ -544,6 +557,10 @@ function Encuentro({
     [personajes, campanaId],
   );
   const leToca = actuando(combate);
+  const tirando = tirandoIniciativa(combate);
+  const margenSorpresa = reglamento.aplicar('margenSorpresa', {});
+  const volverATirar = (asalto: number) =>
+    tocaTirar(reglamento.aplicar('asaltosPorIniciativa', { asalto }), asalto);
   /*
    * Elegir quién entra no se cierra al empezar.
    *
@@ -563,7 +580,11 @@ function Encuentro({
    * escribió a mano— no se pisa. Recoger por sorpresa un número sobre uno que ya estaba
    * puesto sería cambiarle el orden a la mesa sin que nadie lo haya pedido.
    */
-  const { iniciativas: tiradasDeJugadores, movimientos } = useIniciativasTiradas(campanaId, combate.id);
+  const { iniciativas: tiradasDeJugadores, movimientos } = useIniciativasTiradas(
+    campanaId,
+    combate.id,
+    asaltoDeIniciativa(combate),
+  );
   useEffect(() => {
     const pendientes = combate.participantes.filter(
       (p) => p.tipo === 'personaje' && p.iniciativa === undefined && tiradasDeJugadores.has(p.refId),
@@ -689,10 +710,7 @@ function Encuentro({
       actualizadoEn: new Date().toISOString(),
     });
 
-  const desglose = (p: Participante, t: ReturnType<typeof tirarD100>) =>
-    `${p.turnoBase} de turno + ${t.dados.join(' + ')}` +
-    (t.abierta ? ' (abierta)' : '') +
-    (t.pifia ? ` − ${t.nivelPifia} de pifia` : '');
+  const desglose = (p: Participante, t: Dados) => `${p.turnoBase} de turno + ${describirTirada(t)}`;
 
   /**
    * Tira por unos cuantos y lo apunta en el registro de la partida.
@@ -704,7 +722,7 @@ function Encuentro({
     let c = combate;
     for (const p of quienes) {
       if (p.iniciativa !== undefined) continue;
-      const t = tirarD100(p.turnoBase);
+      const t = tirarIniciativa({ reglamento });
       c = conTirada(c, p.id, t.total);
       onAnotar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, desglose(p, t));
     }
@@ -713,7 +731,7 @@ function Encuentro({
 
   /** Uno suelto, y este sí repite: se pulsa a propósito, sobre esa fila. */
   const retirar = (p: Participante) => {
-    const t = tirarD100(p.turnoBase);
+    const t = tirarIniciativa({ reglamento });
     onAnotar(`Iniciativa de ${p.nombre}: ${p.turnoBase + t.total}`, desglose(p, t));
     onCambiar(conTirada(combate, p.id, t.total));
   };
@@ -872,6 +890,15 @@ function Encuentro({
                     {leToca?.id === p.id && <span className="marca-turno" aria-label="Le toca">▶</span>}
                     {p.nombre}
                     <span className="de-donde">{p.tipo === 'enemigo' ? ' · bestiario' : ''}</span>
+                    {(() => {
+                      const cogidos = p.activo ? aQuienSorprende(p, combate.participantes, margenSorpresa) : [];
+                      return cogidos.length > 0 ? (
+                        <span className="de-donde">
+                          <br />
+                          coge por sorpresa a {cogidos.map((x) => x.nombre).join(', ')} (−90 contra él)
+                        </span>
+                      ) : null;
+                    })()}
                   </td>
                   <td className="num">{p.turnoBase}</td>
                   <td className="num">
@@ -968,16 +995,21 @@ function Encuentro({
             Tirar por los {sinTirar.length} que faltan
           </button>
         )}
-        {combate.estado === 'preparando' && combate.participantes.length > 0 && (
+        {tirando && combate.participantes.length > 0 && (
           <button className="accion primaria" onClick={() => onCambiar(empezar(combate))}>
-            Empezar
+            {combate.estado === 'preparando' ? 'Empezar' : `Empezar el asalto ${combate.asalto}`}
           </button>
         )}
         {combate.estado === 'enCurso' && (
           <>
-            <button className="accion primaria" onClick={() => onCambiar(siguiente(combate))}>
-              Siguiente turno
-            </button>
+            {!tirando && (
+              <button
+                className="accion primaria"
+                onClick={() => onCambiar(siguiente(combate, volverATirar))}
+              >
+                {esElUltimo(combate) ? `Cerrar el asalto ${combate.asalto}` : 'Siguiente turno'}
+              </button>
+            )}
             <button className="accion" onClick={() => onCambiar(terminar(combate))}>
               Terminar
             </button>
