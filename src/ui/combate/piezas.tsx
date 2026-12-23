@@ -10,6 +10,7 @@ import { Segmentos } from '../Segmentos';
 import { nombreCorto, numero } from '../texto';
 import { A_MANO, type Asalto, type MedioAsalto } from './asalto';
 import { OpcionesDe, ORDINALES } from './Elegir';
+import type { rotulosDe } from './escenario';
 import type { Lectura, Total } from './lectura';
 import type { EstadoTurno } from './turno';
 
@@ -27,6 +28,20 @@ export function Nombre({ de }: { de: string }) {
       <span className="largo">{de}</span>
       <span className="corto" aria-hidden="true">{corto}</span>
     </span>
+  );
+}
+
+/** De quién es el turno y en qué combate estamos. */
+export function DeQuien({ titulo, detalle, asalto, nombre }: ReturnType<typeof rotulosDe>) {
+  return (
+    <div className="de-quien" role="status">
+      <h1 className={titulo.length > 14 ? 'largo' : undefined}>{titulo}</h1>
+      <p>
+        {detalle && <strong>{detalle}. </strong>}
+        {asalto && <span className="asalto">{asalto}<span className="donde">. </span></span>}
+        <span className="donde">{nombre}</span>
+      </p>
+    </div>
   );
 }
 

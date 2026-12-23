@@ -59,10 +59,6 @@ export function estadoDelTurno(combate: Combate, personajeId: string): EstadoTur
   return { ...comun, titulo: `Has sacado ${numero(yo?.iniciativa ?? 0)}`, detalle: 'Faltan los demás' };
 }
 
-/** «Asalto 2. Emboscada en el puente». Antes del primero, sólo el nombre. */
-export const lugarDelCombate = (combate: Combate): string =>
-  combate.asalto > 0 ? `Asalto ${combate.asalto}. ${combate.nombre}` : combate.nombre;
-
 /** Cómo se dice corto lo lejos que está algo: «10 m», o en casillas si no se sabe cuánto miden. */
 export function trecho(casillas: number, metrosPorCasilla?: number): string {
   if (!metrosPorCasilla || metrosPorCasilla <= 0) return `${casillas} ${casillas === 1 ? 'casilla' : 'casillas'}`;

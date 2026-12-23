@@ -501,6 +501,12 @@ function Desarrollo({ personaje, ficha }: { personaje: Personaje; ficha: FichaCa
   );
 }
 
+interface Bloque {
+  id: string;
+  titulo: string;
+  contenido: ReactNode;
+}
+
 const TEXTOS: [keyof Personaje['trasfondo'], string][] = [
   ['apariencia', 'Apariencia'],
   ['personalidad', 'Personalidad'],
@@ -539,7 +545,7 @@ export function VistaFicha(props: Props) {
   const textos = TEXTOS.filter(([k]) => personaje.trasfondo[k]?.trim());
   const hayTextos = textos.length > 0 || Boolean(personaje.notas?.trim());
 
-  const bloques: { id: string; titulo: string; contenido: ReactNode }[] = [
+  const bloques: Bloque[] = [
     { id: 'combate', titulo: 'Combate', contenido: <Combate personaje={personaje} ficha={ficha} /> },
     { id: 'armadura', titulo: 'Armadura', contenido: <Armadura personaje={personaje} ficha={ficha} /> },
     {
@@ -589,6 +595,13 @@ export function VistaFicha(props: Props) {
       : []),
   ];
 
+  const panel = (b: Bloque) => (
+    <section key={b.id} className={`panel de-${b.id}`} id={`ficha-${b.id}`}>
+      <h2>{b.titulo}</h2>
+      {b.contenido}
+    </section>
+  );
+
   const sinDesarrollar = [!magia && 'magia', !psiquica && 'psíquica', !ki && 'Ki'].filter(Boolean) as string[];
 
   return (
@@ -628,12 +641,10 @@ export function VistaFicha(props: Props) {
         </section>
       )}
 
-      {bloques.map((b) => (
-        <section key={b.id} className="panel" id={`ficha-${b.id}`}>
-          <h2>{b.titulo}</h2>
-          {b.contenido}
-        </section>
-      ))}
+      {/* La armadura y las resistencias son cortas y se miran a la vez: van una al lado de la otra. */}
+      {panel(bloques[0])}
+      <div className="pareja">{bloques.slice(1, 3).map(panel)}</div>
+      {bloques.slice(3).map(panel)}
 
       {sinDesarrollar.length > 0 && (
         <Seccion titulo="Sin desarrollar" resumen={sinDesarrollar.join(', ')} abierta={false}>

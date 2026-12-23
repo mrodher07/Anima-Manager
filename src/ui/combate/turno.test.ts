@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Combate, Participante } from '../../motor/combatePorTurnos';
-import { casillasHasta, enemigoMasCerca, estadoDelTurno, lugarDelCombate, trecho } from './turno';
+import { casillasHasta, enemigoMasCerca, estadoDelTurno, trecho } from './turno';
 
 const quien = (id: string, iniciativa: number | undefined, extra: Partial<Participante> = {}): Participante => ({
   id, tipo: 'enemigo', refId: id, nombre: id, turnoBase: 50, activo: true, iniciativa, ...extra,
@@ -49,10 +49,5 @@ describe('a cuánto está el otro', () => {
     expect(casillasHasta(c, yo, c.participantes[2])).toBeUndefined();
     expect(casillasHasta(c, yo, c.participantes[0])).toBe(5);
     expect(enemigoMasCerca(c, yo)?.id).toBe('Sabueso');
-  });
-
-  it('dónde es', () => {
-    expect(lugarDelCombate(combate())).toBe('Asalto 2. Emboscada');
-    expect(lugarDelCombate(combate({ asalto: 0 }))).toBe('Emboscada');
   });
 });

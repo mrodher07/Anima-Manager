@@ -3,6 +3,7 @@ import type { Catalogo } from '../datos/paquetes';
 import type { DatosCalculo, FichaCalculada, Personaje } from '../motor/personaje';
 import { EscenaCampo } from './escena/EscenaCampo';
 import { MandoFicha } from './Mando';
+import { useAltos } from './medir';
 import { turnoDe, type MesaPersonaje } from './mesaPersonaje';
 import { VistaFicha } from './VistaFicha';
 
@@ -22,8 +23,9 @@ export function FichaPersonaje({ personaje, nombre, contexto, datos, ficha, cata
   mesa: MesaPersonaje;
   pestanas: ReactNode;
 }) {
+  const caja = useAltos<HTMLDivElement>({ '--alto-mando': '.mando' }, Boolean(ficha));
   return (
-    <div className="juego vista-ficha">
+    <div ref={caja} className="juego vista-ficha">
       <EscenaCampo retratoId={personaje.retratoId} nombre={nombre} />
       <header className="portada">
         <h1 className={nombre.length > 14 ? 'largo' : undefined}>{nombre}</h1>

@@ -176,6 +176,8 @@
 .cosa,
 .peon {
   display: grid;
+  /* La fila mide lo que la casilla: si midiera lo que la imagen, un retrato de pie salía ovalado. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 0;
   border: 0;
@@ -528,13 +530,12 @@
 /*
  * En el combate de un personaje el mapa llena su hueco y se recorre arrastrando. El hueco lo da
  * cada estilo; `--aire-arriba` y `--aire-abajo`, lo que tapan las cosas que van encima, para que
- * ninguna casilla se quede debajo sin poder sacarla.
+ * ninguna casilla se quede debajo sin poder sacarla. Lo que mide una casilla lo pone la pantalla,
+ * según el hueco y lo lejos que estén los dos que se pelean.
  */
 .en-escena {
   --aire-arriba: 0px;
   --aire-abajo: 0px;
-  /* Lo mínimo que mide una casilla: por debajo, con el dedo no se acierta. */
-  --casilla: 2.9rem;
   position: relative;
   margin: 0;
   overflow: hidden;
@@ -555,10 +556,11 @@
 .en-escena > .marco-tablero {
   position: absolute;
   inset: 0;
+  display: flex;
+  padding: var(--aire-arriba) 0 var(--aire-abajo);
   overflow: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
-  container-type: size;
   cursor: grab;
 }
 
@@ -572,40 +574,16 @@
 
 .en-escena .tablero {
   left: 0;
-  width: max(100cqw, 100cqh * var(--columnas) / var(--filas), var(--columnas) * var(--casilla));
+  flex: none;
+  width: calc(var(--columnas) * var(--casilla, 4rem));
   max-width: none;
-  margin: 0;
+  /* Centrado si sobra sitio; si falta, empieza en la primera casilla. */
+  margin: auto;
   translate: none;
   background: none;
   box-shadow: none;
   overflow: visible;
   touch-action: pan-x pan-y;
-}
-
-/* El aire va dentro del tablero, por encima y por debajo: se recorre, pero no tiene casillas. */
-.en-escena .tablero::before,
-.en-escena .tablero::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 1px;
-}
-
-.en-escena .marco-tablero > .tablero {
-  margin-top: var(--aire-arriba);
-}
-
-.en-escena .tablero::after {
-  top: 100%;
-  height: var(--aire-abajo);
-}
-
-.en-escena.entero .tablero {
-  width: min(
-    100cqw - 1.4rem,
-    (100cqh - var(--aire-arriba) - var(--aire-abajo)) * var(--columnas) / var(--filas)
-  );
-  margin-inline: auto;
 }
 
 .en-escena > .ampliar {
@@ -632,6 +610,11 @@
 
 .peon.elegible {
   cursor: pointer;
+}
+
+/* De noche los bordes no se recortan con regla. */
+.en-escena .casilla.niebla {
+  box-shadow: 0 0 1.1rem 0.45rem #05060a;
 }
 
 /* A quién apunto: unas esquinas alrededor de su casilla. */

@@ -3,7 +3,7 @@ import type { Combate } from '../../motor/combatePorTurnos';
 import type { MesaPersonaje } from '../mesaPersonaje';
 import type { Asalto, Contendiente } from './asalto';
 import type { Lectura } from './lectura';
-import { lugarDelCombate, type EstadoTurno } from './turno';
+import type { EstadoTurno } from './turno';
 
 /** Lo que recibe la pantalla de combate de cada estilo. */
 export interface PropsEscenario {
@@ -27,9 +27,19 @@ export interface PropsEscenario {
 }
 
 /** Lo que se dice arriba: de quién es el turno y dónde estamos. */
-export function rotulosDe({ combate, turno }: Pick<PropsEscenario, 'combate' | 'turno'>) {
+export function rotulosDe({ combate, turno }: Pick<PropsEscenario, 'combate' | 'turno'>): {
+  titulo: string;
+  detalle?: string;
+  asalto?: string;
+  nombre: string;
+} {
   if (!combate || !turno) {
-    return { titulo: 'Sin combate en marcha', lugar: 'Puedes tirar igual: elige contra quién.' };
+    return { titulo: 'Sin combate en marcha', nombre: 'Puedes tirar igual: elige contra quién.' };
   }
-  return { titulo: turno.titulo, detalle: turno.detalle, lugar: lugarDelCombate(combate) };
+  return {
+    titulo: turno.titulo,
+    detalle: turno.detalle,
+    asalto: combate.asalto > 0 ? `Asalto ${combate.asalto}` : undefined,
+    nombre: combate.nombre,
+  };
 }

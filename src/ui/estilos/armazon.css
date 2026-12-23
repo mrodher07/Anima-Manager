@@ -121,6 +121,11 @@
   margin-left: -0.6em;
 }
 
+/* La bandera, sólo donde no cabe el nombre: en el combate, en el móvil. */
+.campana-activa > .ico:first-child {
+  display: none;
+}
+
 .campana-activa strong {
   overflow: hidden;
   text-overflow: ellipsis;

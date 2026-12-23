@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Cara } from '../escena/Retrato';
 import { Icono } from '../Icono';
 import { Cuaderno, Medidores, Situacion, loPuesto } from '../Mando';
+import { useAltos } from '../medir';
 import { Duelo } from './Duelo';
 import { rotulosDe, type PropsEscenario } from './escenario';
-import { Arma, BonoPuesto, Contra, Desenlace, Golpes, MasOpciones, Orden, PorDonde, resumenDe } from './piezas';
+import { Arma, BonoPuesto, Contra, DeQuien, Desenlace, Golpes, MasOpciones, Orden, PorDonde, resumenDe } from './piezas';
 
 /**
  * El combate en «Campo de batalla»: el mapa llena la pantalla y todo lo que se toca va en una
@@ -16,11 +17,11 @@ export function Campo({
   const [registro, setRegistro] = useState(false);
   /** En el móvil, por dónde llega y los modificadores están plegados hasta que hacen falta. */
   const [ajustes, setAjustes] = useState(false);
-  const { titulo, detalle, lugar } = rotulosDe({ combate, turno });
   const ataco = asalto.modo === 'atacar';
+  const caja = useAltos<HTMLElement>({ '--alto-cielo': '.cielo', '--alto-mando': '.mando' });
 
   return (
-    <section className={`escenario${turno?.esMiTurno ? ' mi-turno' : ''}`} aria-label={combate?.nombre ?? 'Combate'}>
+    <section ref={caja} className={`escenario${turno?.esMiTurno ? ' mi-turno' : ''}`} aria-label={combate?.nombre ?? 'Combate'}>
       <div className="suelo">
         {mapa ?? (
           <Duelo
@@ -33,10 +34,7 @@ export function Campo({
       </div>
 
       <header className="cielo">
-        <div className="de-quien" role="status">
-          <h1 className={titulo.length > 14 ? 'largo' : undefined}>{titulo}</h1>
-          <p>{detalle && <strong>{detalle}. </strong>}{lugar}</p>
-        </div>
+        <DeQuien {...rotulosDe({ combate, turno })} />
         {combate && (
           <Orden combate={combate} personajeId={personajeId} rivalId={asalto.rival.id} onElegir={asalto.elegirRival} />
         )}

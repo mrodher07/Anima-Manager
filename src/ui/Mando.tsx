@@ -117,7 +117,7 @@ export function Situacion({ mesa }: { mesa: MesaPersonaje }) {
 
 /** Lo que hay puesto para la próxima tirada, en una frase: «Modificador +10, Cansancio 1». */
 export const loPuesto = (mesa: MesaPersonaje): string =>
-  `Modificador ${conSigno(mesa.modificador)}${mesa.cansancio > 0 ? `, Cansancio ${mesa.cansancio}` : ''}`;
+  `Modificador\u00a0${conSigno(mesa.modificador)}${mesa.cansancio > 0 ? `, Cansancio\u00a0${mesa.cansancio}` : ''}`;
 
 /** El registro de la partida, en la hoja que cada estilo le tenga guardada. */
 export function Cuaderno({
@@ -165,7 +165,7 @@ export function MandoFicha({ mesa, turno, retrato }: {
         {retrato}
         <DadoGrande
           ultimo={mesa.ultimo}
-          vacio="Toca un número marcado y se tira. Lo que salga, sale aquí."
+          vacio={<>Toca un número marcado y se tira. <span className="de-mas">Lo que salga, sale aquí.</span></>}
         />
         <button
           type="button"

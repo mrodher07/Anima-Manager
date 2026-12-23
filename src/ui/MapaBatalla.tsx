@@ -62,6 +62,9 @@ interface Props {
 
 const enCasilla = (x: number, y: number) => ({ '--x': x, '--y': y }) as CSSProperties;
 
+/** Lo que mide como poco una casilla en el combate de un personaje. Más pequeña no se acierta. */
+const CASILLA_MINIMA = 26;
+
 const PASOS: Record<string, Casilla> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
@@ -345,37 +348,47 @@ export function MapaBatalla({
   const golpeado = escena?.golpe && enPie.find((p) => p.id === escena.golpe!.id);
 
   /*
-   * Lo que se mira es la pelea: el punto medio entre el rival y uno. Se vuelve a centrar cuando
+   * Lo que se mira es la pelea: el punto medio entre el rival y uno, con el mapa llenando la
+   * pantalla o, si no caben los dos, alejado lo justo para que quepan. Se vuelve a colocar cuando
    * cambian de casilla, cambia el rival o cambia el hueco, no en cada pintado: quien haya
    * arrastrado el mapa para ver otra cosa no lo quiere de vuelta a cada tirada.
    */
   const foco = pelea
     ? { x: (pelea.yo.x + pelea.rival.x + 1) / 2, y: (pelea.yo.y + pelea.rival.y + 1) / 2 }
     : { x: (yo?.x ?? columnas / 2 - 0.5) + 0.5, y: (yo?.y ?? filas / 2 - 0.5) + 0.5 };
-  const dondeFoco = `${foco.x},${foco.y},${columnas},${filas},${ampliado}`;
+  const separados = pelea
+    ? { x: Math.abs(pelea.yo.x - pelea.rival.x) + 2, y: Math.abs(pelea.yo.y - pelea.rival.y) + 2 }
+    : { x: 1, y: 1 };
+  const encuadre = [foco.x, foco.y, separados.x, separados.y, columnas, filas, ampliado].join();
   const centrado = useRef(false);
   useLayoutEffect(() => {
     const m = marco.current;
     const t = tablero.current;
     if (!escena || !m || !t || cogido) return;
-    const centrar = (suave: boolean) => {
-      const aire = getComputedStyle(m);
-      const arriba = parseFloat(aire.getPropertyValue('--aire-arriba')) || 0;
-      const abajo = parseFloat(aire.getPropertyValue('--aire-abajo')) || 0;
+    const colocar = (suave: boolean) => {
+      // Lo que tapan las cosas que van encima es el relleno del marco.
+      const { paddingTop, paddingBottom, fontSize } = getComputedStyle(m);
+      const arriba = parseFloat(paddingTop) || 0;
+      const libre = m.clientHeight - arriba - (parseFloat(paddingBottom) || 0);
+      const cubre = Math.max(m.clientWidth / columnas, m.clientHeight / filas);
+      const caben = Math.min(m.clientWidth / separados.x, libre / separados.y);
+      const lado = ampliado
+        ? Math.min((m.clientWidth - 16) / columnas, (libre - 16) / filas)
+        : Math.max(CASILLA_MINIMA, Math.min(cubre, caben, parseFloat(fontSize) * 8.5));
+      t.style.setProperty('--casilla', `${lado}px`);
       m.scrollTo({
-        left: t.offsetLeft + (foco.x / columnas) * t.offsetWidth - m.clientWidth / 2,
-        top: t.offsetTop + (foco.y / filas) * t.offsetHeight - (arriba + m.clientHeight - abajo) / 2,
+        left: t.offsetLeft + foco.x * lado - m.clientWidth / 2,
+        top: t.offsetTop + foco.y * lado - (arriba + libre / 2),
         behavior: suave ? 'smooth' : 'instant',
       });
     };
-    centrar(centrado.current);
+    colocar(centrado.current);
     centrado.current = true;
-    const ojo = new ResizeObserver(() => centrar(false));
+    const ojo = new ResizeObserver(() => colocar(false));
     ojo.observe(m);
-    ojo.observe(t);
     return () => ojo.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(escena), dondeFoco]);
+  }, [Boolean(escena), encuadre]);
 
   /** Con el ratón, el mapa se coge y se arrastra. Con el dedo ya lo hace el navegador. */
   const arrastrarMapa = (e: Puntero<HTMLDivElement>) => {
