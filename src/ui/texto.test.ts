@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conSigno, contiene, cuando, enLinea, numero, partirTirada } from './texto';
+import { conSigno, contiene, cuando, enLinea, nombreCorto, numero, partirTirada } from './texto';
 
 describe('números', () => {
   it('llevan su signo de verdad', () => {
@@ -43,4 +43,14 @@ describe('el registro', () => {
     expect(cuando(new Date(2026, 2, 9, 21, 14).toISOString(), ahora)).toBe('ayer 21:14');
     expect(cuando('mal', ahora)).toBe('');
   });
+});
+
+describe('cómo se llama a alguien donde no cabe entero', () => {
+  it.each([
+    ['Verena, la jefa', 'Verena'],
+    ['Nerea de Alberia', 'Nerea'],
+    ['Bandido 2', 'Bandido 2'],
+    ['La Dama Negra', 'La Dama'],
+    ['Meirmeister', 'Meirmeister'],
+  ])('%s → %s', (entero, corto) => expect(nombreCorto(entero)).toBe(corto));
 });

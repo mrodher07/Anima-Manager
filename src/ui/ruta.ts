@@ -28,6 +28,16 @@ export function montarRuta(partes: (string | null | undefined)[]): string {
   return `#/${partes.filter((p): p is string => Boolean(p)).map(encodeURIComponent).join('/')}`;
 }
 
+/** Las tres maneras de ver un personaje abierto. La ficha es la que sale si no se dice otra. */
+export const VISTAS = [
+  { id: 'ficha', texto: 'Ficha' },
+  { id: 'combate', texto: 'Combate' },
+  { id: 'editar', texto: 'Editar' },
+] as const;
+export type Vista = (typeof VISTAS)[number]['id'];
+export const vistaDe = (pedida: string | undefined): Vista =>
+  VISTAS.find((v) => v.id === pedida)?.id ?? 'ficha';
+
 const suscribir = (avisar: () => void) => {
   window.addEventListener('hashchange', avisar);
   return () => window.removeEventListener('hashchange', avisar);

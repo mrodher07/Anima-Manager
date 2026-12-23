@@ -13,11 +13,6 @@
   color: var(--titulo);
 }
 
-/* Sólo cuando la bandeja está recogida: véase el móvil, más abajo. */
-.tirar-aqui {
-  display: none;
-}
-
 /* Tu turno se tiene que ver desde el otro lado de la mesa. */
 .es-mi-turno > header {
   padding: 1rem 1.3rem 1.1rem;
@@ -380,11 +375,6 @@
 /* ── Móvil ──────────────────────────────────────────────────────────────── */
 
 @media (max-width: 68rem) {
-  .tirar-aqui {
-    display: inline-flex;
-    margin-top: 0.9rem;
-  }
-
   .mando-combate {
     top: 0;
   }

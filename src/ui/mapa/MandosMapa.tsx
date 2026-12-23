@@ -15,6 +15,7 @@ import { useDialogos } from '../Dialogos';
 import type { ImagenLista } from '../imagenes';
 import { CampoNumero, NumeroOpcional } from '../Numero';
 import { Segmentos } from '../Segmentos';
+import { ObjetoMapa } from './ObjetoMapa';
 
 /** Qué hace el dedo sobre el tablero. Sólo el máster tiene más de uno. */
 export type Modo = 'mover' | 'niebla' | 'marcar' | 'cosas';
@@ -203,7 +204,7 @@ export function MandosMapa({
                       onTamano({ ancho: Math.max(1, c.ancho || 1), alto: Math.max(1, c.alto || 1) });
                     }}
                   >
-                    {dibujo ? <img src={dibujo.url} alt="" draggable={false} /> : <span aria-hidden="true">{c.icono || '⬛'}</span>}
+                    {dibujo ? <img src={dibujo.url} alt="" draggable={false} /> : <ObjetoMapa icono={c.icono || undefined} />}
                     <small>{c.cosa}</small>
                   </button>
                 );
@@ -218,7 +219,7 @@ export function MandosMapa({
                 aria-pressed={!cosa.imagenId && !cosa.plantilla && cosa.nombre === c.nombre}
                 onClick={() => onCosa({ nombre: c.nombre, icono: c.icono })}
               >
-                <span aria-hidden="true">{c.icono}</span>
+                <ObjetoMapa icono={c.icono} />
                 <small>{c.nombre}</small>
               </button>
             ))}

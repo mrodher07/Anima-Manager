@@ -16,7 +16,8 @@ const LIMBO = Array.from({ length: 60 }, (_, i) => radio(i / 60, 54, 57)).join('
 /** La mitad de los PV, el tercio y el cuarto: donde una regla empieza a contar. */
 const UMBRALES = [1 / 4, 1 / 3, 1 / 2].map((p) => radio(p, 45, 51)).join('');
 
-const iniciales = (nombre: string) =>
+/** «Nerea de Alberia» → «NA». */
+export const iniciales = (nombre: string) =>
   nombre
     .replace(/[«»"()]/g, '')
     .split(/\s+/)

@@ -39,7 +39,13 @@ interface Props {
   catalogo: Catalogo;
   /** Con ella se tira y se gasta desde la ficha. Sin ella —la vista del máster— se lee. */
   mesa?: MesaPersonaje;
+  /** Si las características ya se enseñan en otro sitio de la pantalla. */
+  sinCaracteristicas?: boolean;
 }
+
+/** «Piezas, Capucha de Malla +5». */
+const piezasDe = (personaje: Personaje): string =>
+  personaje.equipo.armadura.map((a) => (a.calidad ? `${a.armadura} ${conSigno(a.calidad)}` : a.armadura)).join(', ');
 
 function Caracteristicas({ ficha }: { ficha: FichaCalculada }) {
   return (
@@ -47,7 +53,7 @@ function Caracteristicas({ ficha }: { ficha: FichaCalculada }) {
       {CARACTERISTICAS.map((c) => {
         const v = ficha.caracteristicas[c];
         return (
-          <div key={c}>
+          <div key={c} className={v.total >= 9 ? 'fuerte' : undefined}>
             <abbr title={NOMBRE_CARACTERISTICA[c]}>{c}</abbr>
             <Tirable que={NOMBRE_CARACTERISTICA[c]} valor={v.total} clase="caracteristica" />
             <span className="bono">{conSigno(v.bono)}</span>
@@ -61,7 +67,6 @@ function Caracteristicas({ ficha }: { ficha: FichaCalculada }) {
 
 function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
   const c = ficha.combate;
-  const hayYelmo = TIPOS_DANO.some((t) => c.proteccion.TACabeza[t] > 0);
   return (
     <>
       {c.armas.map((a, i) => {
@@ -110,11 +115,24 @@ function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalcu
         <Dato nombre="Presencia" valor={ficha.presencia.valor} />
       </div>
 
+      {c.armas.length > 0 && (
+        <p className="menor tenue">
+          Sin contar el arma: ataque {numero(c.HAtaque.valor)}, parada {numero(c.HParada.valor)} y esquiva{' '}
+          {numero(c.HEsquiva.valor)}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Armadura({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+  const { proteccion, llevarArmadura } = ficha.combate;
+  const hayYelmo = TIPOS_DANO.some((t) => proteccion.TACabeza[t] > 0);
+  const piezas = piezasDe(personaje);
+  return (
+    <>
       <div className="desplazable">
         <table className="tabla-ta">
-          <caption>
-            Armadura <span className="debil">Absorbe 20 + 10 por cada punto</span>
-          </caption>
           <thead>
             <tr>
               <th />
@@ -126,21 +144,20 @@ function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalcu
           <tbody>
             <tr>
               <th scope="row">Cuerpo</th>
-              {TIPOS_DANO.map((t) => <td key={t} className="num destacado">{c.proteccion.TA[t]}</td>)}
+              {TIPOS_DANO.map((t) => <td key={t} className="num destacado">{proteccion.TA[t]}</td>)}
             </tr>
             {hayYelmo && (
               <tr>
                 <th scope="row">Cabeza</th>
-                {TIPOS_DANO.map((t) => <td key={t} className="num">{c.proteccion.TACabeza[t]}</td>)}
+                {TIPOS_DANO.map((t) => <td key={t} className="num destacado">{proteccion.TACabeza[t]}</td>)}
               </tr>
             )}
           </tbody>
         </table>
       </div>
-
       <p className="menor tenue">
-        Sin contar el arma: ataque {numero(c.HAtaque.valor)}, parada {numero(c.HParada.valor)}, esquiva{' '}
-        {numero(c.HEsquiva.valor)} y llevar armadura {numero(c.llevarArmadura.valor)}.
+        {piezas ? `${piezas}. ` : ''}Llevar armadura {numero(llevarArmadura.valor)}. Absorbe 20, más 10 por cada
+        punto.
       </p>
     </>
   );
@@ -160,7 +177,7 @@ function Secundarias({ ficha, datos }: { ficha: FichaCalculada; datos: DatosCalc
           return (
             <section key={grupo}>
               <h3>{grupo}</h3>
-              <ul>
+              <ul className="lineas">
                 {suyas.map((s) => {
                   const v = ficha.secundarias[s.nombre];
                   const sinUso = ficha.secundariasSinUso.includes(s.nombre) && !v.manual;
@@ -336,9 +353,7 @@ function Ki(props: Props) {
 
 function Equipo({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
   const { lineas, peso, valor, dinero } = ficha.inventario;
-  const piezas = personaje.equipo.armadura.map((a) =>
-    a.calidad ? `${a.armadura} ${conSigno(a.calidad)}` : a.armadura,
-  );
+  const piezas = piezasDe(personaje);
   return (
     <>
       <div className="fila-datos">
@@ -351,9 +366,7 @@ function Equipo({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalcul
           </>
         )}
       </div>
-      {piezas.length > 0 && (
-        <p><span className="tenue">Armadura:</span> {piezas.join(', ')}.</p>
-      )}
+      {piezas && <p><span className="tenue">Armadura:</span> {piezas}.</p>}
       {lineas.length > 0 && (
         <div className="desplazable">
           <table>
@@ -498,7 +511,7 @@ const TEXTOS: [keyof Personaje['trasfondo'], string][] = [
 ];
 
 export function VistaFicha(props: Props) {
-  const { personaje, datos, ficha, mesa } = props;
+  const { personaje, datos, ficha, mesa, sinCaracteristicas = false } = props;
   const { avisar } = useDialogos();
 
   // Desde aquí la exportación a Excel puede llevar los valores ya calculados; desde la
@@ -528,17 +541,19 @@ export function VistaFicha(props: Props) {
 
   const bloques: { id: string; titulo: string; contenido: ReactNode }[] = [
     { id: 'combate', titulo: 'Combate', contenido: <Combate personaje={personaje} ficha={ficha} /> },
+    { id: 'armadura', titulo: 'Armadura', contenido: <Armadura personaje={personaje} ficha={ficha} /> },
     {
       id: 'resistencias',
       titulo: 'Resistencias',
       contenido: (
-        <div className="fila-datos">
+        <ul className="lineas">
           {RESISTENCIAS.map((r) => (
-            <Dato key={r} nombre={NOMBRE_RESISTENCIA[r]}>
+            <li key={r}>
+              <span>{NOMBRE_RESISTENCIA[r]}</span>
               <Tirable que={`Resistencia ${NOMBRE_RESISTENCIA[r].toLowerCase()}`} valor={ficha.resistencias[r].valor} clase="resistencia" />
-            </Dato>
+            </li>
           ))}
-        </div>
+        </ul>
       ),
     },
     { id: 'secundarias', titulo: 'Secundarias', contenido: <Secundarias ficha={ficha} datos={datos} /> },
@@ -607,9 +622,11 @@ export function VistaFicha(props: Props) {
         </details>
       )}
 
-      <section className="panel" aria-label="Características">
-        <Caracteristicas ficha={ficha} />
-      </section>
+      {!sinCaracteristicas && (
+        <section className="panel las-ocho" aria-label="Características">
+          <Caracteristicas ficha={ficha} />
+        </section>
+      )}
 
       {bloques.map((b) => (
         <section key={b.id} className="panel" id={`ficha-${b.id}`}>

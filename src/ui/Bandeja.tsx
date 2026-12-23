@@ -2,15 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Tirada } from '../almacen/almacen';
 import { useDialogos } from './Dialogos';
 import { Icono } from './Icono';
-import { Lanzar } from './Dados';
-import type { MesaPersonaje, RecursoMesa, Resultado } from './mesaPersonaje';
-import { cuando, numero, partirTirada } from './texto';
+import type { Resultado } from './mesaPersonaje';
+import { cuando, partirTirada } from './texto';
 
 /**
  * La bandeja: a la derecha en el ordenador, un cajón que sube desde abajo en el móvil.
  *
- * Aquí va todo lo que cambia mientras se juega, y sólo eso. La hoja de al lado puede ser tan
- * larga como haga falta: la vida y el último dado no se mueven de sitio.
+ * La llevan la mesa del máster y el editor de la ficha: lo que hay que tener a la vista por
+ * larga que sea la página. Quien juega tiene sus mandos en `Mando.tsx`.
  */
 export function Bandeja({
   asa,
@@ -64,67 +63,6 @@ export function Bandeja({
   );
 }
 
-const PASOS = [-10, -5, -1, 1, 5, 10];
-
-/** Vida, Cansancio, Zeón y Ki, y los pasos para mover el que esté elegido. */
-function Recursos({ mesa }: { mesa: MesaPersonaje }) {
-  const [elegido, setElegido] = useState<RecursoMesa['clave']>('pvActuales');
-  const r = mesa.recursos.find((x) => x.clave === elegido) ?? mesa.recursos[0];
-  if (!r) return null;
-  const faltaAlgo = mesa.recursos.some((x) => x.actual !== x.maximo);
-  return (
-    <section aria-label="Recursos">
-      <div className="recursos-bandeja">
-        {mesa.recursos.map((x) => (
-          <button
-            key={x.clave}
-            type="button"
-            className={`recurso-bandeja ${x.energia}`}
-            aria-pressed={x.clave === r.clave}
-            aria-label={`${x.nombre}: ${x.actual} de ${x.maximo}. Elegir para subir o bajar`}
-            onClick={() => setElegido(x.clave)}
-          >
-            <span className="rotulo">{x.nombre}</span>
-            <span className="cifra">
-              {x.actual}
-              <span className="de-tope"> / {x.maximo}</span>
-            </span>
-            <span className="barra">
-              <i style={{ width: `${x.maximo > 0 ? (x.actual / x.maximo) * 100 : 0}%` }} />
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className={`pasos-recurso ${r.energia}`}>
-        {PASOS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className="accion"
-            aria-label={`${d > 0 ? 'Subir' : 'Bajar'} ${r.nombre} ${Math.abs(d)}`}
-            onClick={() => mesa.ajustar(r.clave, d)}
-          >
-            {d > 0 ? `+${d}` : numero(d)}
-          </button>
-        ))}
-      </div>
-      <div className="descanso">
-        <button
-          type="button"
-          className="accion callada"
-          disabled={r.actual === r.maximo}
-          onClick={() => mesa.ajustar(r.clave, r.maximo - r.actual)}
-        >
-          {r.nombre} al máximo
-        </button>
-        <button type="button" className="accion callada" disabled={!faltaAlgo} onClick={mesa.descansar}>
-          Descanso completo
-        </button>
-      </div>
-    </section>
-  );
-}
-
 /** Lo último que ha salido, en grande. */
 export function DadoGrande({ ultimo, vacio }: { ultimo: Resultado | null; vacio: ReactNode }) {
   return (
@@ -141,51 +79,6 @@ export function DadoGrande({ ultimo, vacio }: { ultimo: Resultado | null; vacio:
       ) : (
         <p className="que vacia">{vacio}</p>
       )}
-    </div>
-  );
-}
-
-/** Lo que se declara antes de tirar: el modificador del momento y el Cansancio que se gasta. */
-function Situacion({ mesa }: { mesa: MesaPersonaje }) {
-  const cansancio = mesa.recursos.find((r) => r.clave === 'cansancioActual')?.actual ?? 0;
-  const { modificador, setModificador } = mesa;
-  return (
-    <div className="situacion">
-      <div className={modificador !== 0 ? 'puesto' : undefined}>
-        <span className="rotulo" id="rotulo-modificador">Modificador</span>
-        <div className="pasador" role="group" aria-labelledby="rotulo-modificador">
-          <button type="button" aria-label="Bajar el modificador 5" onClick={() => setModificador((m) => m - 5)}>
-            <Icono nombre="menos" />
-          </button>
-          <input
-            type="number"
-            inputMode="numeric"
-            aria-label="Modificador para las próximas tiradas"
-            value={modificador === 0 ? '' : modificador}
-            placeholder="0"
-            onChange={(e) => setModificador(Number(e.target.value) || 0)}
-          />
-          <button type="button" aria-label="Subir el modificador 5" onClick={() => setModificador((m) => m + 5)}>
-            <Icono nombre="mas" />
-          </button>
-        </div>
-      </div>
-      <div className={mesa.cansancio > 0 ? 'puesto' : undefined}>
-        <span className="rotulo" id="rotulo-cansancio">Gastar Cansancio</span>
-        <div className="pasador" role="group" aria-labelledby="rotulo-cansancio">
-          {[0, 1, 2].map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={mesa.cansancio === n}
-              disabled={n > cansancio}
-              onClick={() => mesa.setCansancio(n)}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
@@ -246,61 +139,5 @@ export function Registro({
         </ol>
       )}
     </section>
-  );
-}
-
-/** La bandeja del personaje. */
-export function BandejaPersonaje({
-  mesa,
-  turno,
-}: {
-  mesa: MesaPersonaje;
-  /** El turno con el que se tira la iniciativa si nadie dice otra cosa. */
-  turno: number;
-}) {
-  const faltaIniciativa = mesa.miSitio && mesa.miSitio.iniciativa === undefined;
-  return (
-    <Bandeja
-      etiqueta="la bandeja del personaje"
-      novedad={mesa.ultimo?.serie}
-      asa={
-        <>
-          <span className="asa-recursos">
-            {mesa.recursos.map((r) => (
-              <span key={r.clave} className={r.energia}>
-                <small>{r.nombre}</small>
-                <span className="cifra">{r.actual}</span>
-              </span>
-            ))}
-          </span>
-          {mesa.ultimo && (
-            <span className="asa-ultimo">
-              <small>{mesa.ultimo.que}</small>
-              <span className="cifra">{mesa.ultimo.total}</span>
-            </span>
-          )}
-        </>
-      }
-    >
-      <Recursos mesa={mesa} />
-      <DadoGrande
-        ultimo={mesa.ultimo}
-        vacio="Toca cualquier número de la ficha con puntos debajo y se tira. Lo que salga, sale aquí."
-      />
-      <Situacion mesa={mesa} />
-      <Lanzar.Consumer>
-        {(lanzar) => (
-          <button
-            type="button"
-            className={`accion tirar-iniciativa${faltaIniciativa ? ' primaria' : ''}`}
-            onClick={() => lanzar?.({ que: 'Iniciativa', valor: turno, clase: 'iniciativa' })}
-          >
-            <Icono nombre="dado" />
-            {mesa.miSitio ? 'Tirar mi iniciativa' : 'Tirar iniciativa'}
-          </button>
-        )}
-      </Lanzar.Consumer>
-      <Registro tiradas={mesa.tiradas} onVaciar={mesa.vaciar} />
-    </Bandeja>
   );
 }

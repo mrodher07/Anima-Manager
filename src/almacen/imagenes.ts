@@ -58,8 +58,8 @@ const TIENDA = 'imagenes';
 
 /** Lado máximo tras reescalar. Suficiente para verlo a pantalla completa. */
 export const LADO_MAXIMO = 1600;
-/** Lado máximo de un retrato: se muestra pequeño, no hace falta más. */
-export const LADO_MAXIMO_RETRATO = 640;
+/** Lado máximo de un retrato: en la ficha y en el combate llega a llenar la pantalla. */
+export const LADO_MAXIMO_RETRATO = 1280;
 /** Tamaño máximo del archivo original que aceptamos leer. */
 export const BYTES_MAXIMOS_ENTRADA = 25 * 1024 * 1024;
 

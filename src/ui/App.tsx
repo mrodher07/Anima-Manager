@@ -20,8 +20,8 @@ import { useCombateActivo } from './estadoCombate';
 import { Icono, type NombreIcono } from './Icono';
 import { LimiteError } from './LimiteError';
 import { Menu } from './Menu';
-import { ir, useRuta } from './ruta';
-import { TEMAS, aplicarTema, guardarTema, temaDe, temaGuardado } from './temas';
+import { ir, useRuta, vistaDe } from './ruta';
+import { ESTILOS, EstiloActual, aplicarTema, guardarTema, temaDe, temaGuardado, temasDe } from './temas';
 import { VistaPersonajes } from './VistaPersonajes';
 import './estilos/index.css';
 
@@ -210,6 +210,8 @@ function Aplicacion() {
   );
 
   const personaje = personajes.find((p) => p.id === abiertoId) ?? null;
+  // La ficha y el combate llenan la pantalla a la manera de cada estilo, y el armazón se aparta.
+  const vista = personaje ? vistaDe(ruta[2]) : undefined;
 
   // Una dirección que apunta a una ficha que ya no está vuelve a la lista.
   useEffect(() => {
@@ -373,7 +375,7 @@ function Aplicacion() {
   };
 
   return (
-    <div className="app">
+    <div className="app" data-vista={vista}>
       <header className="armazon">
         <nav className="carril" aria-label="Secciones">
           <button className="marca" onClick={() => ir(['personajes'])} aria-label="Anima Manager, ir al principio">
@@ -419,13 +421,19 @@ function Aplicacion() {
             clase="accion callada solo-icono"
             lado="derecha"
             boton={<Icono nombre={temaDe(tema).icono} />}
-            opciones={TEMAS.map((t) => ({
-              texto: t.nombre,
-              descripcion: t.descripcion,
-              icono: t.icono,
-              actual: t.id === tema,
-              onElegir: () => cambiarTema(t.id),
-            }))}
+            opciones={ESTILOS.flatMap((e, i) => {
+              const suyos = temasDe(e.id);
+              return [
+                ...(suyos.length > 1 ? [{ rotulo: e.nombre }] : i > 0 && temasDe(ESTILOS[i - 1].id).length > 1 ? [null] : []),
+                ...suyos.map((t) => ({
+                  texto: t.nombre,
+                  descripcion: t.descripcion,
+                  icono: t.icono,
+                  actual: t.id === tema,
+                  onElegir: () => cambiarTema(t.id),
+                })),
+              ];
+            })}
           />
         </div>
       </header>
@@ -433,7 +441,7 @@ function Aplicacion() {
       <main className="contenido">
         <LimiteError clave={ruta.join('/')}>
           <Suspense fallback={<div className="pagina"><p className="debil abriendo">Abriendo…</p></div>}>
-            {pantalla()}
+            <EstiloActual.Provider value={temaDe(tema).estilo}>{pantalla()}</EstiloActual.Provider>
           </Suspense>
         </LimiteError>
         {!personaje && (

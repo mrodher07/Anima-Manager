@@ -3,6 +3,7 @@ import type { CosaMapa } from '../../datos/tipos';
 import { fichaParaElMapa, type ElementoMapa, type FichaDeCosa as Datos } from '../../motor/mapaBatalla';
 import { Dato } from '../Dato';
 import { Icono } from '../Icono';
+import { ObjetoMapa } from './ObjetoMapa';
 
 /**
  * La ficha de una cosa del suelo: lo que es y cómo está.
@@ -46,7 +47,7 @@ export function FichaDeCosa({
   return (
     <section className="cosa-ficha" aria-label={`Ficha de ${e.nombre}`}>
       <header>
-        {dibujo ? <img src={dibujo} alt="" /> : <span className="emoji" aria-hidden="true">{e.icono ?? '⬛'}</span>}
+        {dibujo ? <img src={dibujo} alt="" /> : <ObjetoMapa icono={e.icono} />}
         <div>
           <h3>{e.nombre}{e.roto && <span className="alerta"> (rota)</span>}</h3>
           <p className="menor tenue">

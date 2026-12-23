@@ -20,7 +20,7 @@ import { useDatosCalculo } from '../estado';
 import { useFichasDeLaMesa, useResumenes, type ResumenDeFicha } from '../estadoCombate';
 import { Icono } from '../Icono';
 import { NOMBRE_RESISTENCIA } from '../nombres';
-import { contendienteDeFicha } from '../ResolverAsalto';
+import { contendienteDeFicha } from '../combate/asalto';
 import { ir } from '../ruta';
 import { enLinea, numero } from '../texto';
 import { VistaFicha } from '../VistaFicha';
