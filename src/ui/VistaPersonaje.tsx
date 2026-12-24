@@ -113,7 +113,6 @@ export function VistaPersonaje({
           catalogo={catalogo}
           reglamento={reglamento}
           mesa={mesa}
-          combate={combate}
           campanaId={campanaId}
           sistemaCombate={sistemaCombate}
           conMapa={conMapa}

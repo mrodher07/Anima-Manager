@@ -31,7 +31,7 @@ describe('lo que se le cuenta a quien tira', () => {
   it('ataco y hago daño: cuánto, de dónde sale y lo que le queda', () => {
     const l = leer(asalto([yo, 220, 190], [sabueso, 132]), yo);
     // 88 − 40 de absorción = 48 de margen: el 40 % de 190.
-    expect(l.titulo).toBe('76 PV menos');
+    expect(l.titulo).toBe('76\u00a0PV menos');
     expect(l.tono).toBe('golpe');
     expect(l.mio).toEqual({ rotulo: 'Tu ataque', total: '220', cuenta: 'total cantado' });
     expect(l.suyo?.rotulo).toBe('Su defensa');
@@ -47,7 +47,7 @@ describe('lo que se le cuenta a quien tira', () => {
 
   it('me atacan y me dan: lo que pierdo yo, con mi RF en el crítico', () => {
     const l = leer(asalto([sabueso, 220, 190], [yo, 132], { RF: 60 }), yo);
-    expect(l.titulo).toBe('Pierdes 76 PV');
+    expect(l.titulo).toBe('Pierdes 76\u00a0PV');
     expect(l.tono).toBe('mal');
     expect(l.mio.rotulo).toBe('Tu defensa');
     expect(l.suyo?.rotulo).toBe('Su ataque');

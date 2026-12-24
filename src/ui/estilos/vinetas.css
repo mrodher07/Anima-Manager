@@ -163,6 +163,11 @@
   line-height: 1;
 }
 
+/* Quien lleva Zeón o Ki tiene tres o cuatro: el número, debajo de su nombre. */
+[data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(3)) .medidor {
+  grid-template-columns: 1fr;
+}
+
 [data-estilo='vinetas'] .medidor .barra {
   height: 12px;
   border: 2px solid var(--borde);
@@ -198,7 +203,6 @@
 }
 
 [data-estilo='vinetas'] .orden > li > * {
-  position: relative;
   display: block;
   height: 100%;
   text-align: left;
@@ -530,7 +534,7 @@
   display: none;
 }
 
-[data-estilo='vinetas'] .tajo.iniciativa {
+[data-estilo='vinetas'] .tajo.de-iniciativa {
   font-size: 1.75rem;
   line-height: 1.12;
 }
@@ -1456,7 +1460,7 @@
     font-size: 1.14rem;
   }
 
-  [data-estilo='vinetas'] .con-lo-que .tajo.iniciativa {
+  [data-estilo='vinetas'] .con-lo-que .tajo.de-iniciativa {
     font-size: 1.1rem;
     line-height: 1.05;
   }
@@ -1734,7 +1738,7 @@
     font-size: 1.45rem;
   }
 
-  [data-estilo='vinetas'] .tajo.iniciativa {
+  [data-estilo='vinetas'] .tajo.de-iniciativa {
     font-size: 1.4rem;
   }
 
@@ -1842,6 +1846,23 @@
 }
 
 @media (max-width: 44rem) {
+  [data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(3)) {
+    grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
+    column-gap: 0.8rem;
+  }
+
+  [data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(4)) .cifra {
+    font-size: 1.4rem;
+  }
+
+  [data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(4)) .de-tope {
+    font-size: 0.74rem;
+  }
+
+  [data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(4)) .rotulo .ico {
+    display: none;
+  }
+
   [data-estilo='vinetas'] .orden .nombre {
     display: none;
   }
@@ -1860,6 +1881,22 @@
 
   [data-estilo='vinetas'] .con-lo-que .tajo {
     height: 5.6rem;
+  }
+
+  /* Que se siga leyendo de quién es el turno y contra quién. */
+  [data-estilo='vinetas'] .estallido {
+    width: 11.6rem;
+    height: 7.4rem;
+  }
+
+  [data-estilo='vinetas'] .estallido strong {
+    max-width: 7.4rem;
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='vinetas'] .estallido strong.largo {
+    max-width: 8rem;
+    font-size: 1.1rem;
   }
 }
 

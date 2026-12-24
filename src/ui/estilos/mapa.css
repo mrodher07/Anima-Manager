@@ -682,7 +682,7 @@
 
 /* Lo que se le ha quitado, encima de él. */
 .casilla.golpeado > strong {
-  translate: 0 -78%;
+  translate: var(--corre, 0) -78%;
   padding: 0 0.7rem;
   border-radius: var(--radio);
   background: var(--golpe);
@@ -703,6 +703,10 @@
 }
 
 @media (max-width: 44rem) {
+  .casilla.golpeado > strong {
+    font-size: 2.3rem;
+  }
+
   /* El mapa llega a los bordes: cada milímetro cuenta para acertar en una casilla. */
   .tablero {
     left: 50%;

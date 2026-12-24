@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Combate, Tirada } from '../almacen/almacen';
-import { asaltoDeIniciativa, type Participante } from '../motor/combatePorTurnos';
+import { asaltoDeIniciativa, recogerDelRegistro, type Participante } from '../motor/combatePorTurnos';
 import {
   sumarTirada,
   dificultadAlcanzada,
@@ -119,7 +119,7 @@ export function useMesaPersonaje({
   ficha,
   reglamento,
   campanaId,
-  combate,
+  combate: guardado,
   onCambiar,
 }: {
   personaje: Personaje;
@@ -137,6 +137,13 @@ export function useMesaPersonaje({
 
   const suerte = useMemo(() => ({ pifia: ficha?.efectos.pifia ?? 0 }), [ficha?.efectos.pifia]);
   const recursos = useMemo(() => (ficha ? recursosDe(personaje, ficha) : []), [personaje, ficha]);
+
+  /*
+   * El combate con lo que ya está en el registro: la iniciativa que se acaba de tirar y a dónde
+   * se ha movido la ficha. Es lo mismo que hará la pantalla del máster cuando lo recoja, pero
+   * sin esperarla: si no, se pulsa «Tirar mi iniciativa» y parece que no ha pasado nada.
+   */
+  const combate = useMemo(() => guardado && recogerDelRegistro(guardado, tiradas), [guardado, tiradas]);
 
   /** El sitio de este personaje en el combate que se esté jugando, si es que está. */
   const miSitio: Participante | undefined = combate?.participantes.find(
@@ -274,7 +281,7 @@ export function useMesaPersonaje({
     modificador, setModificador,
     cansancio, setCansancio,
     recursos, ajustar, cambiarEstado, descansar, situacion,
-    suerte, miSitio,
+    suerte, combate, miSitio,
   };
 }
 

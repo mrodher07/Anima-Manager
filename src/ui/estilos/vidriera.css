@@ -467,14 +467,10 @@
   display: inline;
 }
 
-/* En una rosa pequeña los nombres no caben: se quedan la cifra y la cara, y el nombre para quien lo escucha. */
+/* En una rosa pequeña los nombres no caben: se quedan la cifra y la cara. */
 @container rosa (max-width: 27rem) {
   .de-turnos .chapa .nombre {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    display: none;
   }
 
   .de-turnos .chapa .cifra {
@@ -587,7 +583,7 @@
   text-shadow: 0 0 calc(18 * var(--u)) #45060f, 0 calc(3 * var(--u)) 0 #45060f;
 }
 
-.roseton .tajo.iniciativa {
+.roseton .tajo.de-iniciativa {
   font-size: max(0.84rem, 56 * var(--u));
   line-height: 1.08;
 }
@@ -1670,6 +1666,11 @@
     --aire-arriba: 2.6rem;
   }
 
+  /* En una franja no cabe, y ya lo dice el centro de la rosa. */
+  [data-estilo='vidriera'] .vista .mapa-batalla:not(.entero) .golpeado {
+    display: none;
+  }
+
   /* De quién es el turno, sobre el borde de arriba del mapa. */
   [data-estilo='vidriera'] .vista > .de-quien {
     grid-area: 1 / 1;
@@ -1686,6 +1687,7 @@
   }
 
   [data-estilo='vidriera'] .vista > .de-quien h1 {
+    max-width: 72%;
     font-size: 1.75rem;
     line-height: 1.15;
   }
@@ -1694,10 +1696,13 @@
     font-size: 1.3rem;
   }
 
+  /* Si no caben los dos en una línea, la que se parte es ésta. */
   [data-estilo='vidriera'] .vista > .de-quien p {
+    flex: 1 1 28%;
     color: var(--texto);
     font-weight: 700;
-    white-space: nowrap;
+    text-align: right;
+    text-wrap: balance;
   }
 
   [data-estilo='vidriera'] .vista > .de-quien .donde {
@@ -1714,7 +1719,15 @@
     bottom: 0.4rem;
   }
 
-  /* Sin mapa, el título en su línea y la rosa en medio de lo que queda. */
+  /* Sin mapa, el título en su línea y la rosa en lo que queda. */
+  [data-estilo='vidriera'] .vista-combate .nave.sin-mapa {
+    --lado: max(13.5rem, min(100vw - 1.7rem, 100dvh - var(--bajo) - var(--alto-mando) - var(--alto-cabeza) - 4rem, 34rem));
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .marco-mapa {
+    display: none;
+  }
+
   [data-estilo='vidriera'] .nave.sin-mapa > .vista {
     flex: none;
     grid-template-rows: auto;

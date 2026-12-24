@@ -19,15 +19,19 @@ import type { EstadoTurno } from './turno';
  * dónde van y cómo se pintan, y de eso se encargan `Campo`, `Vinetas` y `Vidriera` con su hoja.
  */
 
-/** Un nombre que se queda en lo justo donde no cabe entero. */
+/**
+ * Un nombre que se queda en lo justo donde no cabe entero, y sólo en la cara donde no cabe de
+ * ninguna manera. Quien lo escucha lo oye siempre, y siempre entero.
+ */
 export function Nombre({ de, como: Como = 'span' }: { de: string; como?: 'span' | 'strong' }) {
   const corto = nombreCorto(de);
-  if (corto === de) return <Como className="nombre">{de}</Como>;
   return (
-    <Como className="nombre">
-      <span className="largo">{de}</span>
-      <span className="corto" aria-hidden="true">{corto}</span>
-    </Como>
+    <>
+      <span className="solo-lector">{de}</span>
+      <Como className="nombre" aria-hidden="true">
+        {corto === de ? de : <><span className="largo">{de}</span><span className="corto">{corto}</span></>}
+      </Como>
+    </>
   );
 }
 
@@ -388,7 +392,7 @@ export function Tajo({ asalto, turno, onIniciativa, fondo }: {
   // Sin iniciativa no hay turno en el que atacar, pero defenderse se puede siempre.
   if (turno?.faltaLaMia && ataco) {
     return (
-      <button type="button" className="tajo iniciativa" onClick={onIniciativa}>
+      <button type="button" className="tajo de-iniciativa" onClick={onIniciativa}>
         {fondo}<Icono nombre="dado" /> <span>Tirar mi iniciativa</span>
       </button>
     );

@@ -229,6 +229,7 @@
 }
 
 .orden > li > * {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 0.2rem;
@@ -262,6 +263,17 @@
 /* El nombre entero donde cabe; donde no, el de pila. */
 .nombre > .corto {
   display: none;
+}
+
+/* En un portátil pequeño el orden va con el nombre corto. */
+@media (min-width: 68.01rem) and (max-width: 80rem) {
+  .orden .nombre > .largo {
+    display: none;
+  }
+
+  .orden .nombre > .corto {
+    display: inline;
+  }
 }
 
 /* ── El de enfrente ─────────────────────────────────────────────────────── */
@@ -444,7 +456,7 @@ select.con-que {
   line-height: 1.1;
 }
 
-.tajo.iniciativa {
+.tajo.de-iniciativa {
   font-size: 1.4rem;
 }
 

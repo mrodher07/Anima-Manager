@@ -19,12 +19,15 @@ const VARIABLES = [
   '--escala', '--radio', '--radio-caja', '--filete', '--remate',
 ];
 
-function variablesDe(id: string): Map<string, string> {
-  const inicio = css.indexOf(`[data-tema='${id}'] {`);
+/** Las variables que define una regla, buscándola por su selector. */
+function variablesEn(hoja: string, selector: string): Map<string, string> {
+  const inicio = hoja.indexOf(`${selector} {`);
   if (inicio < 0) return new Map();
-  const bloque = css.slice(inicio, css.indexOf('\n}', inicio));
+  const bloque = hoja.slice(inicio, hoja.indexOf('\n}', inicio));
   return new Map([...bloque.matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm)].map((m) => [m[1], m[2]]));
 }
+
+const variablesDe = (id: string) => variablesEn(css, `[data-tema='${id}']`);
 
 describe('catálogo de temas', () => {
   it('están los cuatro ambientes, las viñetas y la vidriera, con el oscuro por defecto', () => {
@@ -110,8 +113,8 @@ describe('se lee en todos los temas', () => {
     '--vida', '--cansancio', '--zeon', '--ki', '--psique', '--golpe-texto',
   ];
 
-  it.each(TEMAS.map((t) => t.id))('%s', (id) => {
-    const v = variablesDe(id);
+  /** Los pares de color que no llegan a lo que piden. */
+  const flojos = (v: Map<string, string>) => {
     const color = (n: string) => v.get(n)!;
     // Los mínimos de la WCAG: 4,5 para leer y 3 para ver dónde empieza un campo vacío.
     const pares: [string, string, number][] = [
@@ -123,11 +126,20 @@ describe('se lee en todos los temas', () => {
       ...FONDOS.flatMap((f): [string, string, number][] => [['--aliado', f, 3], ['--enemigo', f, 3]]),
       ...FONDOS.map((f): [string, string, number] => ['--borde-campo', f, 3]),
     ];
-    const flojos = pares
+    return pares
       .map(([l, f, minimo]) => ({ par: `${l} sobre ${f}`, minimo, hay: contraste(color(l), color(f)) }))
       .filter((x) => x.hay < x.minimo)
       .map((x) => `${x.par}: ${x.hay.toFixed(2)}`);
-    expect(flojos).toEqual([]);
+  };
+
+  it.each(TEMAS.map((t) => t.id))('%s', (id) => {
+    expect(flojos(variablesDe(id))).toEqual([]);
+  });
+
+  it('y en el muro de la vidriera, que es de piedra y no de pergamino', () => {
+    const muro = variablesEn(leer('estilos/vidriera.css'), "[data-estilo='vidriera'] :is(.armazon, .muro, .mando)");
+    expect(muro.size).toBeGreaterThan(20);
+    expect(flojos(new Map([...variablesDe('vidriera'), ...muro]))).toEqual([]);
   });
 
   it('y ninguno deslumbra: ni una superficie pasa de L*94', () => {

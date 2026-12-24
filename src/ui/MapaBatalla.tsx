@@ -400,6 +400,20 @@ export function MapaBatalla({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Boolean(escena), encuadre]);
 
+  // Lo que se le ha quitado se lee entero aunque quien lo reciba esté pegado al borde.
+  const letrero = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const [m, l] = [marco.current, letrero.current];
+    const casilla = l?.parentElement;
+    if (!m || !l || !casilla) return;
+    const [hueco, sitio] = [m.getBoundingClientRect(), casilla.getBoundingClientRect()];
+    // Lo que ocupa, sin contar que esté entrando a saltos: la mitad, y un poco de aire.
+    const mitad = l.offsetWidth / 2 + 8;
+    const centro = sitio.left + sitio.width / 2;
+    const corre = Math.max(0, hueco.left + mitad - centro) - Math.max(0, centro + mitad - hueco.right);
+    l.style.setProperty('--corre', `${corre}px`);
+  }, [escena?.golpe?.texto, golpeado?.x, golpeado?.y]);
+
   /** Con el ratón, el mapa se coge y se arrastra. Con el dedo ya lo hace el navegador. */
   const arrastrarMapa = (e: Puntero<HTMLDivElement>) => {
     const m = marco.current;
@@ -598,7 +612,7 @@ export function MapaBatalla({
 
           {golpeado?.x !== undefined && golpeado.y !== undefined && (
             <span key={escena!.golpe!.texto} className="casilla golpeado" style={enCasilla(golpeado.x, golpeado.y)}>
-              <strong>{escena!.golpe!.texto}</strong>
+              <strong ref={letrero}>{escena!.golpe!.texto}</strong>
             </span>
           )}
 

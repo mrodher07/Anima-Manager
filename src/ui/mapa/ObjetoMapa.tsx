@@ -217,5 +217,5 @@ export function ObjetoMapa({ icono = '⬛' }: { icono?: string }) {
   );
 }
 
-/** Los que tienen dibujo. */
+/** Los que tienen dibujo: la prueba mira que no falte ninguno de los de siempre. */
 export const CON_DIBUJO: readonly string[] = Object.keys(DIBUJOS);

@@ -47,6 +47,10 @@ export function useProporcion<T extends Element>(sino: number): [MutableRefObjec
 
 /** Donde las secciones van abajo y todo se apila: móviles y tabletas. Lo mismo que en el CSS. */
 export const ESTRECHO = '(max-width: 68rem)';
+/** Un móvil de pie. */
+export const EN_LA_MANO = '(max-width: 44rem) and (orientation: portrait)';
+/** Un móvil bajo: caben la mitad de las cosas. */
+export const BAJO = '(max-height: 45rem)';
 
 /** Si la pantalla cumple una condición, para lo que no se puede resolver colocando con CSS. */
 export function useMedia(consulta: string): boolean {

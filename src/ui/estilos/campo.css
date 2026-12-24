@@ -207,8 +207,13 @@
   grid-template-columns: 1fr;
 }
 
-[data-estilo='campo'] .celda.yo .medidores:has(> :nth-child(3)) {
+[data-estilo='campo'] .celda.yo .medidores:has(> .medidor:nth-child(3)) {
   grid-template-columns: 1fr 1fr;
+}
+
+/* Y así no caben el nombre y el número en una línea: uno encima del otro. */
+[data-estilo='campo'] .celda.yo .medidores:has(> .medidor:nth-child(3)) .medidor {
+  grid-template-columns: 1fr;
 }
 
 [data-estilo='campo'] .celda.rival { flex: 1 1 10.5rem; }
@@ -237,6 +242,22 @@
 }
 
 /* ── El combate ─────────────────────────────────────────────────────────── */
+
+/* «Defenderse» es más larga que «Atacar», y el botón es el mismo. */
+@media (min-width: 68.01rem) {
+  [data-estilo='campo'] .golpes.despues .tajo,
+  [data-estilo='campo'] [data-modo='defender'] .tajo {
+    gap: 0.45rem;
+    padding-inline: 0.35rem;
+    font-size: 1.42rem;
+  }
+
+  [data-estilo='campo'] .golpes.despues .tajo .ico,
+  [data-estilo='campo'] [data-modo='defender'] .tajo .ico {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
 
 [data-estilo='campo'] .escenario {
   --aire: calc(var(--alto-mando) + 1rem);
@@ -583,6 +604,21 @@
   content: none;
 }
 
+/* Lo que va suelto en la hoja también necesita su placa: debajo está la imagen. */
+[data-estilo='campo'] .hoja > :is(.aviso, .avisos-ficha) {
+  position: relative;
+  max-width: none;
+  margin: 0;
+  border: 1px solid var(--raya);
+  border-radius: var(--radio-caja);
+  background: linear-gradient(var(--tinte-bien), var(--tinte-bien)), var(--placa);
+}
+
+[data-estilo='campo'] .hoja > .avisos-ficha {
+  padding: 0.1rem 1.2rem;
+  background: var(--placa);
+}
+
 @media (min-width: 68.01rem) {
   [data-estilo='campo'] .en-juego .franja {
     position: fixed;
@@ -795,6 +831,15 @@
 [data-estilo='campo'] .mando-ficha > .medidores {
   flex: 1 1 18rem;
   align-content: center;
+}
+
+[data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) {
+  flex-basis: 21rem;
+  grid-template-columns: repeat(auto-fit, minmax(4.7rem, 1fr));
+}
+
+[data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) .medidor {
+  grid-template-columns: 1fr;
 }
 
 [data-estilo='campo'] .mando-ficha > .dado-bandeja {
@@ -1018,7 +1063,11 @@
   }
 
   [data-estilo='campo'] .celda.yo:has(.medidor:nth-child(3)) {
-    flex-basis: 15.5rem;
+    flex-basis: 13rem;
+  }
+
+  [data-estilo='campo'] .celda.de-golpes {
+    flex: 0 0 10.6rem;
   }
 
   [data-estilo='campo'] .celda {
@@ -1039,9 +1088,12 @@
     font-size: 1.06rem;
   }
 
+  /* La flecha, a la altura de «Contra», que es corto: más abajo pisaría el nombre. */
   [data-estilo='campo'] .enfrente > .ico {
+    align-self: start;
     width: 0.9rem;
     height: 0.9rem;
+    margin-top: 0.35rem;
   }
 
   [data-estilo='campo'] .golpes .otra .ico {
@@ -1056,6 +1108,55 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* En un portátil pequeño, el orden de turnos necesita el sitio de alrededor. */
+@media (min-width: 68.01rem) and (max-width: 80rem) {
+  [data-estilo='campo'] .en-juego[data-vista='combate'] .caseras,
+  [data-estilo='campo'] .celda.yo .medidores:has(> .medidor:nth-child(3)) .rotulo .ico,
+  [data-estilo='campo'] [data-modo='defender'] .tajo .ico {
+    display: none;
+  }
+
+  [data-estilo='campo'] .cielo {
+    grid-template-columns: minmax(11.5rem, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+    column-gap: 1rem;
+  }
+
+  [data-estilo='campo'] .de-quien h1 {
+    font-size: 2.2rem;
+  }
+
+  [data-estilo='campo'] .de-quien h1.largo {
+    font-size: 1.5rem;
+  }
+
+  [data-estilo='campo'] .orden > li {
+    flex-basis: 4.1rem;
+  }
+
+  [data-estilo='campo'] .celda.arma {
+    flex-basis: 11rem;
+  }
+
+  [data-estilo='campo'] .tajo:not(.de-iniciativa) {
+    font-size: 1.6rem;
+  }
+
+  [data-estilo='campo'] .tajo .ico {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  [data-estilo='campo'] .golpes.despues .tajo,
+  [data-estilo='campo'] [data-modo='defender'] .tajo {
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='campo'] .linea-arma {
+    grid-template-columns: minmax(5.4rem, 1fr) repeat(5, minmax(3.1rem, auto));
+    column-gap: 0.75rem;
   }
 }
 
@@ -1265,7 +1366,7 @@
   }
 
   [data-estilo='campo'] .celda.yo .medidores,
-  [data-estilo='campo'] .celda.yo .medidores:has(> :nth-child(3)) {
+  [data-estilo='campo'] .celda.yo .medidores:has(> .medidor:nth-child(3)) {
     grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
     gap: 0 1rem;
   }
@@ -1360,7 +1461,7 @@
     height: 1.55rem;
   }
 
-  [data-estilo='campo'] .golpes .tajo.iniciativa {
+  [data-estilo='campo'] .golpes .tajo.de-iniciativa {
     font-size: 1.15rem;
   }
 
@@ -1733,7 +1834,7 @@
     content: none;
   }
 
-  [data-estilo='campo'] .celda.yo .medidores:not(:has(> :nth-child(3))) {
+  [data-estilo='campo'] .celda.yo .medidores:not(:has(> .medidor:nth-child(3))) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }
@@ -1761,7 +1862,7 @@
     grid-column: auto;
   }
 
-  [data-estilo='campo'] .mando-ficha > .medidores:not(:has(> :nth-child(3))) {
+  [data-estilo='campo'] .mando-ficha > .medidores:not(:has(> .medidor:nth-child(3))) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }

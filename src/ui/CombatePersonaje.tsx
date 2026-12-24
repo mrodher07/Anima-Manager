@@ -1,5 +1,4 @@
 import { useContext, useMemo, type ReactNode } from 'react';
-import type { Combate } from '../almacen/almacen';
 import type { Catalogo } from '../datos/paquetes';
 import type { SistemaCombate } from '../motor/combateAlternativo';
 import { enJuego } from '../motor/combatePorTurnos';
@@ -42,7 +41,6 @@ export function CombatePersonaje({
   catalogo,
   reglamento,
   mesa,
-  combate,
   campanaId,
   sistemaCombate,
   conMapa,
@@ -53,8 +51,6 @@ export function CombatePersonaje({
   catalogo: Catalogo;
   reglamento: Reglamento;
   mesa: MesaPersonaje;
-  /** El combate que lleve el máster de esta mesa, si hay alguno en marcha. */
-  combate: Combate | null;
   campanaId: string | null;
   /** El de la campaña. Sólo cambia cuánto dura cada asalto. */
   sistemaCombate: SistemaCombate;
@@ -65,7 +61,7 @@ export function CombatePersonaje({
   const cosasPropias = useColeccion(catalogo, 'cosasMapa');
   const lanzar = useContext(Lanzar);
   const Escenario = ESCENARIOS[useEstilo()];
-  const { miSitio } = mesa;
+  const { combate, miSitio } = mesa;
   const turno = combate ? estadoDelTurno(combate, personaje.id) : undefined;
 
   /*

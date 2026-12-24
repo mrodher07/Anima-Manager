@@ -87,7 +87,10 @@ export function VistaCombate(props: Props) {
 }
 
 /** Lo que ve aquí quien no es el máster: cómo va, sin tocar nada. Se juega desde el personaje. */
-function DesdeElPublico({ cabecera, combate, conMapa, misFichas, catalogo }: Props) {
+function DesdeElPublico({ cabecera, combate: guardado, conMapa, misFichas, catalogo }: Props) {
+  // Con la iniciativa que se acabe de tirar, aunque el máster aún no la haya recogido.
+  const { tiradas } = useTiradas(guardado?.campanaId ?? null);
+  const combate = useMemo(() => guardado && recogerDelRegistro(guardado, tiradas), [guardado, tiradas]);
   const cosasPropias = useColeccion(catalogo, 'cosasMapa');
   const mio = combate?.participantes.find(
     (p) => p.tipo === 'personaje' && misFichas.some((x) => x.id === p.refId),

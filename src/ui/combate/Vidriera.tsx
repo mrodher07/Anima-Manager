@@ -5,7 +5,7 @@ import { Roseton, Rubi, conGrados } from '../escena/Roseton';
 import { girarHasta, losQueCaben, reparto } from '../escena/roseton';
 import { Icono } from '../Icono';
 import { Cuaderno, Medidores, Situacion, loPuesto } from '../Mando';
-import { ESTRECHO, useAltos, useMedia } from '../medir';
+import { BAJO, EN_LA_MANO, ESTRECHO, useAltos, useMedia } from '../medir';
 import type { MesaPersonaje } from '../mesaPersonaje';
 import { numero } from '../texto';
 import { A_MANO, type Contendiente } from './asalto';
@@ -147,6 +147,10 @@ export function Vidriera({
   const [ajustes, setAjustes] = useState(false);
   const estrecho = useMedia(ESTRECHO);
   const caja = useAltos<HTMLElement>({ '--alto-mando': '.mando', '--alto-cabeza': '.cabeza' }, estrecho);
+  const enLaMano = useMedia(EN_LA_MANO);
+  const bajo = useMedia(BAJO);
+  // Con mucho que leer y poco sitio, el mapa se aparta: a quién y cuánto ya lo dice la rosa.
+  const seAparta = enLaMano && lectura !== undefined && (bajo || lectura.critico !== undefined);
   const ataco = asalto.modo === 'atacar';
   // Con dos maneras de defenderse son dos botones; con más, una lista, que va donde el arma.
   const defensas = asalto.defensor.defensas.length;
@@ -186,7 +190,7 @@ export function Vidriera({
   );
   const mas = <MasOpciones asalto={asalto} boton={<Icono nombre="ajustes" />} claseDelBoton="accion solo-icono" />;
   const cuaderno = <Cuaderno mesa={mesa} abierto={registro} onCerrar={() => setRegistro(false)} />;
-  const clase = ['nave', mapa ? '' : 'sin-mapa', lectura ? 'con-desenlace' : ''].filter(Boolean).join(' ');
+  const clase = ['nave', mapa && !seAparta ? '' : 'sin-mapa', lectura ? 'con-desenlace' : ''].filter(Boolean).join(' ');
 
   if (estrecho) {
     const abrirRegistro = (

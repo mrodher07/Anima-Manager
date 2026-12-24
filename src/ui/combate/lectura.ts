@@ -105,7 +105,8 @@ export function leer(hecho: Hecho, yo: Pick<Contendiente, 'id'>): Lectura {
     return {
       ...comun,
       tono: ataco ? 'golpe' : 'mal',
-      titulo: ataco ? `${r.danoInfligido} PV menos` : `Pierdes ${r.danoInfligido} PV`,
+      // Con espacio duro: el número y sus PV no se separan al partirse la línea.
+      titulo: ataco ? `${r.danoInfligido}\u00a0PV menos` : `Pierdes ${r.danoInfligido}\u00a0PV`,
       detalles: [
         `El ${r.porcentajeDano} % de ${dano}. ${ataco ? 'La' : 'Tu'} armadura absorbe ${r.absorcion}.`,
         loQueQueda(hecho, !ataco),

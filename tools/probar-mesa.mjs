@@ -5,11 +5,11 @@
  *   node tools/nube-de-pega.mjs &
  *   VITE_SUPABASE_URL=http://localhost:54329 VITE_SUPABASE_ANON_KEY=de-pega npx vite build
  *   npx vite preview --port 4173 &
- *   node tools/probar-mesa.mjs http://localhost:4173 [--fotos=carpeta]
+ *   node tools/probar-mesa.mjs http://localhost:4173 [--tema=vinetas] [--fotos=carpeta]
  *
  * Mira dos cosas: que lo que hace uno le llegue al otro, y que **nadie vea ni toque lo que no
  * es suyo**. Lo segundo se le pregunta al servidor directamente, saltándose las pantallas, que
- * es lo que haría quien quisiera hacer trampas.
+ * es lo que haría quien quisiera hacer trampas. Con `--tema`, el jugador juega con ese aspecto.
  */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,6 +21,7 @@ const [base = 'http://localhost:4173', ...resto] = process.argv.slice(2);
 const NUBE = resto.find((x) => x.startsWith('--nube='))?.slice(7) ?? 'http://localhost:54329';
 const fotos = resto.find((x) => x.startsWith('--fotos='))?.slice(8);
 if (fotos) mkdirSync(fotos, { recursive: true });
+const tema = resto.find((x) => x.startsWith('--tema='))?.slice(7);
 
 const resultados = [];
 const ok = (bien, que) => {
@@ -38,10 +39,16 @@ async function persona(nombre, movil) {
   p.on('pageerror', (e) => problemas.push(`${nombre}: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error') problemas.push(`${nombre}: ${m.text()}`); });
   await p.goto(base);
+  if (movil && tema) {
+    await p.evaluate((t) => localStorage.setItem('anima-manager:tema', t), tema);
+    await p.reload();
+  }
   const main = p.locator('main');
   const boton = (n, donde = p) => donde.getByRole('button', { name: n }).first();
   const yo = {
     p, main, boton,
+    /** El medidor de la vida, en su ficha o en su combate. */
+    vida: main.getByRole('button', { name: /^Vida: / }),
     pulsar: (n, donde = p) => boton(n, donde).click(),
     seccion: (n) => boton(n, p.getByRole('navigation', { name: 'Secciones' })).click(),
     pestana: (n) => main.locator('nav').getByRole('button', { name: n, exact: true }).first().click(),
@@ -150,8 +157,7 @@ await paso('El jugador hace su ficha y se une', async () => {
   ok(await seVe(luis.boton('La mesa de María', luis.p.locator('.franja'))), 'Y la mesa pasa a ser su campaña activa');
   await luis.seccion('Personajes');
   await luis.pulsar('Drak', luis.main);
-  const vida = luis.p.locator('.recurso-bandeja, .bandeja').filter({ hasText: 'Vida' }).first();
-  ok(/27/.test(await vida.innerText()), 'Su ficha se calcula con la regla de la casa: 20 + 7 de vida');
+  ok(/27\s*\/\s*27/.test(await luis.vida.innerText()), 'Su ficha se calcula con la regla de la casa: 20 + 7 de vida');
 });
 
 await paso('La máster lo ve llegar', async () => {
@@ -187,7 +193,7 @@ await paso('Se monta un combate', async () => {
   await luis.p.locator('.aviso-combate').click();
   ok(await seVe(luis.main.getByText('Tira tu iniciativa')), 'Que le lleva a tirar su iniciativa');
   await luis.foto('4-iniciativa');
-  await luis.pulsar('Tirar mi iniciativa', luis.main.locator('.iniciativa'));
+  await luis.pulsar('Tirar mi iniciativa', luis.main);
   ok(await seVe(luis.main.getByText(/Has sacado/)), 'La tira');
   ok(await seVe(maria.main.getByText('Falta 1 por tirar iniciativa'), 12000), 'Y a la máster le llega: ya sólo falta uno');
 });
@@ -201,12 +207,19 @@ await paso('Se pelea', async () => {
   await maria.pulsar('Empezar', maria.main);
   ok(await seVe(luis.main.getByText('Es tu turno'), 12000), 'Al jugador le sale «Es tu turno»');
   await luis.foto('5-turno');
-  const cara = luis.main.locator('.pista-iniciativa li', { hasText: 'Bandido' }).locator('img');
+  const cara = luis.main.getByRole('list', { name: 'Orden de iniciativa' }).locator('li', { hasText: 'Bandido' }).locator('img');
   ok(await seVe(cara, 15000) && await cara.evaluate((i) => i.decode().then(() => i.naturalWidth > 0)), 'Y le ve la cara al Bandido, que la ha puesto la máster');
   const loQueVe = await luis.main.innerText();
   ok(!/8133/.test(loQueVe), 'Y no ve la vida del enemigo por ninguna parte');
-  await luis.p.locator('.bandeja-asa').click();
-  await luis.pulsar(/Bajar Vida 10/, luis.p);
+  // En su móvil no están los números del Bandido: su total es para cantárselo a la máster.
+  await luis.pulsar('Atacar', luis.main);
+  ok(await seVe(luis.main.getByText('Díselo al máster')), 'Ataca, y lo que saca es para decírselo a la máster');
+  ok(!/8133/.test(await luis.main.innerText()), 'Que sigue siendo la única que sabe la vida del Bandido');
+  await luis.foto('5-golpe');
+  await luis.p.waitForTimeout(900);
+  await luis.pulsar('Listo', luis.main);
+  await luis.vida.click();
+  await luis.pulsar(/Bajar Vida 10/, luis.main);
   await luis.p.keyboard.press('Escape');
   ok(await seVe(maria.main.locator('.combatientes', { hasText: '17' }), 12000), 'Se baja 10 de vida y la máster lo ve');
   await maria.pulsar(/^Siguiente/, maria.main.locator('.mando-combate'));
@@ -270,9 +283,9 @@ await paso('A Luis se le va la red', async () => {
   await luis.p.reload();
   ok(await seVe(luis.boton('La mesa de María', luis.p.locator('.franja'))), 'La campaña sigue ahí al recargar');
   ok(await seVe(luis.boton('Sin sincronizar', luis.p.locator('.franja')), 10000), 'Se avisa de que no se está sincronizando');
-  await luis.p.locator('.bandeja-asa').click();
-  await luis.pulsar(/Bajar Vida 1$/, luis.p);
-  ok(/16\s*\/\s*27/.test(await luis.p.locator('.recurso-bandeja.vida').innerText()), 'Y la ficha, con las reglas de la casa');
+  await luis.vida.click();
+  await luis.pulsar(/Bajar Vida 1$/, luis.main);
+  ok(/16\s*\/\s*27/.test(await luis.vida.innerText()), 'Y la ficha, con las reglas de la casa');
   await luis.p.waitForTimeout(900);
   await contexto.unroute(`${NUBE}/**`);
   // Que el navegador diga que ha vuelto la conexión, como haría al volver la wifi.
