@@ -40,12 +40,20 @@ describe('a cuánto está el otro', () => {
     expect(trecho(1)).toBe('1 casilla');
   });
 
+  const conMapa = (niebla?: string[]) => combate({ mapa: { columnas: 16, niebla } } as Partial<Combate>);
+
   it('el más cercano es el que sale puesto', () => {
-    expect(enemigoMasCerca(combate(), yo)?.id).toBe('Verena');
+    expect(enemigoMasCerca(conMapa(), yo)?.id).toBe('Verena');
+  });
+
+  it('sin mapa no hay distancias, aunque se guarde dónde estaba cada uno', () => {
+    const c = combate();
+    expect(casillasHasta(c, yo, c.participantes[0])).toBeUndefined();
+    expect(enemigoMasCerca(c, yo)?.id).toBe('Sabueso');
   });
 
   it('de quien está bajo la niebla no se dice nada', () => {
-    const c = combate({ mapa: { columnas: 16, niebla: ['5,5'] } } as Partial<Combate>);
+    const c = conMapa(['5,5']);
     expect(casillasHasta(c, yo, c.participantes[2])).toBeUndefined();
     expect(casillasHasta(c, yo, c.participantes[0])).toBe(5);
     expect(enemigoMasCerca(c, yo)?.id).toBe('Sabueso');

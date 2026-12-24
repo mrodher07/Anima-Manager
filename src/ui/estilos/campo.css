@@ -19,7 +19,8 @@
   --rincon: 3.6rem;
 }
 
-[data-estilo='campo'] .en-juego:has(.estado-nube) {
+[data-estilo='campo'] .en-juego:has(.estado-nube),
+[data-estilo='campo'] .en-juego:has(.estado-nube) .juego {
   --rincon: 6.3rem;
 }
 
@@ -1101,6 +1102,11 @@
     max-width: 16rem;
   }
 
+  /* Con la nube al lado, sólo el asalto: a quién le toca ya se lee al abrirlo. */
+  [data-estilo='campo'] .en-juego .franja:has(.estado-nube) .a-quien {
+    display: none;
+  }
+
   [data-estilo='campo'] .franja .aviso-combate > span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1138,6 +1144,12 @@
   [data-estilo='campo'] .cielo {
     grid-template-columns: minmax(11.5rem, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
     column-gap: 1rem;
+  }
+
+  /* La nube quita sitio: que no lo pague el último de la fila. */
+  [data-estilo='campo'] .en-juego:has(.estado-nube) .cielo {
+    grid-template-columns: minmax(10.4rem, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+    column-gap: 0.45rem;
   }
 
   [data-estilo='campo'] .de-quien h1 {
@@ -1220,10 +1232,19 @@
     pointer-events: auto;
   }
 
-  [data-estilo='campo'] .en-juego .aviso-combate {
-    order: 0;
+  /* Si no caben los dos, lo que se encoge es el nombre de la campaña. */
+  [data-estilo='campo'] .en-juego .franja > .menu:has(> .campana-activa) {
     flex: 0 1 auto;
     min-width: 0;
+  }
+
+  [data-estilo='campo'] .en-juego .campana-activa {
+    max-width: 100%;
+  }
+
+  [data-estilo='campo'] .en-juego .aviso-combate {
+    order: 0;
+    flex: none;
     min-height: 2.4rem;
     margin: 0;
     border-color: var(--raya);
@@ -2026,6 +2047,19 @@
 
 /* Los móviles más estrechos: 320 píxeles. */
 @media (max-width: 22rem) {
+  /* Con la nube y el aviso no cabe el nombre de la campaña: queda su bandera. */
+  [data-estilo='campo'] .en-juego .franja:has(.estado-nube):has(.aviso-combate) .campana-activa > strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-estilo='campo'] .en-juego .franja:has(.estado-nube):has(.aviso-combate) .campana-activa > .ico:first-child {
+    display: block;
+  }
+
   [data-estilo='campo'] .resumen-ajustes > .ico,
   [data-estilo='campo'] .golpes:not(.despues) .tajo .ico {
     display: none;
@@ -2038,9 +2072,5 @@
   [data-estilo='campo'] .arma .segmentos button {
     padding-inline: 0.1rem;
     font-size: 0.84rem;
-  }
-
-  [data-estilo='campo'] .en-juego .campana-activa {
-    max-width: 7.4rem;
   }
 }

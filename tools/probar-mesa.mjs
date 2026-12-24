@@ -144,6 +144,11 @@ await paso('El jugador hace su ficha y se une', async () => {
   await luis.seccion('Personajes');
   await luis.pulsar('Nuevo personaje', luis.main);
   await luis.p.locator('#nombre').fill('Drak');
+  // Sin un arma no hay con qué atacar.
+  await luis.pestana('Equipo');
+  await luis.main.locator('summary', { hasText: 'Armas' }).first().click();
+  await luis.pulsar('Añadir arma', luis.main);
+  await luis.main.getByLabel('Arma', { exact: true }).selectOption('Espada larga');
   await luis.p.waitForTimeout(900);
   await luis.seccion('Ajustes');
   await luis.main.getByLabel('Código de invitación').fill('ZZZZZZ');

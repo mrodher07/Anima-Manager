@@ -887,8 +887,34 @@ select.con-que {
   }
 }
 
-/* Los móviles más estrechos: las pestañas y la bandera de la campaña comparten línea. */
-@media (max-width: 22rem) {
+/*
+ * En la mano no caben las tres pestañas y todos los iconos: en plena pelea sobra el de la campaña,
+ * que está con su nombre en la ficha y en las demás secciones.
+ */
+@media (max-width: 44rem) {
+  .en-juego[data-vista='combate'] {
+    --iconos: calc(var(--control) + 0.3rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube, .franja > .aviso-combate) {
+    --iconos: calc(2 * var(--control) + 0.4rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) {
+    --iconos: calc(3 * 2.4rem + 0.6rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) .franja .accion {
+    width: 2.4rem;
+  }
+
+  .en-juego[data-vista='combate'] .franja > .menu:has(> .campana-activa) {
+    display: none;
+  }
+}
+
+/* Los móviles más estrechos: las pestañas comparten línea con los iconos. */
+@media (max-width: 23rem) {
   [data-estilo] .juego.vista-combate .pestanas button {
     padding-inline: 0.55rem;
     font-size: 0.9rem;

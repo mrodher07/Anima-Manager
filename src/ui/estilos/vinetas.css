@@ -168,8 +168,8 @@
   grid-template-columns: 1fr;
 }
 
-/* Y en un portátil pequeño, también con dos. */
-@media (min-width: 68.01rem) and (max-width: 80rem) {
+/* En el ordenador, siempre: la viñeta de los mandos es estrecha. */
+@media (min-width: 68.01rem) {
   [data-estilo='vinetas'] .medidores .medidor {
     grid-template-columns: 1fr;
   }
@@ -1508,9 +1508,13 @@
     flex-basis: 100%;
   }
 
+  /* Sin mapa, el duelo se queda con todo el alto que dejen los mandos, digan lo que digan. */
   [data-estilo='vinetas'] .sin-mapa .cruce {
-    --alto-cruce: clamp(11rem, 100dvh - var(--bajo) - 27rem, 30rem);
-    flex: 1 0 auto;
+    --alto-cruce: 100cqh;
+    --sesgo: min(40cqh, 12rem);
+    container-type: size;
+    flex: 1 1 0;
+    min-height: 11rem;
   }
 
   [data-estilo='vinetas'] .cruce > .abrir-cuaderno {
@@ -1710,6 +1714,11 @@
 }
 
 @media (min-width: 68.01rem) and (max-width: 84rem) {
+  /* En la barra de arriba, sólo el asalto: a quién le toca se lee al abrirlo. */
+  [data-estilo='vinetas'] .en-juego .aviso-combate .a-quien {
+    display: none;
+  }
+
   [data-estilo='vinetas'] .corte.mio > .rostro {
     width: 37%;
   }

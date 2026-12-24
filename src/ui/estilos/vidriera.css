@@ -1498,6 +1498,11 @@
     padding-inline: 0.6rem 0.7rem;
   }
 
+  /* Con la nube no caben los dos: antes el asalto que la bandera de la campaña. */
+  [data-estilo='vidriera'] .en-juego .franja:has(.estado-nube):has(.aviso-combate) > .menu:has(> .campana-activa) {
+    display: none;
+  }
+
   [data-estilo='vidriera'] .fila-ataque {
     gap: 0.8rem;
   }
@@ -2185,6 +2190,15 @@
 
   [data-estilo='vidriera'] .mando > .con-lo-que > .enfrente {
     flex-basis: 100%;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que .segmentos {
+    flex-wrap: nowrap;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que .segmentos button {
+    padding-inline: 0.35rem;
+    font-size: 0.84rem;
   }
 
   [data-estilo='vidriera'] .nave:not(.sin-mapa) > .vista > .abrir-cuaderno {

@@ -68,15 +68,17 @@ export function trecho(casillas: number, metrosPorCasilla?: number): string {
 
 /**
  * Las casillas que hay de mí a otro, si los dos estamos en el mapa y se le ve. Lo que tapa la
- * niebla no se mide: decir a cuánto está sería decir que está.
+ * niebla no se mide: decir a cuánto está sería decir que está. Y si se quita el mapa, tampoco: los
+ * sitios se guardan por si vuelve, pero ya no se ven.
  */
 export function casillasHasta(
   combate: Combate,
   yo: Participante | undefined,
   otro: Participante | undefined,
 ): number | undefined {
+  if (!combate.mapa) return undefined;
   if (yo?.x === undefined || yo.y === undefined || otro?.x === undefined || otro.y === undefined) return undefined;
-  if (combate.mapa?.niebla?.includes(clave(otro.x, otro.y))) return undefined;
+  if (combate.mapa.niebla?.includes(clave(otro.x, otro.y))) return undefined;
   return distancia({ x: yo.x, y: yo.y }, { x: otro.x, y: otro.y });
 }
 
