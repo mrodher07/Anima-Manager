@@ -1,0 +1,2281 @@
+/*
+ * Vidriera: a un lado, el muro a oscuras con el rosetón encendido; al otro, la losa clara donde
+ * cae su luz. En el muro está lo que se toca —las características, los turnos, atacar— y en la
+ * losa lo que se lee. En el móvil el muro va arriba y la losa detrás.
+ */
+
+[data-estilo='vidriera'] {
+  --plomo: #120d0b;
+  --oro: #e7b04a;
+  --muro-y-losa: minmax(0, 1.12fr) minmax(0, 1fr);
+  --boton: #fffcf380;
+  --borde-boton: #1d1714;
+}
+
+/* Sobre el muro, los mismos nombres a oscuras. Lo que se abre desde él, también. */
+[data-estilo='vidriera'] :is(.armazon, .muro, .mando) {
+  --fondo: #1c1512;
+  --fondo-2: #120d0b;
+  --panel: #2a211b;
+  --panel-alto: #2a211b;
+  --borde: #6b5846;
+  --borde-campo: #8f7b63;
+  --borde-suave: #4d3f33;
+  --texto: #f4e7c6;
+  --texto-tenue: #d9caa7;
+  --texto-debil: #c4b48f;
+  --titulo: #fbf1d6;
+  --acento: #e7b04a;
+  --acento-vivo: #f3c565;
+  --sobre-acento: #120d0b;
+  --vida: #ff8593;
+  --cansancio: #f5c667;
+  --zeon: #c3b5ff;
+  --ki: #7fd8b2;
+  --psique: #f3a6d1;
+  --golpe: #a5162c;
+  --sobre-golpe: #fdf3e4;
+  --golpe-texto: #ff9ba7;
+  --aliado: #9dbcff;
+  --enemigo: #ff9ba7;
+  --tirable: #e7b04a;
+  --tinte-vida: #ff859326;
+  --tinte-aviso: #e7b04a26;
+  --tinte-bien: #7fd8b226;
+  --sombra: 0 1.2rem 3rem -0.6rem #000, 0 0 0 2px #e7b04a;
+  --boton: #3a2f27;
+  --borde-boton: #120d0b;
+  color: var(--texto);
+}
+
+/* ── El armazón ─────────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .carril .seccion {
+  color: var(--texto-tenue);
+  font-weight: 700;
+}
+
+[data-estilo='vidriera'] .carril .seccion:is(:hover, [aria-current]) {
+  color: var(--titulo);
+}
+
+[data-estilo='vidriera'] .carril .seccion[aria-current] {
+  color: var(--oro);
+}
+
+[data-estilo='vidriera'] .carril .seccion[aria-current]::after {
+  content: none;
+}
+
+@media (min-width: 68.01rem) {
+  [data-estilo='vidriera'] .armazon {
+    background: var(--plomo) url('../escena/muro.webp') 0 20% / 1100px;
+  }
+
+  [data-estilo='vidriera'] .carril .seccion {
+    min-height: 2.6rem;
+    font-size: 1rem;
+  }
+
+  [data-estilo='vidriera'] .carril .seccion[aria-current] {
+    box-shadow: inset 0 -3px var(--oro);
+  }
+
+  /* Con una ficha abierta, cada parte sobre lo suyo: las secciones en el muro, lo demás en la losa. */
+  [data-estilo='vidriera'] .en-juego .armazon {
+    display: grid;
+    grid-template-columns: var(--muro-y-losa);
+    gap: 0;
+    padding: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  [data-estilo='vidriera'] .en-juego .armazon > * > * {
+    pointer-events: auto;
+  }
+
+  [data-estilo='vidriera'] .en-juego .carril {
+    justify-self: center;
+  }
+
+  /* A su izquierda van Ficha, Combate y Editar, que son de la losa: lo que sobre, se recorta. */
+  [data-estilo='vidriera'] .en-juego .franja {
+    justify-content: flex-end;
+    padding: 0 1.2rem 0 calc(10px + 1.9rem + 15.4rem);
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja :is(.hueco, .caseras) {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja > .menu:has(> .campana-activa) {
+    flex: 0 1 auto;
+    display: flex;
+    min-width: 0;
+  }
+
+  [data-estilo='vidriera'] .en-juego .campana-activa {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja > .accion,
+  [data-estilo='vidriera'] .en-juego .franja > .menu > .accion {
+    color: #1d1714;
+  }
+
+  [data-estilo='vidriera'] .en-juego .campana-activa strong {
+    color: inherit;
+  }
+}
+
+[data-estilo='vidriera'] .aviso-combate {
+  border: 2px solid var(--borde-boton);
+  background: var(--boton);
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vidriera'] .aviso-combate > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-estilo='vidriera'] :is(.aviso-combate.me-toca, .en-juego .aviso-combate) {
+  border-color: #1d1714;
+  background: #a5162c;
+  color: #fdf3e4;
+  font-weight: 800;
+}
+
+/* ── Muro y losa ────────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .muro {
+  background: var(--plomo) url('../escena/muro.webp') center / 1100px;
+}
+
+[data-estilo='vidriera'] .losa {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  background: #d9d4c9;
+}
+
+/* La luz del rosetón en el suelo: no se mueve mientras pasa lo que hay escrito encima. */
+[data-estilo='vidriera'] .losa::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  display: block;
+  height: 100dvh;
+  margin: 0 calc(var(--aire) * -1) -100dvh;
+  /* Cubre la losa entera: el dibujo mide 1100 por 1300. */
+  background: url('../escena/losa.webp') left top / max(100%, 84.62dvh) auto no-repeat;
+}
+
+@media (min-width: 68.01rem) {
+  [data-estilo='vidriera'] .nave {
+    --aire: 1.9rem;
+    --lado: min(52.8vw - 2.6rem, 100dvh - var(--franja) - var(--alto-mando) - 2.4rem);
+    display: grid;
+    grid-template-columns: var(--muro-y-losa);
+    margin-top: calc(var(--franja) * -1);
+    min-height: 100dvh;
+  }
+
+  [data-estilo='vidriera'] .nave > .muro {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-evenly;
+    height: 100dvh;
+    padding: var(--franja) 1rem 0.9rem;
+    box-shadow: inset 0 0 160px 40px #000000b3;
+  }
+
+  [data-estilo='vidriera'] .nave > .losa {
+    padding: 0 var(--aire) 1.6rem;
+    border-left: 10px solid var(--plomo);
+  }
+
+  [data-estilo='vidriera'] .losa > .cabeza {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    height: var(--franja);
+    margin-inline: calc(var(--aire) * -1);
+    padding-inline: var(--aire);
+    /* El mismo suelo y en el mismo sitio: al bajar, lo escrito pasa por debajo y no se nota el corte. */
+    background: url('../escena/losa.webp') left top / max(100%, 84.62dvh) auto no-repeat;
+  }
+}
+
+/* El índice, una tira entre dos plomos. */
+[data-estilo='vidriera'] .losa .indice {
+  gap: 0 1.1rem;
+  margin: 0 calc(var(--aire) * -1);
+  padding-inline: var(--aire);
+  border-block: 3px solid #1d1714;
+  background: #e8e3d9;
+}
+
+/* Lo que no cabe se desvanece por la derecha: así se ve que sigue. */
+[data-estilo='vidriera'] .losa .indice::after {
+  content: '';
+  position: sticky;
+  right: calc(var(--aire) * -1);
+  flex: none;
+  width: 2.4rem;
+  margin: 0 calc(var(--aire) * -1) 0 auto;
+  background: linear-gradient(90deg, #e8e3d900, #e8e3d9 80%);
+  pointer-events: none;
+}
+
+[data-estilo='vidriera'] .losa .indice button {
+  font-weight: 700;
+  font-size: 0.97rem;
+}
+
+/* En un portátil se aprieta un poco y cabe entero. */
+@media (min-width: 68.01rem) and (max-width: 98rem) {
+  [data-estilo='vidriera'] .losa .indice {
+    gap: 0 0.62rem;
+  }
+
+  [data-estilo='vidriera'] .losa .indice::after {
+    width: 1.9rem;
+  }
+
+  [data-estilo='vidriera'] .losa .indice button {
+    font-size: 0.92rem;
+  }
+
+  /* Y que los datos del combate no dejen uno solo en su línea. */
+  [data-estilo='vidriera'] .losa .fila-datos small {
+    max-width: 9.5rem;
+  }
+}
+
+[data-estilo='vidriera'] .losa .indice + .panel {
+  border-top: 0;
+}
+
+[data-estilo='vidriera'] .losa .indice + :not(.panel) {
+  margin-top: 1.1rem;
+}
+
+/* ── El rosetón ─────────────────────────────────────────────────────────── */
+
+/* Todo se mide en partes del dibujo: `--u` es una de sus 1400. */
+[data-estilo='vidriera'] .roseton {
+  --u: calc(var(--lado) / 1400);
+  container: rosa / inline-size;
+  position: relative;
+  flex: none;
+  width: var(--lado);
+  height: var(--lado);
+  border-radius: 50%;
+  box-shadow:
+    0 0 calc(var(--u) * 250) calc(var(--u) * 50) #7eaadc57,
+    0 0 calc(var(--u) * 84) calc(var(--u) * 12) #f05a5a4d;
+}
+
+[data-estilo='vidriera'] .cristalera {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+
+.roseton .plomo {
+  fill: var(--plomo);
+}
+
+.roseton .aro-de-vida circle {
+  fill: none;
+}
+
+.roseton .gastada {
+  stroke: #4a1720;
+}
+
+.roseton .queda {
+  stroke: #f0344f;
+  transition: stroke-dasharray 0.5s;
+}
+
+.roseton .juntas {
+  stroke: var(--plomo);
+}
+
+.roseton .piedra {
+  fill: #a79d8c;
+  stroke: #6d6355;
+  stroke-width: 8;
+}
+
+.roseton .piedra.canto {
+  fill: none;
+  stroke: #d6ccb9;
+  stroke-width: 7;
+}
+
+.roseton .piedra.honda {
+  fill: #8f8574;
+  stroke: none;
+}
+
+.roseton .laton {
+  fill: #8c6a2a;
+}
+
+/* Al pasar el turno, la rosa gira. */
+.roseton .petalo {
+  transform: rotate(var(--g));
+}
+
+.roseton :is(.petalo, .en-su-petalo, .chapa) {
+  transition: transform 0.75s cubic-bezier(0.45, 0, 0.15, 1);
+}
+
+.roseton .petalo path {
+  transition: fill 0.5s;
+}
+
+.roseton .petalo .vidrio {
+  fill: var(--cristal);
+}
+
+.roseton .petalo .sombra {
+  fill: color-mix(in srgb, var(--cristal) 57%, #0a0a12);
+}
+
+.roseton .clavo {
+  fill: #e9ae3c;
+}
+
+.roseton .medalla {
+  fill: #ecd9a6;
+}
+
+.de-turnos .medalla {
+  fill: var(--plomo);
+}
+
+.roseton .flor {
+  fill: color-mix(in srgb, var(--cristal) 72%, #e9ae3c);
+}
+
+/* Cuanto más alta la característica, más luz deja pasar. */
+.roseton .fisica { --cristal: color-mix(in srgb, #1f9478 var(--luz), #123f3a); }
+.roseton .mental { --cristal: color-mix(in srgb, #6a4cc4 var(--luz), #241a52); }
+/* Los turnos: azul los nuestros, rojo los otros, y encendido quien actúa. */
+.roseton .personaje { --cristal: #1f479f; }
+.roseton .personaje.actua { --cristal: #3a78d8; }
+.roseton .personaje.ya { --cristal: #152a66; }
+.roseton .enemigo { --cristal: #971c30; }
+.roseton .enemigo.actua { --cristal: #d03a52; }
+.roseton .enemigo.ya { --cristal: #4a1220; }
+.roseton .adorno { --cristal: #1b4a43; }
+.roseton .resto { --cristal: #4a3c30; }
+
+/* Lo que hace el cristal con la luz: lo oscuro la apaga y lo claro la enciende. */
+.roseton .aguas {
+  mix-blend-mode: hard-light;
+}
+
+.roseton .plomos {
+  fill: none;
+  stroke: var(--plomo);
+  stroke-linejoin: round;
+}
+
+.roseton .plomos.filo {
+  stroke: #6a5b4e;
+}
+
+/* ── En los pétalos ─────────────────────────────────────────────────────── */
+
+.roseton .en-su-petalo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--medida) * var(--u));
+  height: calc(var(--medida) * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform:
+    translate(-50%, -50%) rotate(var(--g)) translateY(calc(var(--sitio) * var(--u) * -1))
+    rotate(calc(var(--g) * -1));
+}
+
+.roseton .en-su-petalo > .rostro {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  transition: box-shadow 0.2s, filter 0.3s;
+}
+
+.roseton .chapa {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  padding: 0.1em 0.5em 0.18em;
+  background: var(--plomo);
+  color: var(--texto);
+  font-weight: 800;
+  font-size: max(0.88rem, 34 * var(--u));
+  line-height: 1.15;
+  white-space: nowrap;
+  transform:
+    translate(-50%, -50%) rotate(var(--g)) translateY(calc((540 - var(--sitio)) * var(--u) * -1))
+    rotate(calc(var(--g) * -1));
+}
+
+.roseton .chapa .cifra {
+  color: var(--oro);
+  font-family: var(--letra-texto);
+  font-weight: 800;
+}
+
+.roseton .chapa .bono {
+  font-weight: 500;
+}
+
+.roseton .tirable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: #1d1714;
+  font-size: calc(96 * var(--u));
+  line-height: 1;
+  text-decoration: none;
+}
+
+.roseton .tirable:is(:hover, :active) {
+  background: #fff7dc;
+  color: #1d1714;
+}
+
+.roseton .chapa .largo {
+  display: none;
+}
+
+.roseton .chapa .corto {
+  display: inline;
+}
+
+/* En una rosa pequeña los nombres no caben: se quedan la cifra y la cara. */
+@container rosa (max-width: 27rem) {
+  .de-turnos .chapa .nombre {
+    display: none;
+  }
+
+  .de-turnos .chapa .cifra {
+    color: var(--texto);
+  }
+}
+
+@container rosa (max-width: 31rem) {
+  .de-caracteristicas .chapa {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 0.05em 0.35em 0.15em;
+    line-height: 1.08;
+  }
+}
+
+/* Quien actúa, con su halo; el rival elegido, con su aro. */
+.roseton .actua > .rostro {
+  box-shadow:
+    0 0 0 calc(7 * var(--u)) var(--plomo),
+    0 0 0 calc(21 * var(--u)) #f6cf70,
+    0 0 0 calc(29 * var(--u)) var(--plomo);
+}
+
+.roseton [aria-pressed='true'] > .rostro {
+  box-shadow:
+    0 0 0 calc(5 * var(--u)) var(--plomo),
+    0 0 0 calc(18 * var(--u)) var(--texto),
+    0 0 0 calc(24 * var(--u)) var(--plomo);
+}
+
+.roseton .ya > .rostro {
+  filter: brightness(0.52);
+}
+
+.roseton button.en-su-petalo:hover > .rostro {
+  filter: brightness(1.12);
+}
+
+.roseton .en-su-petalo.resto {
+  color: var(--texto);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: calc(76 * var(--u));
+}
+
+/* ── El centro ──────────────────────────────────────────────────────────── */
+
+.roseton .corazon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  width: calc(406 * var(--u));
+  height: calc(406 * var(--u));
+  translate: -50% -50%;
+}
+
+.roseton .corazon > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  border-radius: 50%;
+}
+
+.roseton .corazon > .rostro {
+  margin: calc(8 * var(--u));
+}
+
+.roseton .tajo {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: #ffffff;
+  font-size: calc(90 * var(--u));
+}
+
+.roseton .rubi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  isolation: isolate;
+}
+
+.rubi .plomo { fill: var(--plomo); }
+.rubi .faceta { fill: #a01a2f; }
+.rubi .faceta.clara { fill: #b8243a; }
+.rubi .mesa { fill: #8c1428; }
+
+.rubi .aguas {
+  mix-blend-mode: hard-light;
+}
+
+.rubi .plomos {
+  fill: none;
+  stroke: var(--plomo);
+}
+
+.roseton .tajo > .ico {
+  display: none;
+}
+
+.roseton .tajo > span {
+  position: relative;
+  max-width: calc(330 * var(--u));
+  text-shadow: 0 0 calc(18 * var(--u)) #45060f, 0 calc(3 * var(--u)) 0 #45060f;
+}
+
+.roseton .tajo.de-iniciativa {
+  font-size: max(0.84rem, 56 * var(--u));
+  line-height: 1.08;
+}
+
+[data-modo='defender'] .roseton .tajo {
+  font-size: max(0.7rem, 58 * var(--u));
+  white-space: nowrap;
+}
+
+/* Entre tanto oro y tanto plomo, lo enfocado va en blanco y grueso. */
+.roseton :is(.tajo, .en-su-petalo, .tirable):focus-visible {
+  z-index: 2;
+  outline: max(3px, 11 * var(--u)) solid #ffffff;
+  outline-offset: calc(-3 * var(--u));
+}
+
+.roseton .tajo:disabled .rubi {
+  filter: saturate(0.25) brightness(0.6);
+}
+
+.roseton .veredicto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: calc(7 * var(--u));
+  padding: calc(24 * var(--u));
+  background: #f4e7c6;
+  color: #1d1714;
+  text-align: center;
+  animation: caer 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.roseton .veredicto strong {
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: calc(74 * var(--u));
+  line-height: 1.02;
+}
+
+.roseton .veredicto strong.largo {
+  font-size: max(0.94rem, 58 * var(--u));
+}
+
+.roseton .veredicto:is(.golpe, .mal, .critico) strong {
+  color: #a5162c;
+}
+
+.roseton .veredicto.bien strong {
+  color: #16367d;
+}
+
+.roseton .lo-tirado strong {
+  font-size: calc(130 * var(--u));
+  line-height: 0.95;
+}
+
+.roseton .lo-tirado span {
+  max-width: calc(310 * var(--u));
+  font-weight: 800;
+  font-size: max(0.78rem, 33 * var(--u));
+  line-height: 1.1;
+}
+
+/* En una rosa pequeña sólo cabe el número: de qué es ya está escrito debajo. */
+@container rosa (max-width: 17.6rem) {
+  .roseton .lo-tirado span {
+    display: none;
+  }
+
+  .roseton .lo-tirado strong {
+    font-size: calc(190 * var(--u));
+  }
+
+  .roseton .veredicto strong.largo {
+    font-size: 0.76rem;
+  }
+}
+
+/* ── Caras ──────────────────────────────────────────────────────────────── */
+
+/* Mientras se pasa a cristal, o si no se puede, la suya más viva. */
+[data-estilo='vidriera'] .cruda {
+  filter: saturate(1.45) contrast(1.08);
+}
+
+[data-estilo='vidriera'] .fondo.cruda,
+[data-estilo='vidriera'] .lejos.cruda {
+  filter: none;
+}
+
+/* Quien no tiene imagen lleva un escudo de cristal, cuartelado, con su inicial en oro. */
+[data-estilo='vidriera'] .juego .rostro:has(> .inicial) {
+  --claro: #2c5fb8;
+  --hondo: #1b3f8f;
+  background:
+    linear-gradient(var(--plomo) 0 0) center / 4% 100% no-repeat,
+    linear-gradient(var(--plomo) 0 0) center / 100% 4% no-repeat,
+    conic-gradient(var(--claro) 25%, var(--hondo) 0 50%, var(--claro) 0 75%, var(--hondo) 0);
+}
+
+[data-estilo='vidriera'] .juego .enemigo .rostro:has(> .inicial) {
+  --claro: #b8243a;
+  --hondo: #7d1526;
+}
+
+[data-estilo='vidriera'] .juego .rostro .inicial {
+  color: #f6cf70;
+  font-size: calc(104 * var(--u));
+  text-shadow: 0 0 calc(10 * var(--u)) var(--plomo), 0 0 calc(10 * var(--u)) var(--plomo), 0 0 calc(5 * var(--u)) var(--plomo);
+}
+
+[data-estilo='vidriera'] .corazon .rostro .inicial {
+  font-size: calc(220 * var(--u));
+}
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .juego .accion:not(.callada),
+[data-estilo='vidriera'] .juego .segmentos button {
+  border: 2px solid var(--borde-boton);
+  background: var(--boton);
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vidriera'] .juego .segmentos {
+  gap: 0.35rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-estilo='vidriera'] .juego .segmentos button[aria-pressed='true'],
+[data-estilo='vidriera'] .juego .pasador button[aria-pressed='true'] {
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: 800;
+}
+
+/* Cada paso, un trozo de cristal suelto. */
+[data-estilo='vidriera'] .juego .pasador {
+  gap: 0.3rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-estilo='vidriera'] .juego .pasador button {
+  flex: 1 0 2.6rem;
+  border: 2px solid var(--borde-boton);
+  background: var(--boton);
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vidriera'] .juego .pasador input {
+  flex: 1 1 2.6rem;
+  width: 2.6rem;
+  border: 0;
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 1.35rem;
+}
+
+[data-estilo='vidriera'] .juego .pasador input:focus-visible {
+  outline: 2px solid var(--acento-vivo);
+}
+
+@media (hover: hover) {
+  [data-estilo='vidriera'] .juego :is(.accion:not(.callada), .segmentos button, .pasador button):hover:not(:disabled, [aria-pressed='true']) {
+    background: color-mix(in srgb, var(--acento) 24%, var(--boton));
+    color: var(--titulo);
+  }
+}
+
+[data-estilo='vidriera'] .juego .pestanas {
+  gap: 0;
+  width: fit-content;
+  border: 2px solid var(--borde-boton);
+  background: var(--boton);
+}
+
+[data-estilo='vidriera'] .juego .pestanas button {
+  min-height: 2.45rem;
+  padding: 0 1.05rem;
+  color: var(--texto);
+  font-family: var(--letra-texto);
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+[data-estilo='vidriera'] .juego .pestanas button[aria-current] {
+  background: var(--texto);
+  color: var(--fondo);
+}
+
+[data-estilo='vidriera'] .juego .pestanas button[aria-current]::after {
+  content: none;
+}
+
+/* ── Los números que se tiran ───────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .losa .tirable {
+  color: #16367d;
+  text-decoration: underline 2px solid currentColor;
+  text-underline-offset: 0.17em;
+}
+
+[data-estilo='vidriera'] .losa .tirable:is(:hover, :active) {
+  background: #1d47a0;
+  color: #ffffff;
+  text-decoration-color: transparent;
+}
+
+/* Los que más se usan, en cristal azul. */
+[data-estilo='vidriera'] .losa .dato > .tirable {
+  min-width: 3.4rem;
+  margin: 0.1rem 0 0;
+  padding: 0.12em 0.36em 0.22em;
+  border: 3px solid #1d1714;
+  background: linear-gradient(150deg, #2f63c4, #1d47a0 60%, #16367d);
+  color: #ffffff;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+}
+
+[data-estilo='vidriera'] .losa .dato > .tirable:is(:hover, :active) {
+  background: linear-gradient(150deg, #4d82e0, #2a5cc0 60%, #1d47a0);
+}
+
+/* ── Medidores ──────────────────────────────────────────────────────────── */
+
+/* La vida ya se ve en el aro: aquí los números, grandes. */
+[data-estilo='vidriera'] .medidores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.3rem;
+}
+
+[data-estilo='vidriera'] .medidor {
+  display: block;
+  min-height: 0;
+}
+
+[data-estilo='vidriera'] .medidor .rotulo {
+  display: flex;
+  color: var(--texto-tenue);
+  font-size: 0.9rem;
+}
+
+[data-estilo='vidriera'] .medidor .ico {
+  border-radius: 0;
+  background: #a5162c;
+  color: #ffffff;
+}
+
+[data-estilo='vidriera'] .medidor:not(.vida) .ico {
+  background: #5b4b3c;
+}
+
+[data-estilo='vidriera'] .medidor[aria-expanded='true'] .ico {
+  background: var(--oro);
+  color: var(--plomo);
+}
+
+[data-estilo='vidriera'] .medidor .cifra {
+  font-size: 2.35rem;
+  line-height: 1;
+}
+
+[data-estilo='vidriera'] .medidor .de-tope {
+  color: var(--texto-tenue);
+  font-size: 1rem;
+}
+
+[data-estilo='vidriera'] .medidor .barra {
+  display: none;
+}
+
+[data-estilo='vidriera'] .situacion .rotulo {
+  color: var(--texto-tenue);
+  font-size: 0.9rem;
+}
+
+/* ── El mapa ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .marco-mapa {
+  position: relative;
+  min-width: 0;
+  border: 6px solid var(--plomo);
+  background: var(--plomo);
+  overflow: hidden;
+}
+
+[data-estilo='vidriera'] .marco-mapa > .mapa-batalla {
+  position: absolute;
+  inset: 0;
+}
+
+[data-estilo='vidriera'] .juego .mapa-batalla {
+  --mira: #f4e7c6;
+}
+
+[data-estilo='vidriera'] .en-escena > .lejos {
+  filter: blur(18px) brightness(0.5);
+}
+
+[data-estilo='vidriera'] .mira line {
+  stroke-width: 5;
+  stroke-linecap: butt;
+  stroke-dasharray: none;
+}
+
+[data-estilo='vidriera'] .mira .filo {
+  display: block;
+  stroke: var(--plomo);
+  stroke-width: 11;
+}
+
+[data-estilo='vidriera'] .juego .trecho > span {
+  background: var(--plomo);
+  color: #f4e7c6;
+  font-weight: 800;
+}
+
+[data-estilo='vidriera'] .juego .golpeado > strong {
+  border: 3px solid var(--plomo);
+  background: #a5162c;
+  color: #ffffff;
+}
+
+/* Las fichas, emplomadas del color de su bando. */
+[data-estilo='vidriera'] .en-escena .peon {
+  --bando: #3a78d8;
+}
+
+[data-estilo='vidriera'] .en-escena .peon.enemigo {
+  --bando: #e8304a;
+}
+
+[data-estilo='vidriera'] .en-escena .peon > :is(img, .iniciales) {
+  --aro: max(3px, 5.5cqmin);
+  background: var(--plomo);
+  box-shadow: 0 0 0 2px var(--plomo);
+}
+
+[data-estilo='vidriera'] .en-escena .peon > .iniciales {
+  color: #f6cf70;
+}
+
+[data-estilo='vidriera'] .en-escena .peon.actua > :is(img, .iniciales) {
+  box-shadow: 0 0 0 2px var(--plomo), 0 0 0 max(5px, 7cqmin) #f6cf70, 0 0 0 max(7px, 9cqmin) var(--plomo);
+}
+
+/* El rival elegido lleva un aro entero, como en la rosa. */
+[data-estilo='vidriera'] .en-escena .peon.elegida::before {
+  inset: -6%;
+  border: max(3px, 5cqmin) solid var(--mira);
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 0 0 2px var(--plomo), inset 0 0 0 2px var(--plomo);
+}
+
+[data-estilo='vidriera'] .juego :is(.ampliar, .abrir-cuaderno) {
+  position: absolute;
+  z-index: 5;
+  right: 0.5rem;
+  bottom: 0.5rem;
+}
+
+[data-estilo='vidriera'] .juego .mapa-batalla .accion:not(.callada) {
+  border-color: var(--plomo);
+  background: #3a2f27;
+  color: #f4e7c6;
+}
+
+/* ── De quién es el turno, contra quién y con qué ───────────────────────── */
+
+[data-estilo='vidriera'] .enfrente > .rostro {
+  display: none;
+}
+
+[data-estilo='vidriera'] .de-quien h1 {
+  letter-spacing: -0.01em;
+}
+
+[data-estilo='vidriera'] .enfrente .nombre {
+  font-size: 1.5rem;
+}
+
+[data-estilo='vidriera'] .enfrente > .ico {
+  margin: 0;
+  align-self: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--texto-tenue);
+}
+
+[data-estilo='vidriera'] .cuanto-hace .cifra {
+  font-size: 3.4rem;
+}
+
+/* ── En qué acaba ───────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .un-total .cifra,
+[data-estilo='vidriera'] .un-total.suyo .cifra {
+  color: var(--titulo);
+  font-size: 3.5rem;
+}
+
+[data-estilo='vidriera'] .totales {
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+[data-estilo='vidriera'] .totales .contra {
+  display: none;
+}
+
+[data-estilo='vidriera'] .en-que-queda p {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+/* Lo dice el centro de la rosa; aquí se queda para quien lo escucha. */
+[data-estilo='vidriera'] .en-que-queda .titular {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-estilo='vidriera'] .critico-de {
+  margin-top: 0.2rem;
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+}
+
+[data-estilo='vidriera'] .golpes.despues {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  gap: 0.4rem;
+}
+
+[data-estilo='vidriera'] .golpes.despues .accion {
+  min-height: 2.6rem;
+  padding-inline: 1rem;
+  font-size: 1rem;
+}
+
+[data-estilo='vidriera'] .golpes.despues .tajo {
+  min-height: 2.6rem;
+  padding: 0.2rem 1rem;
+  border: 2px solid var(--borde-boton);
+  border-radius: 0;
+  font-size: 1.2rem;
+}
+
+[data-estilo='vidriera'] .golpes.despues .tajo > .ico {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+[data-estilo='vidriera'] .golpes.despues .tajo small {
+  display: inline;
+}
+
+/* ── En ordenador ───────────────────────────────────────────────────────── */
+
+@media (min-width: 68.01rem) {
+  /* La campaña deja su sitio a las pestañas: con el aviso del combate, sólo la bandera. */
+  [data-estilo='vidriera'] .en-juego .franja:has(.aviso-combate) .campana-activa {
+    justify-content: center;
+    width: var(--control);
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja:has(.aviso-combate) .campana-activa > :is(strong, .ico:last-child) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja:has(.aviso-combate) .campana-activa > .ico:first-child {
+    display: block;
+  }
+
+  [data-estilo='vidriera'] .en-juego .aviso-combate {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* Los mandos, en fila al pie del muro. */
+  [data-estilo='vidriera'] .nave > .muro > .mando {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.6rem 1.1rem;
+    width: 100%;
+  }
+
+  /* Igual de ancho diga lo que diga: al cambiar de atacar a defenderse no se mueve nada. */
+  [data-estilo='vidriera'] .mando > .otras > .otra {
+    min-width: 9.1rem;
+  }
+
+  [data-estilo='vidriera'] .muro .situacion {
+    display: flex;
+    gap: 1.1rem;
+  }
+
+  [data-estilo='vidriera'] .muro .pasador {
+    width: 8.4rem;
+  }
+
+  [data-estilo='vidriera'] .mando > .otras {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  /* ── La losa del combate ── */
+
+  [data-estilo='vidriera'] .vista-combate .losa {
+    --hueco: 0.95rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--hueco);
+  }
+
+  [data-estilo='vidriera'] .vista-combate .losa::before {
+    flex: none;
+    margin-bottom: calc(-100dvh - var(--hueco));
+  }
+
+  [data-estilo='vidriera'] .losa > .cabeza {
+    flex: none;
+  }
+
+  [data-estilo='vidriera'] .losa > .de-quien {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.2rem;
+    margin-top: -0.3rem;
+  }
+
+  [data-estilo='vidriera'] .losa > .de-quien h1 {
+    font-size: 3.3rem;
+    line-height: 1;
+  }
+
+  [data-estilo='vidriera'] .losa > .de-quien h1.largo {
+    font-size: 2.1rem;
+  }
+
+  [data-estilo='vidriera'] .losa > .de-quien p {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+
+  [data-estilo='vidriera'] .losa > .marco-mapa {
+    flex: none;
+    height: clamp(14rem, 40dvh, 40rem);
+  }
+
+  [data-estilo='vidriera'] .losa > .con-lo-que {
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  [data-estilo='vidriera'] .fila-ataque {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.1rem;
+  }
+
+  [data-estilo='vidriera'] .a-quien-y-con-que {
+    flex: 1;
+    display: grid;
+    justify-items: start;
+    min-width: 0;
+  }
+
+  [data-estilo='vidriera'] .fila-ataque > .cifras {
+    flex: none;
+  }
+
+  [data-estilo='vidriera'] .fila-ataque > :is(.como, .por-donde) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  [data-estilo='vidriera'] .por-donde .segmentos button {
+    flex: 1 1 auto;
+    font-size: 0.94rem;
+  }
+
+  [data-estilo='vidriera'] .a-quien-y-con-que .rotulo {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .a-quien-y-con-que .con-que {
+    max-width: 100%;
+    color: var(--texto-tenue);
+    font-family: var(--letra-texto);
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+
+  [data-estilo='vidriera'] .losa .cifras {
+    gap: 1.6rem;
+  }
+
+  [data-estilo='vidriera'] .losa :is(.como, .por-donde) {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  [data-estilo='vidriera'] .losa .por-donde .segmentos button span {
+    display: block;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  [data-estilo='vidriera'] .losa .segmentos button {
+    min-height: 2.6rem;
+    padding: 0 0.2rem;
+    line-height: 1.08;
+  }
+
+  [data-estilo='vidriera'] .losa > .en-que-acaba {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 1.6rem;
+  }
+
+  [data-estilo='vidriera'] .losa .en-que-queda {
+    flex: 1 1 13rem;
+  }
+
+  /* El registro, a dos columnas y sin mover nada de sitio al crecer. */
+  [data-estilo='vidriera'] .losa .cuaderno {
+    border-top: 3px solid var(--borde);
+  }
+
+  [data-estilo='vidriera'] .losa .cerrar-cuaderno {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .losa .registro {
+    overflow: visible;
+    padding: 0;
+  }
+
+  [data-estilo='vidriera'] .losa .registro > header {
+    position: static;
+  }
+
+  [data-estilo='vidriera'] .losa .registro h2 {
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='vidriera'] .losa .registro ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: 0 1.5rem;
+  }
+
+  [data-estilo='vidriera'] .losa .registro li {
+    align-content: start;
+    padding: 0.4rem 0 0.6rem;
+    border-top: 1px solid var(--texto-tenue);
+  }
+
+  [data-estilo='vidriera'] .losa .registro .texto {
+    font-weight: 800;
+  }
+
+  [data-estilo='vidriera'] .losa > .otras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  /* ── La losa de la ficha ── */
+
+  [data-estilo='vidriera'] .portada {
+    padding: 0.1rem 0 1rem;
+  }
+
+  [data-estilo='vidriera'] .portada h1 {
+    font-size: 3.85rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  [data-estilo='vidriera'] .portada h1.largo {
+    font-size: 2.6rem;
+  }
+
+  [data-estilo='vidriera'] .portada p {
+    margin-top: 0.25rem;
+    font-weight: 700;
+    font-size: 1.15rem;
+  }
+}
+
+/* ── La hoja ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vidriera'] .losa .panel {
+  padding: 0.75rem 0 1.5rem;
+}
+
+[data-estilo='vidriera'] .losa .panel::before,
+[data-estilo='vidriera'] .losa .panel::after {
+  content: none;
+}
+
+[data-estilo='vidriera'] .losa .panel > h2,
+[data-estilo='vidriera'] .losa .plegable h2 {
+  font-size: 1.5rem;
+}
+
+[data-estilo='vidriera'] .losa h3 {
+  color: var(--golpe);
+}
+
+[data-estilo='vidriera'] .losa .linea-arma h3 {
+  color: var(--titulo);
+  font-size: 1.24rem;
+}
+
+[data-estilo='vidriera'] .losa .linea-arma {
+  grid-template-columns: repeat(5, auto);
+  align-items: start;
+  justify-content: start;
+  gap: 0.35rem 1.25rem;
+}
+
+[data-estilo='vidriera'] .losa .linea-arma > :first-child {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7rem;
+}
+
+[data-estilo='vidriera'] .losa .linea-arma .dato .cifra {
+  font-size: 2.2rem;
+}
+
+[data-estilo='vidriera'] .losa .linea-arma .dato > span.cifra,
+[data-estilo='vidriera'] .losa .fila-datos:has(.dato > .tirable) .dato > span.cifra {
+  margin-top: 0.1rem;
+  padding: 0.12em 0 0.22em;
+  border-block: 3px solid transparent;
+  line-height: 1;
+}
+
+[data-estilo='vidriera'] .losa .fila-datos .dato .cifra {
+  font-size: 1.75rem;
+}
+
+[data-estilo='vidriera'] .losa .fila-datos {
+  gap: 0.9rem 1.7rem;
+}
+
+[data-estilo='vidriera'] .losa .secundarias {
+  columns: 3 10.5rem;
+  column-gap: 1.7rem;
+}
+
+[data-estilo='vidriera'] .losa .secundarias h3 {
+  font-size: 1.2rem;
+}
+
+[data-estilo='vidriera'] .losa .secundarias li {
+  border-bottom: 0;
+}
+
+/* ── El último dado ─────────────────────────────────────────────────────── */
+
+/* El número está en el centro de la rosa; esto es la cuenta, escrita debajo. */
+[data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-estilo='vidriera'] .mando-ficha .cara-dado {
+  display: none;
+}
+
+[data-estilo='vidriera'] .mando-ficha .vacia {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+}
+
+[data-estilo='vidriera'] .mando-ficha .caida {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.8rem;
+}
+
+[data-estilo='vidriera'] .mando-ficha .caida .total {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  margin: 0;
+  color: var(--oro);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+[data-estilo='vidriera'] .mando-ficha .caida .que {
+  color: var(--titulo);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+[data-estilo='vidriera'] .mando-ficha .caida p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+[data-estilo='vidriera'] .mando-ficha .dado-bandeja:is(.mal, .critico) :is(.total, .llega) {
+  color: var(--vida);
+}
+
+@media (min-width: 68.01rem) {
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+    order: -1;
+    flex: 1 0 100%;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    min-height: 3.7rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .mando-botones {
+    display: flex;
+    gap: 0.2rem;
+  }
+
+  [data-estilo='vidriera'] .muro > .cuaderno:not(.abierto) {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .muro > .cuaderno.abierto {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: calc(var(--alto-mando) + 1.6rem);
+    translate: -50% 0;
+    width: min(27rem, 100% - 2rem);
+    max-height: calc(100% - var(--franja) - var(--alto-mando) - 2.4rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    background: var(--fondo);
+    box-shadow: var(--sombra);
+  }
+}
+
+/* ── Ventanas bajas: los mandos, en columna al lado de la rosa ──────────── */
+
+@media (min-width: 68.01rem) and (max-height: 46.5rem) {
+  [data-estilo='vidriera'] .vista-combate .losa {
+    --hueco: 0.55rem;
+  }
+
+  [data-estilo='vidriera'] .losa > .de-quien h1 {
+    font-size: 2.35rem;
+  }
+
+  [data-estilo='vidriera'] .losa > .marco-mapa {
+    height: max(9rem, 100dvh - 22.4rem);
+  }
+
+  [data-estilo='vidriera'] .losa > .con-lo-que {
+    gap: 0.4rem 1rem;
+  }
+
+  [data-estilo='vidriera'] .cuanto-hace .cifra {
+    font-size: 2.7rem;
+  }
+}
+
+@media (min-width: 68.01rem) and (max-width: 96rem) {
+  [data-estilo='vidriera'] .en-juego .aviso-combate .a-quien {
+    display: none;
+  }
+}
+
+@media (min-width: 68.01rem) and (max-width: 84rem) {
+  /* La barra, más justa: las pestañas y el aviso caben los dos. */
+  [data-estilo='vidriera'] .juego .losa .pestanas button {
+    padding-inline: 0.8rem;
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja {
+    padding-left: calc(10px + 1.9rem + 13.8rem);
+  }
+
+  [data-estilo='vidriera'] .en-juego .aviso-combate {
+    gap: 0.4rem;
+    padding-inline: 0.6rem 0.7rem;
+  }
+
+  /* Con la nube no caben los dos: antes el asalto que la bandera de la campaña. */
+  [data-estilo='vidriera'] .en-juego .franja:has(.estado-nube):has(.aviso-combate) > .menu:has(> .campana-activa) {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .fila-ataque {
+    gap: 0.8rem;
+  }
+
+  [data-estilo='vidriera'] .fila-ataque > .por-donde {
+    flex-grow: 1.25;
+  }
+
+  [data-estilo='vidriera'] .losa .con-lo-que .segmentos {
+    gap: 0.25rem;
+  }
+
+  [data-estilo='vidriera'] .losa .con-lo-que .segmentos button {
+    padding: 0;
+    font-size: 0.9rem;
+  }
+}
+
+@media (min-width: 68.01rem) and (min-aspect-ratio: 19/10) {
+  [data-estilo='vidriera'] .nave {
+    --lado: min(52.8vw - 14.6rem, 100dvh - var(--franja) - 1.6rem);
+  }
+
+  [data-estilo='vidriera'] .nave.vista-ficha {
+    --lado: min(52.8vw - 14.6rem, 100dvh - var(--franja) - 3.9rem);
+  }
+
+  [data-estilo='vidriera'] .nave > .muro {
+    display: grid;
+    grid-template-columns: auto 10.4rem;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    align-items: center;
+    justify-content: center;
+    gap: 0 1.6rem;
+    padding: var(--franja) 0.8rem 0.6rem;
+  }
+
+  [data-estilo='vidriera'] .nave > .muro > .mando {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: clamp(0.35rem, 2dvh, 1.1rem);
+  }
+
+  [data-estilo='vidriera'] .muro > .mando > .medidores {
+    gap: clamp(0.2rem, 1.4dvh, 0.8rem) 1.1rem;
+  }
+
+  [data-estilo='vidriera'] .muro .situacion {
+    flex-direction: column;
+    gap: clamp(0.25rem, 1.4dvh, 0.8rem);
+  }
+
+  [data-estilo='vidriera'] .muro .pasador {
+    width: 100%;
+  }
+
+  [data-estilo='vidriera'] .muro > .mando > .otras > .otra {
+    flex: 1;
+    padding-inline: 0.6rem;
+  }
+
+  /* Lo último que se tiró, al pie de la rosa. */
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+    position: absolute;
+    left: 1rem;
+    right: 1rem;
+    bottom: 0.3rem;
+    min-height: 2.6rem;
+  }
+
+  [data-estilo='vidriera'] .nave > .muro > .mando-ficha {
+    position: static;
+  }
+
+  [data-estilo='vidriera'] .nave > .muro > .mando-ficha > .dado-bandeja {
+    flex: none;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .mando-botones {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .mando-botones > .accion {
+    padding-inline: 0.5rem;
+    font-size: 0.95rem;
+    line-height: 1.1;
+  }
+
+  [data-estilo='vidriera'] .muro > .cuaderno.abierto {
+    bottom: 0.8rem;
+    max-height: calc(100% - var(--franja) - 1rem);
+  }
+}
+
+/* ── Móvil y tableta ────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  [data-estilo='vidriera'] .armazon,
+  [data-estilo='vidriera'] .carril {
+    background: var(--plomo) url('../escena/muro.webp') center / 900px;
+  }
+
+  [data-estilo='vidriera'] .carril {
+    border-top: 1px solid #000;
+  }
+
+  [data-estilo='vidriera'] .carril .seccion {
+    font-weight: 700;
+  }
+
+  [data-estilo='vidriera'] .carril .seccion[aria-current]::after {
+    content: '';
+    right: 0.4rem;
+    left: 0.4rem;
+    top: 0;
+    width: auto;
+    height: 3px;
+    margin: 0;
+    background: var(--oro);
+    -webkit-mask: none;
+    mask: none;
+  }
+
+  [data-estilo='vidriera'] .en-juego .franja {
+    border: 0;
+  }
+
+  [data-estilo='vidriera'] .en-juego .aviso-combate {
+    margin-bottom: 0.5rem;
+  }
+
+  /* ── Combate ── */
+
+  [data-estilo='vidriera'] .vista-combate.nave,
+  [data-estilo='vidriera'] .vista-combate .nave {
+    --lado: max(13.5rem, min(100vw - 1.7rem, (100dvh - var(--bajo) - var(--alto-mando) - var(--alto-cabeza)) * 0.67));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: calc(100dvh - var(--bajo));
+    background-size: 900px;
+  }
+
+  [data-estilo='vidriera'] .nave > .cabeza {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    min-height: 3.1rem;
+    padding: 0.2rem var(--iconos) 0.2rem 0.6rem;
+  }
+
+  [data-estilo='vidriera'] .juego .pestanas button {
+    min-height: 2.6rem;
+    padding-inline: 0.8rem;
+  }
+
+  [data-estilo='vidriera'] .nave > .vista {
+    position: relative;
+    flex: 1 0 auto;
+    align-self: stretch;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 5.7rem;
+  }
+
+  [data-estilo='vidriera'] .vista > .marco-mapa {
+    grid-area: 1 / 1;
+    border-width: 5px 0;
+  }
+
+  [data-estilo='vidriera'] .vista .mapa-batalla {
+    --aire-arriba: 2.6rem;
+  }
+
+  /* En una franja no cabe, y ya lo dice el centro de la rosa. */
+  [data-estilo='vidriera'] .vista .mapa-batalla:not(.entero) .golpeado {
+    display: none;
+  }
+
+  /* De quién es el turno, sobre el borde de arriba del mapa. */
+  [data-estilo='vidriera'] .vista > .de-quien {
+    grid-area: 1 / 1;
+    z-index: 4;
+    align-self: start;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.8rem;
+    margin-top: 5px;
+    padding: 0.1rem 0.75rem 1.3rem;
+    background: linear-gradient(#120d0bf2 45%, #120d0b00);
+    pointer-events: none;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien h1 {
+    max-width: 72%;
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien h1.largo {
+    font-size: 1.3rem;
+  }
+
+  /* Si no caben los dos en una línea, la que se parte es ésta. */
+  [data-estilo='vidriera'] .vista > .de-quien p {
+    flex: 1 1 28%;
+    color: var(--texto);
+    font-weight: 700;
+    text-align: right;
+    text-wrap: balance;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien .donde {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .vista > .abrir-cuaderno {
+    left: 0.5rem;
+    right: auto;
+    bottom: calc(0.4rem + 5px);
+  }
+
+  [data-estilo='vidriera'] .vista .ampliar {
+    bottom: 0.4rem;
+  }
+
+  /* Sin mapa, el título en su línea y la rosa en lo que queda. */
+  [data-estilo='vidriera'] .vista-combate .nave.sin-mapa {
+    --lado: max(13.5rem, min(100vw - 1.7rem, 100dvh - var(--bajo) - var(--alto-mando) - var(--alto-cabeza) - 4rem, 34rem));
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .marco-mapa {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .nave.sin-mapa > .vista {
+    flex: none;
+    grid-template-rows: auto;
+    min-height: 0;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .de-quien {
+    align-items: center;
+    margin: 0;
+    padding: 0.5rem 4rem 0.5rem 0.75rem;
+    background: none;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .abrir-cuaderno {
+    left: auto;
+    right: 0.75rem;
+    bottom: 0.3rem;
+  }
+
+  [data-estilo='vidriera'] .nave.sin-mapa > .roseton {
+    margin-block: auto;
+  }
+
+  [data-estilo='vidriera'] .nave > .roseton {
+    margin: 0.55rem 0 0.35rem;
+  }
+
+  /* Los mandos, siempre a mano: encima de las secciones por mucho que se baje. */
+  [data-estilo='vidriera'] .nave > .mando {
+    position: sticky;
+    bottom: var(--bajo);
+    z-index: 20;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.5rem 0.9rem;
+    padding: 0.2rem 0.75rem 0.6rem;
+  }
+
+  /* El muro sigue detrás, y arriba se funde: la luz de la rosa no se corta de golpe. */
+  [data-estilo='vidriera'] .nave > .mando::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1.1rem 0 0;
+    background: var(--plomo) url('../escena/muro.webp') center / 900px;
+    -webkit-mask: linear-gradient(transparent, #000 1.5rem);
+    mask: linear-gradient(transparent, #000 1.5rem);
+    pointer-events: none;
+  }
+
+  [data-estilo='vidriera'] .nave > .mando-pelea > :not(.medidores, .cifras, .esquina) {
+    grid-column: 1 / -1;
+  }
+
+  [data-estilo='vidriera'] .mando .medidores {
+    position: static;
+    gap: 0.3rem 1rem;
+  }
+
+  /* Con tres o más, más pequeños: que sigan en una línea. */
+  [data-estilo='vidriera'] .medidores:has(> .medidor ~ .medidor ~ .medidor) {
+    gap: 0.3rem 0.7rem;
+  }
+
+  [data-estilo='vidriera'] .medidores:has(> .medidor ~ .medidor ~ .medidor) .rotulo {
+    gap: 0.25rem;
+    font-size: 0.8rem;
+  }
+
+  [data-estilo='vidriera'] .medidores:has(> .medidor ~ .medidor ~ .medidor) .cifra {
+    font-size: 1.85rem;
+  }
+
+  [data-estilo='vidriera'] .medidores:has(> .medidor ~ .medidor ~ .medidor) .de-tope {
+    font-size: 0.85rem;
+  }
+
+  [data-estilo='vidriera'] .mando .pasos {
+    left: 0.6rem;
+    right: 0.6rem;
+    max-width: 24rem;
+  }
+
+  [data-estilo='vidriera'] .mando .cifras {
+    gap: 0.9rem;
+  }
+
+  [data-estilo='vidriera'] .mando .cuanto-hace .cifra {
+    font-size: 2.35rem;
+    line-height: 1;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que > .enfrente {
+    flex: 1 1 0;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que > :is(.segmentos, .unica-forma) {
+    flex: 0 1 auto;
+    width: auto;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que > select.con-que {
+    flex: 1 1 9rem;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que .segmentos button {
+    flex: 1 1 auto;
+    padding-inline: 0.7rem;
+  }
+
+  /* «Contra, a 10 m» en una línea y quién en la de abajo. */
+  [data-estilo='vidriera'] .mando .quien-es {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.4rem;
+    min-height: 0;
+  }
+
+  [data-estilo='vidriera'] .mando .enfrente {
+    min-height: 2.7rem;
+  }
+
+  [data-estilo='vidriera'] .mando .enfrente .nombre {
+    order: 2;
+    flex: 1 0 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.2rem;
+    line-height: 1.2;
+  }
+
+  [data-estilo='vidriera'] .mando .enfrente :is(.rotulo, .lejos-de) {
+    font-size: 0.9rem;
+    line-height: 1.15;
+  }
+
+  [data-estilo='vidriera'] .mando strong.con-que {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .mando .segmentos button {
+    min-height: 2.7rem;
+  }
+
+  [data-estilo='vidriera'] .mando .lugar {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  [data-estilo='vidriera'] .mando > .otras {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  [data-estilo='vidriera'] .otras > .accion {
+    min-height: 2.75rem;
+  }
+
+  [data-estilo='vidriera'] .mando .resumen-ajustes {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding-inline: 0.7rem 0.45rem;
+    font-size: 0.95rem;
+    line-height: 1.12;
+  }
+
+  [data-estilo='vidriera'] .otras > .otra {
+    flex: none;
+    padding-inline: 0.7rem;
+  }
+
+  [data-estilo='vidriera'] .nave > .mando > .en-que-acaba {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  [data-estilo='vidriera'] .un-total .cifra,
+  [data-estilo='vidriera'] .un-total.suyo .cifra {
+    font-size: 2.9rem;
+  }
+
+  [data-estilo='vidriera'] .golpes.despues > * {
+    flex: 1 1 8rem;
+  }
+
+  /* ── La ficha ── */
+
+  /*
+   * La rosa, tan grande como deje para que debajo se vean las pestañas: `--barra` es lo que ocupa
+   * la franja y los 16rem, los mandos y los márgenes. En un móvil bajo, que al menos quepa entera.
+   */
+  [data-estilo='vidriera'] .vista-ficha.nave {
+    --barra: 3.1rem;
+    --lado: max(
+      min(100vw - 1.6rem, 16.2rem),
+      min(100vw - 1.6rem, 100dvh - var(--bajo) - var(--barra) - var(--alto-portada) - 16rem, 34rem)
+    );
+    --aire: 0.9rem;
+  }
+
+  [data-estilo='vidriera'] .en-juego:has(.franja > .aviso-combate) .vista-ficha.nave {
+    --barra: 5.9rem;
+  }
+
+  [data-estilo='vidriera'] .vista-ficha > .muro {
+    display: grid;
+    justify-items: center;
+    gap: 0.8rem;
+    padding: 0.2rem 0.8rem 1.2rem;
+    background-size: 900px;
+  }
+
+  [data-estilo='vidriera'] .portada {
+    justify-self: stretch;
+  }
+
+  [data-estilo='vidriera'] .portada h1 {
+    font-size: 2.75rem;
+    line-height: 1;
+  }
+
+  [data-estilo='vidriera'] .portada h1.largo {
+    font-size: 1.9rem;
+  }
+
+  [data-estilo='vidriera'] .portada p {
+    margin-top: 0.2rem;
+    color: var(--texto-tenue);
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  [data-estilo='vidriera'] .vista-ficha > .losa {
+    padding: 0 var(--aire) 1rem;
+    border-top: 8px solid var(--plomo);
+  }
+
+  [data-estilo='vidriera'] .losa > .cabeza {
+    margin-inline: calc(var(--aire) * -1);
+    padding: 0.8rem var(--aire) 0.7rem;
+  }
+
+  [data-estilo='vidriera'] .losa .pestanas {
+    width: 100%;
+  }
+
+  [data-estilo='vidriera'] .losa .pestanas button {
+    flex: 1;
+    min-height: 2.75rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha {
+    position: sticky;
+    bottom: var(--bajo);
+    z-index: 20;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem 0.8rem;
+    padding: 0.5rem 0.75rem 0.6rem;
+    border-top: 4px solid var(--plomo);
+    background: var(--plomo) url('../escena/muro.webp') center / 900px;
+  }
+
+  /* Los recursos en su línea; debajo, lo que ha salido y, a su lado, los ajustes. */
+  [data-estilo='vidriera'] .mando-ficha > .medidores { grid-area: 1 / 1 / auto / -1; }
+  [data-estilo='vidriera'] .mando-ficha > .situacion { grid-area: 2 / 1 / auto / -1; }
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja { grid-area: 3 / 1; }
+  [data-estilo='vidriera'] .mando-ficha > .resumen-ajustes { grid-area: 3 / 2; }
+  [data-estilo='vidriera'] .mando-ficha > .mando-botones { grid-area: 4 / 1 / auto / -1; }
+
+  [data-estilo='vidriera'] .mando-ficha > .medidores {
+    flex-wrap: nowrap;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .medidores:has(> .medidor ~ .medidor ~ .medidor) {
+    justify-content: space-between;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha:not(.con-ajustes) > .situacion,
+  [data-estilo='vidriera'] .mando-ficha:not(.con-ajustes) > .mando-botones:not(:has(.golpe)),
+  [data-estilo='vidriera'] .mando-ficha:not(.con-ajustes) > .mando-botones > :not(.golpe) {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+    display: grid;
+    align-content: center;
+    min-height: 3.5rem;
+  }
+
+  /* ── Lo que se abre encima ── */
+
+  [data-estilo='vidriera'] .juego .cuaderno.abierto {
+    background: var(--fondo);
+    box-shadow: var(--sombra);
+  }
+}
+
+@media (max-width: 44rem) {
+  [data-estilo='vidriera'] .losa .linea-arma {
+    justify-content: space-between;
+    column-gap: 0.4rem;
+  }
+
+  [data-estilo='vidriera'] .losa .linea-arma .dato > .tirable {
+    min-width: 3.1rem;
+    padding-inline: 0.2em;
+  }
+
+  [data-estilo='vidriera'] .mando .enfrente .largo {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .mando .enfrente .corto {
+    display: inline;
+  }
+}
+
+/* El móvil tumbado: la rosa a la izquierda y lo demás a su lado, sin tener que bajar. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  [data-estilo='vidriera'] .vista-combate .nave {
+    --lado: min(46vw, 100dvh - var(--bajo) - 0.8rem);
+    display: grid;
+    grid-template: auto minmax(5.2rem, 1fr) auto / auto minmax(0, 1fr);
+    column-gap: 0.4rem;
+  }
+
+  /* Lo que ha pasado se lee sin bajar: el título deja su línea y las cuentas van al lado. */
+  [data-estilo='vidriera'] .vista-combate .nave.sin-mapa {
+    --lado: min(46vw, 100dvh - var(--bajo) - 0.8rem);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  [data-estilo='vidriera'] .nave.sin-mapa > .vista {
+    height: 0;
+    z-index: 21;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .de-quien {
+    clip-path: inset(50%);
+  }
+
+  [data-estilo='vidriera'] .sin-mapa > .vista > .abrir-cuaderno {
+    top: 0.3rem;
+    bottom: auto;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa .un-total {
+    grid-template-columns: auto auto;
+    align-items: end;
+    justify-content: start;
+    column-gap: 0.5rem;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa .un-total > .rotulo {
+    grid-column: 1 / -1;
+  }
+
+  [data-estilo='vidriera'] .sin-mapa .un-total > .cuenta {
+    max-width: 5.4rem;
+    line-height: 1.05;
+  }
+
+  [data-estilo='vidriera'] .nave > .roseton {
+    grid-area: 1 / 1 / -1 / 1;
+    align-self: center;
+    margin: 0.4rem 0 0.4rem 0.6rem;
+  }
+
+  [data-estilo='vidriera'] .vista-combate .nave > :not(.roseton) {
+    grid-column: 2;
+  }
+
+  [data-estilo='vidriera'] .vista-combate .nave > .mando {
+    position: relative;
+    bottom: auto;
+    padding-bottom: 0.45rem;
+  }
+
+  [data-estilo='vidriera'] .vista-ficha.nave {
+    --lado: min(48vw, 100dvh - var(--bajo) - 5.6rem);
+  }
+
+  [data-estilo='vidriera'] .vista-ficha > .muro {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-bottom: 0.7rem;
+  }
+
+  [data-estilo='vidriera'] .nave > .mando-ficha {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 0.3rem 0.4rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .medidores {
+    grid-area: 1 / 1;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+    grid-area: 1 / 2;
+    min-height: 0;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .resumen-ajustes {
+    grid-area: 1 / 3;
+  }
+}
+
+/* Los móviles más estrechos: 320 píxeles. */
+@media (max-width: 22rem) {
+  [data-estilo='vidriera'] .mando .resumen-ajustes {
+    padding-inline: 0.45rem;
+    font-size: 0.88rem;
+  }
+
+  [data-estilo='vidriera'] .resumen-ajustes > .ico:last-child {
+    display: none;
+  }
+
+  [data-modo='defender'] .roseton .tajo {
+    font-size: 0.64rem;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien {
+    display: block;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien h1 {
+    max-width: none;
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='vidriera'] .vista > .de-quien p {
+    font-size: 0.9rem;
+    text-align: left;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que > .enfrente {
+    flex-basis: 100%;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que .segmentos {
+    flex-wrap: nowrap;
+  }
+
+  [data-estilo='vidriera'] .mando > .con-lo-que .segmentos button {
+    padding-inline: 0.35rem;
+    font-size: 0.84rem;
+  }
+
+  [data-estilo='vidriera'] .nave:not(.sin-mapa) > .vista > .abrir-cuaderno {
+    left: auto;
+    right: 3.6rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha > .medidores:has(> .medidor:nth-child(4)) .rotulo .ico {
+    display: none;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha .medidor .cifra {
+    font-size: 1.85rem;
+  }
+
+  [data-estilo='vidriera'] .mando-ficha .medidor .de-tope {
+    font-size: 0.85rem;
+  }
+
+  /* Los medidores en su línea, y las cifras al lado de a quién se ataca. */
+  [data-estilo='vidriera'] .nave > .mando-pelea > .medidores {
+    grid-column: 1 / -1;
+  }
+
+  [data-estilo='vidriera'] .nave > .mando-pelea > .con-lo-que {
+    grid-area: 2 / 1;
+  }
+
+  [data-estilo='vidriera'] .nave > .mando-pelea > .cifras {
+    grid-area: 2 / 2;
+  }
+}

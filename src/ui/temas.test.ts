@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { TEMAS, TEMA_POR_DEFECTO, temaDe, temaGuardado, guardarTema } from './temas';
+import { ESTILOS, TEMAS, TEMA_POR_DEFECTO, temaDe, temasDe, temaGuardado, guardarTema } from './temas';
 
 const aqui = new URL('./', import.meta.url);
 const leer = (ruta: string) => readFileSync(new URL(ruta, aqui), 'utf8');
@@ -12,24 +12,43 @@ const VARIABLES = [
   '--texto', '--texto-tenue', '--texto-debil', '--titulo',
   '--acento', '--acento-vivo', '--sobre-acento',
   '--vida', '--cansancio', '--zeon', '--ki', '--psique',
+  '--golpe', '--sobre-golpe', '--golpe-texto', '--aliado', '--enemigo', '--tirable',
   '--tinte-vida', '--tinte-aviso', '--tinte-bien', '--velo', '--sombra',
   '--letra-titulo', '--letra-cifra', '--letra-texto',
   '--peso-titulo', '--peso-cifra', '--peso-texto', '--peso-fuerte',
-  '--escala', '--radio', '--filete', '--remate',
+  '--escala', '--radio', '--radio-caja', '--filete', '--remate',
 ];
 
-function variablesDe(id: string): Map<string, string> {
-  const inicio = css.indexOf(`[data-tema='${id}'] {`);
+/** Las variables que define una regla, buscándola por su selector. */
+function variablesEn(hoja: string, selector: string): Map<string, string> {
+  const inicio = hoja.indexOf(`${selector} {`);
   if (inicio < 0) return new Map();
-  const bloque = css.slice(inicio, css.indexOf('\n}', inicio));
+  const bloque = hoja.slice(inicio, hoja.indexOf('\n}', inicio));
   return new Map([...bloque.matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm)].map((m) => [m[1], m[2]]));
 }
 
+const variablesDe = (id: string) => variablesEn(css, `[data-tema='${id}']`);
+
 describe('catálogo de temas', () => {
-  it('incluye los cuatro pedidos, con el oscuro por defecto', () => {
+  it('están los cuatro ambientes, las viñetas y la vidriera, con el oscuro por defecto', () => {
     // Los identificadores están guardados en los aparatos y en las cuentas: no se cambian.
-    expect(TEMAS.map((t) => t.id)).toEqual(['oscuro', 'claro', 'steampunk', 'medieval']);
+    expect(TEMAS.map((t) => t.id)).toEqual(['oscuro', 'claro', 'steampunk', 'medieval', 'vinetas', 'vidriera']);
     expect(TEMA_POR_DEFECTO).toBe('oscuro');
+  });
+
+  it('cada estilo tiene al menos un tema, y todos los temas son de un estilo', () => {
+    expect(ESTILOS.map((e) => [e.id, temasDe(e.id).length])).toEqual([['campo', 4], ['vinetas', 1], ['vidriera', 1]]);
+  });
+
+  it('lo que se pone antes de pintar la página es lo mismo que se pone después', () => {
+    // `public/tema.js` no puede importar el catálogo: se carga suelto, antes que nada.
+    const documentElement = { dataset: {} as Record<string, string> };
+    for (const t of TEMAS) {
+      new Function('localStorage', 'document', leer('../../public/tema.js'))(
+        { getItem: () => t.id }, { documentElement },
+      );
+      expect(documentElement.dataset).toEqual({ tema: t.id, estilo: t.estilo });
+    }
   });
 
   it('cada tema tiene nombre, descripción y esquema de color', () => {
@@ -91,24 +110,36 @@ describe('se lee en todos los temas', () => {
   const FONDOS = ['--fondo', '--fondo-2', '--panel', '--panel-alto'];
   const LETRAS = [
     '--texto', '--texto-tenue', '--texto-debil', '--titulo',
-    '--vida', '--cansancio', '--zeon', '--ki', '--psique',
+    '--vida', '--cansancio', '--zeon', '--ki', '--psique', '--golpe-texto',
   ];
 
-  it.each(TEMAS.map((t) => t.id))('%s', (id) => {
-    const v = variablesDe(id);
+  /** Los pares de color que no llegan a lo que piden. */
+  const flojos = (v: Map<string, string>) => {
     const color = (n: string) => v.get(n)!;
     // Los mínimos de la WCAG: 4,5 para leer y 3 para ver dónde empieza un campo vacío.
     const pares: [string, string, number][] = [
       ...LETRAS.flatMap((l) => FONDOS.map((f): [string, string, number] => [l, f, 4.5])),
       ['--sobre-acento', '--acento', 4.5],
       ['--sobre-acento', '--acento-vivo', 4.5],
+      ['--sobre-golpe', '--golpe', 4.5],
+      // De qué bando es cada ficha se ve en su aro.
+      ...FONDOS.flatMap((f): [string, string, number][] => [['--aliado', f, 3], ['--enemigo', f, 3]]),
       ...FONDOS.map((f): [string, string, number] => ['--borde-campo', f, 3]),
     ];
-    const flojos = pares
+    return pares
       .map(([l, f, minimo]) => ({ par: `${l} sobre ${f}`, minimo, hay: contraste(color(l), color(f)) }))
       .filter((x) => x.hay < x.minimo)
       .map((x) => `${x.par}: ${x.hay.toFixed(2)}`);
-    expect(flojos).toEqual([]);
+  };
+
+  it.each(TEMAS.map((t) => t.id))('%s', (id) => {
+    expect(flojos(variablesDe(id))).toEqual([]);
+  });
+
+  it('y en el muro de la vidriera, que es de piedra y no de pergamino', () => {
+    const muro = variablesEn(leer('estilos/vidriera.css'), "[data-estilo='vidriera'] :is(.armazon, .muro, .mando)");
+    expect(muro.size).toBeGreaterThan(20);
+    expect(flojos(new Map([...variablesDe('vidriera'), ...muro]))).toEqual([]);
   });
 
   it('y ninguno deslumbra: ni una superficie pasa de L*94', () => {

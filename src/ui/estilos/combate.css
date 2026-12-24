@@ -13,11 +13,6 @@
   color: var(--titulo);
 }
 
-/* Sólo cuando la bandeja está recogida: véase el móvil, más abajo. */
-.tirar-aqui {
-  display: none;
-}
-
 /* Tu turno se tiene que ver desde el otro lado de la mesa. */
 .es-mi-turno > header {
   padding: 1rem 1.3rem 1.1rem;
@@ -147,6 +142,12 @@
 
 .titulo-combate input:hover {
   border-bottom-color: var(--borde);
+}
+
+@media (pointer: coarse) {
+  .titulo-combate input {
+    min-height: var(--control);
+  }
 }
 
 .titulo-combate input:focus-visible {
@@ -283,6 +284,13 @@
   min-height: 2.1rem;
 }
 
+@media (pointer: coarse) {
+  .vida-de .accion,
+  .quien-entra .opcion > .accion {
+    min-height: 2.4rem;
+  }
+}
+
 .quien-entra div.opcion {
   cursor: default;
 }
@@ -380,11 +388,6 @@
 /* ── Móvil ──────────────────────────────────────────────────────────────── */
 
 @media (max-width: 68rem) {
-  .tirar-aqui {
-    display: inline-flex;
-    margin-top: 0.9rem;
-  }
-
   .mando-combate {
     top: 0;
   }

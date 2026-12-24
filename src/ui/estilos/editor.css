@@ -225,6 +225,12 @@
   text-align: left;
 }
 
+@media (pointer: coarse) {
+  .elegidas button {
+    min-height: 2.4rem;
+  }
+}
+
 .elegidas button:hover {
   border-color: var(--vida);
   color: var(--vida);

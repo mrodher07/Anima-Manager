@@ -121,6 +121,11 @@
   margin-left: -0.6em;
 }
 
+/* La bandera, sólo donde no cabe el nombre: en el combate, en el móvil. */
+.campana-activa > .ico:first-child {
+  display: none;
+}
+
 .campana-activa strong {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -235,6 +240,101 @@
   }
 }
 
+/* ── La barra de arriba ─────────────────────────────────────────────────── */
+
+/* En Viñetas y en Vidriera, las secciones van arriba en fila y lo demás a su derecha. */
+@media (min-width: 68.01rem) {
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) {
+    --franja: 3.9rem;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .app {
+    display: block;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .armazon {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: var(--franja);
+    padding-inline: 1.25rem;
+    background: var(--fondo);
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril {
+    position: static;
+    flex: none;
+    flex-direction: row;
+    height: auto;
+    border: 0;
+    background: none;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril :is(.marca, .hueco) {
+    display: none;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    color: var(--texto);
+    font-weight: var(--peso-fuerte);
+    font-size: 1rem;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion[aria-current]::after {
+    content: none;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .franja {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* La campaña, a la derecha del todo, con el tema: a la izquierda ya están las secciones. */
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .franja .hueco {
+    order: -1;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .contenido {
+    min-height: calc(100dvh - var(--franja));
+  }
+}
+
+/* Donde no caben las dos cosas, las secciones se quedan sin dibujo. */
+@media (min-width: 68.01rem) and (max-width: 84rem) {
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion svg,
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .franja .caseras {
+    display: none;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion {
+    padding-inline: 0.6rem;
+  }
+}
+
+@media (min-width: 68.01rem) and (max-width: 104rem) {
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .franja:has(.aviso-combate) .caseras {
+    display: none;
+  }
+}
+
 /* ── Móvil ──────────────────────────────────────────────────────────────── */
 
 @media (max-width: 68rem) {
@@ -326,6 +426,16 @@
   }
 }
 
+/* Tumbado falta alto y sobra ancho: el aviso vuelve a la línea de los demás. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  .aviso-combate {
+    order: 0;
+    flex: 0 1 auto;
+    min-height: 2.4rem;
+    margin: 0;
+  }
+}
+
 @media (max-width: 44rem) {
   h1 {
     font-size: 1.9rem;
@@ -341,5 +451,17 @@
 
   .cabecera-pagina > .menu:nth-child(2) {
     margin-left: -0.6em;
+  }
+}
+
+/* Seis secciones en 320 píxeles: con las letras anchas de Viñetas y Vidriera no cabían. */
+@media (max-width: 22rem) {
+  .carril .seccion {
+    font-size: 0.68rem;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion {
+    font-size: 0.6rem;
+    letter-spacing: -0.01em;
   }
 }

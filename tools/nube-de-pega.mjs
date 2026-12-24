@@ -53,6 +53,8 @@ const psql = (sql, seguido = false) =>
       { maxBuffer: 64 * 1024 * 1024 },
       (error, salida, queja) => (error ? mal(new Error(queja.match(/ERROR:\s*(.*)/)?.[1] ?? queja)) : bien(salida.trimEnd())),
     );
+    // Mientras Postgres arranca, psql se va sin leer lo que se le manda: ya lo cuenta su error.
+    p.stdin.on('error', () => {});
     p.stdin.end(sql);
   });
 

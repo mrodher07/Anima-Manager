@@ -12,6 +12,11 @@ export interface OpcionMenu {
   onElegir: () => void;
 }
 
+/** El nombre de un grupo de opciones, cuando la lista las tiene de varias clases. */
+export interface RotuloMenu {
+  rotulo: string;
+}
+
 /**
  * Un botón que despliega una lista. Se cierra al elegir, al pulsar fuera y con Escape, y se
  * recorre con las flechas.
@@ -30,7 +35,7 @@ export function Menu({
   /** De qué borde del botón cuelga. */
   lado?: 'izquierda' | 'derecha';
   /** `null` es una raya. */
-  opciones: (OpcionMenu | null)[];
+  opciones: (OpcionMenu | RotuloMenu | null)[];
 }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
@@ -79,6 +84,8 @@ export function Menu({
           {opciones.map((o, i) =>
             o === null ? (
               <hr key={i} />
+            ) : 'rotulo' in o ? (
+              <p key={i} role="presentation">{o.rotulo}</p>
             ) : (
               <button
                 key={i}

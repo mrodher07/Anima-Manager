@@ -108,6 +108,13 @@ p + .panel {
   font-size: 0.94rem;
 }
 
+@media (pointer: coarse) {
+  .plegable > summary,
+  .ayuda > summary {
+    min-height: var(--control);
+  }
+}
+
 .ayuda > div {
   margin: 0.2rem 0 0.4rem;
   padding-left: 1.4rem;
@@ -344,7 +351,7 @@ p + .panel {
   color: var(--energia);
 }
 
-/* Punteado debajo = tócalo y se tira. Vale para toda la ficha. */
+/* Una raya de puntos debajo = tócalo y se tira. Vale para toda la ficha. */
 .tirable {
   display: inline-block;
   padding: 0.08em 0.18em;
@@ -354,7 +361,7 @@ p + .panel {
   background: none;
   color: inherit;
   text-align: inherit;
-  text-decoration: underline dotted var(--texto-debil) 1.5px;
+  text-decoration: underline dotted var(--tirable) 2px;
   text-underline-offset: 0.2em;
   transition: background-color 0.1s, color 0.1s;
 }
@@ -368,6 +375,14 @@ p + .panel {
 
 .tirable:active {
   transform: scale(0.96);
+}
+
+/* Con el dedo, más alto sin mover lo de alrededor. */
+@media (pointer: coarse) {
+  .dato .cifra.tirable {
+    padding-block: 0.2em;
+    margin-block: -0.2em;
+  }
 }
 
 .barra {
@@ -387,7 +402,7 @@ p + .panel {
 
 /* ── Elegir ─────────────────────────────────────────────────────────────── */
 
-/* La raya de debajo es la misma que la de las pestañas: esto es lo que está puesto. */
+/* Lo que está puesto va relleno. */
 .segmentos,
 .pasador {
   display: flex;
@@ -457,9 +472,8 @@ p + .panel {
 
 .segmentos button[aria-pressed='true'],
 .pasador button[aria-pressed='true'] {
-  background: var(--panel-alto);
-  box-shadow: inset 0 -2px var(--acento);
-  color: var(--titulo);
+  background: var(--acento);
+  color: var(--sobre-acento);
   font-weight: var(--peso-fuerte);
 }
 

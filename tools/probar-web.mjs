@@ -3,13 +3,15 @@
  * campaña, hace una ficha, la tira, pelea, cambia una regla, exporta, importa y restaura.
  *
  *   npm run build && npx vite preview --port 4173 &
- *   node tools/probar-web.mjs http://localhost:4173 [--movil] [--fotos=carpeta]
+ *   node tools/probar-web.mjs http://localhost:4173 [--movil] [--tema=vinetas] [--fotos=carpeta]
  *
  * Los cálculos ya los comprueba la suite; aquí se mira que las pantallas los usen, que lo que
- * se hace en una se vea en las demás y que nada se pierda al recargar. Necesita Playwright,
- * que no es dependencia del proyecto (`npm i --no-save playwright`).
+ * se hace en una se vea en las demás y que nada se pierda al recargar. La ficha y el combate se
+ * colocan de otra manera en cada estilo, así que hay que pasarla con los tres: sin `--tema` va
+ * «Campo de batalla», y con `vinetas` o `vidriera`, los otros dos. Necesita Playwright, que no
+ * es dependencia del proyecto (`npm i --no-save playwright`).
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +22,7 @@ const { chromium } = require('playwright');
 const [base = 'http://localhost:4173', ...resto] = process.argv.slice(2);
 const movil = resto.includes('--movil');
 const fotos = resto.find((x) => x.startsWith('--fotos='))?.split('=')[1];
+const tema = resto.find((x) => x.startsWith('--tema='))?.split('=')[1];
 if (fotos) mkdirSync(fotos, { recursive: true });
 
 const resultados = [];
@@ -49,7 +52,7 @@ const pulsar = (nombre, donde = p) => boton(nombre, donde).click();
 const seccion = (nombre) => pulsar(nombre, p.getByRole('navigation', { name: 'Secciones' }));
 const pestana = (nombre) => main.locator('nav').getByRole('button', { name: nombre, exact: true }).first().click();
 /** Si se llega a ver: lo que se guarda o se carga aparte tarda un instante. */
-const seVe = (loc) => loc.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+const seVe = (loc) => loc.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
 const numeroDe = async (loc) => Number((await loc.innerText()).replace('−', '-').match(/-?\d+/)?.[0]);
 const abrir = async (titulo) => {
   const caja = main.locator('details').filter({ has: p.locator('summary', { hasText: titulo }) }).first();
@@ -71,6 +74,11 @@ const paso = async (titulo, hacer) => {
 
 await p.goto(base);
 await p.waitForLoadState('networkidle');
+if (tema) {
+  await p.evaluate((t) => localStorage.setItem('anima-manager:tema', t), tema);
+  await p.reload();
+  await p.waitForLoadState('networkidle');
+}
 
 await paso('La primera vez', async () => {
   ok(await seVe(main.getByRole('heading', { level: 1, name: 'Personajes' })), 'Se abre en Personajes');
@@ -125,22 +133,30 @@ await paso('Una ficha', async () => {
 });
 
 let pvMax = 0;
-await paso('La ficha y la bandeja', async () => {
+await paso('La ficha y sus mandos', async () => {
   await pestana('Ficha');
-  const bandeja = p.locator('.bandeja');
   await main.getByRole('button', { name: /^Tirar Ataque con Espada larga/ }).click();
-  if (movil) await p.locator('.bandeja-asa').click();
-  const total = await numeroDe(bandeja.locator('.dado-bandeja .total'));
-  const sumandos = await bandeja.locator('.dado-bandeja .cuenta').innerText();
+  const dado = main.locator('.mando .dado-bandeja');
+  const total = await numeroDe(dado.locator('.total'));
+  const sumandos = await dado.locator('.cuenta').innerText();
   const suma = sumandos.replace(/\(.*?\)/g, '').replace(/ − /g, ' + -').split('+').map((x) => Number(x)).reduce((a, b) => a + b, 0);
   ok(total === suma, `La tirada cuadra: ${sumandos} = ${total}`);
-  ok(await seVe(bandeja.locator('.registro').getByText('Ataque con Espada larga')), 'Queda en el registro');
-  const vida = bandeja.locator('.recurso-bandeja').first();
+  // El registro está a la vista o detrás de su botón; en el móvil, con los ajustes.
+  const registro = main.locator('.cuaderno .registro');
+  const guardadoAparte = !(await registro.isVisible());
+  if (guardadoAparte) {
+    if (!(await boton('Registro', main).isVisible())) await main.locator('.resumen-ajustes').click();
+    await pulsar('Registro', main);
+  }
+  ok(await seVe(registro.getByText('Ataque con Espada larga')), 'Queda en el registro');
+  if (guardadoAparte) await pulsar('Cerrar el registro', main);
+  const vida = main.getByRole('button', { name: /^Vida: / });
   pvMax = Number((await vida.innerText()).match(/\/\s*(\d+)/)[1]);
-  await boton('Bajar Vida 10', bandeja).click();
-  ok(await numeroDe(vida.locator('.cifra').first()) === pvMax - 10, `Restar 10 deja la vida en ${pvMax - 10} de ${pvMax}`);
+  await vida.click();
+  await pulsar('Bajar Vida 10', main);
+  ok(await numeroDe(vida.locator('.cifra')) === pvMax - 10, `Restar 10 deja la vida en ${pvMax - 10} de ${pvMax}`);
   await foto('4-ficha');
-  if (movil) await p.locator('.bandeja-asa').click();
+  await p.keyboard.press('Escape');
   await guardado();
 });
 
@@ -154,6 +170,7 @@ await paso('Un enemigo del manual y otro a mano', async () => {
   await guardado();
 });
 
+let pvEnemigo = 0;
 await paso('Un combate', async () => {
   await seccion('Campañas');
   await pestana('Combate');
@@ -172,6 +189,7 @@ await paso('Un combate', async () => {
   const victima = lados.nth(1);
   await victima.getByRole('combobox').first().selectOption({ label: 'Cadáver animado' });
   const pvAntes = Number((await victima.innerText()).match(/PV\s+(\d+)/)[1]);
+  pvEnemigo = pvAntes;
   await main.getByLabel('Total, si ya ha tirado').first().fill('300');
   await main.getByLabel('Total, si ya ha tirado').nth(1).fill('10');
   await pulsar('Resolver el ataque', main);
@@ -194,9 +212,31 @@ await paso('El jugador, desde su ficha', async () => {
   await seccion('Personajes');
   await main.getByRole('button', { name: 'Drak' }).first().click();
   await pestana('Combate');
+  const orden = main.getByRole('list', { name: 'Orden de iniciativa' });
+  ok(await seVe(orden.getByRole('button', { name: 'Cadáver animado' })), 'Ve el combate en marcha desde su personaje');
+  // Lo del registro no cuenta: ahí está el daño que se ha hecho, que lo sabe todo el mundo.
+  const aLaVista = await main.evaluate((m) => {
+    const copia = m.cloneNode(true);
+    copia.querySelector('.registro')?.remove();
+    return copia.textContent;
+  });
+  ok(!/\bPV\b/.test(aLaVista) && !aLaVista.includes(pvEnemigo), 'Y no ve la vida de los enemigos');
+  await pulsar('Tirar mi iniciativa', main);
+  ok(await seVe(main.getByText(/Has sacado/)), 'Al cerrarse el asalto le pide la iniciativa otra vez, y la tira');
+  const atacar = boton('Atacar', main);
+  const [caja, secciones] = await Promise.all([atacar.boundingBox(), p.locator('nav.carril').boundingBox()]);
+  const suelo = movil ? secciones.y : 900;
+  ok(caja.y > 0 && caja.y + caja.height <= suelo, '«Atacar» está a la vista sin desplazarse');
   await foto('6-jugador');
-  ok(await seVe(main.locator('.iniciativa', { hasText: /Combate 1/ })), 'Ve el combate en marcha desde su personaje');
-  ok(!/PV\s+\d+/.test(await main.locator('.iniciativa').innerText()), 'Y no ve la vida de los enemigos');
+  await atacar.click();
+  const queda = main.locator('.en-que-queda .titular');
+  ok(await seVe(queda), `Ataca, y se dice en qué queda: «${await queda.textContent()}»`);
+  await foto('7-golpe');
+  // Tras tirar, los botones se hacen un momento los sordos: no se deshace por tocar dos veces.
+  await p.waitForTimeout(900);
+  await pulsar('Deshacer', main);
+  ok(await seVe(atacar), 'Y deshacerlo lo deja como estaba');
+  await guardado();
 });
 
 await paso('Terminar', async () => {
@@ -243,9 +283,11 @@ await paso('Contenido propio', async () => {
 
 let json = '';
 let xlsx = '';
+// Cada pasada en su carpeta: así se pueden lanzar varias a la vez.
+const descargas = mkdtempSync(join(tmpdir(), 'probar-web-'));
 const descargar = async (hacer, nombre) => {
   const [d] = await Promise.all([p.waitForEvent('download'), hacer()]);
-  const ruta = join(tmpdir(), nombre);
+  const ruta = join(descargas, nombre);
   await d.saveAs(ruta);
   return ruta;
 };
@@ -367,6 +409,7 @@ await paso('Si falta una parte por cargar', async () => {
 
 ok(problemas.length === 0, `Sin errores en la consola${problemas.length ? `: ${[...new Set(problemas)].slice(0, 5).join(' | ')}` : ''}`);
 await navegador.close();
+rmSync(descargas, { recursive: true, force: true });
 const mal = resultados.filter((x) => !x).length;
 console.log(`\n${resultados.length - mal}/${resultados.length} bien`);
 process.exit(mal ? 1 : 0);

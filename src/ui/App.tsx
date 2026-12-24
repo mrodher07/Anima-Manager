@@ -20,8 +20,8 @@ import { useCombateActivo } from './estadoCombate';
 import { Icono, type NombreIcono } from './Icono';
 import { LimiteError } from './LimiteError';
 import { Menu } from './Menu';
-import { ir, useRuta } from './ruta';
-import { TEMAS, aplicarTema, guardarTema, temaDe, temaGuardado } from './temas';
+import { ir, useRuta, vistaDe } from './ruta';
+import { ESTILOS, EstiloActual, aplicarTema, guardarTema, temaDe, temaGuardado, temasDe } from './temas';
 import { VistaPersonajes } from './VistaPersonajes';
 import './estilos/index.css';
 
@@ -77,28 +77,34 @@ function AvisoCombate({
   combate,
   mios,
   soyElMaster,
+  yaEn,
 }: {
   combate: Combate;
   mios: string[];
   soyElMaster: boolean;
+  /** El personaje cuyo combate está abierto: ahí ya se dice de quién es el turno. */
+  yaEn?: string;
 }) {
   const leToca = actuando(combate);
   const mio = combate.participantes.find((p) => p.tipo === 'personaje' && mios.includes(p.refId));
   const meToca = !soyElMaster && leToca?.tipo === 'personaje' && mios.includes(leToca.refId);
+  // Quien lleva a dos sí tiene que enterarse de que le toca al otro.
+  if (yaEn && !(meToca && leToca.refId !== yaEn)) return null;
+  const texto = meToca
+    ? 'Es tu turno'
+    : leToca
+      ? `Asalto ${combate.asalto}, le toca a ${leToca.nombre}`
+      : combate.asalto > 1 ? `Iniciativas del asalto ${combate.asalto}` : 'Se tira iniciativa';
+  const [asalto, aQuien] = !meToca && leToca ? texto.split(/(?=, le toca)/) : [texto];
   return (
     <button
       className={`aviso-combate${meToca ? ' me-toca' : ''}`}
+      aria-label={texto}
       onClick={() =>
         soyElMaster || !mio ? ir(['campanas', 'combate']) : ir(['personajes', (meToca ? leToca : mio).refId, 'combate'])}
     >
       <Icono nombre="espada" />
-      <span>
-        {meToca
-          ? 'Es tu turno'
-          : leToca
-            ? <><span className="asalto">Asalto {combate.asalto}, </span>le toca a {leToca.nombre}</>
-            : combate.asalto > 1 ? `Iniciativas del asalto ${combate.asalto}` : 'Se tira iniciativa'}
-      </span>
+      <span>{asalto}{aQuien && <span className="a-quien">{aQuien}</span>}</span>
     </button>
   );
 }
@@ -210,6 +216,8 @@ function Aplicacion() {
   );
 
   const personaje = personajes.find((p) => p.id === abiertoId) ?? null;
+  // La ficha y el combate llenan la pantalla a la manera de cada estilo, y el armazón se aparta.
+  const vista = personaje ? vistaDe(ruta[2]) : undefined;
 
   // Una dirección que apunta a una ficha que ya no está vuelve a la lista.
   useEffect(() => {
@@ -373,7 +381,7 @@ function Aplicacion() {
   };
 
   return (
-    <div className="app">
+    <div className={vista === 'ficha' || vista === 'combate' ? 'app en-juego' : 'app'} data-vista={vista}>
       <header className="armazon">
         <nav className="carril" aria-label="Secciones">
           <button className="marca" onClick={() => ir(['personajes'])} aria-label="Anima Manager, ir al principio">
@@ -395,7 +403,13 @@ function Aplicacion() {
         <div className="franja">
           <Menu
             clase="accion callada campana-activa"
-            boton={<><strong>{campana?.nombre ?? 'Sin campaña'}</strong> <Icono nombre="abajo" /></>}
+            boton={(
+              <>
+                <Icono nombre="campanas" />
+                <strong>{campana?.nombre ?? 'Sin campaña'}</strong>
+                <Icono nombre="abajo" />
+              </>
+            )}
             opciones={[
               ...campanas.map((c) => opcionCampana(c, 'campanas')),
               ...cuenta.campanasAjenas.map((c) => opcionCampana(c, 'gente')),
@@ -411,7 +425,12 @@ function Aplicacion() {
           )}
           <span className="hueco" />
           {combate && (
-            <AvisoCombate combate={combate} mios={personajes.map((p) => p.id)} soyElMaster={soyElMaster} />
+            <AvisoCombate
+              combate={combate}
+              mios={personajes.map((p) => p.id)}
+              soyElMaster={soyElMaster}
+              yaEn={vista === 'combate' ? personaje?.id : undefined}
+            />
           )}
           <EstadoNube cuenta={cuenta} />
           <Menu
@@ -419,13 +438,19 @@ function Aplicacion() {
             clase="accion callada solo-icono"
             lado="derecha"
             boton={<Icono nombre={temaDe(tema).icono} />}
-            opciones={TEMAS.map((t) => ({
-              texto: t.nombre,
-              descripcion: t.descripcion,
-              icono: t.icono,
-              actual: t.id === tema,
-              onElegir: () => cambiarTema(t.id),
-            }))}
+            opciones={ESTILOS.flatMap((e, i) => {
+              const suyos = temasDe(e.id);
+              return [
+                ...(suyos.length > 1 ? [{ rotulo: e.nombre }] : i > 0 && temasDe(ESTILOS[i - 1].id).length > 1 ? [null] : []),
+                ...suyos.map((t) => ({
+                  texto: t.nombre,
+                  descripcion: t.descripcion,
+                  icono: t.icono,
+                  actual: t.id === tema,
+                  onElegir: () => cambiarTema(t.id),
+                })),
+              ];
+            })}
           />
         </div>
       </header>
@@ -433,7 +458,7 @@ function Aplicacion() {
       <main className="contenido">
         <LimiteError clave={ruta.join('/')}>
           <Suspense fallback={<div className="pagina"><p className="debil abriendo">Abriendo…</p></div>}>
-            {pantalla()}
+            <EstiloActual.Provider value={temaDe(tema).estilo}>{pantalla()}</EstiloActual.Provider>
           </Suspense>
         </LimiteError>
         {!personaje && (

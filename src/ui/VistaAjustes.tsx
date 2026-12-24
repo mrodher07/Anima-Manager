@@ -38,7 +38,7 @@ export function VistaAjustes({ pestana: pedida, tema, onTema, ...resto }: Props)
         onElegir={(id) => ir(['ajustes', id === 'cuenta' ? null : id])}
       />
       {pestana === 'cuenta' && <VistaCuenta {...resto} />}
-      {pestana === 'aspecto' && <VistaAspecto tema={tema} onTema={onTema} />}
+      {pestana === 'aspecto' && <VistaAspecto tema={tema} onTema={onTema} modelos={resto.fichas} />}
       {pestana === 'copia' && <VistaCopia onRecargar={resto.onRecargar} />}
     </div>
   );

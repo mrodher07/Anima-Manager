@@ -6,26 +6,30 @@
  * Todas son libres (SIL Open Font License 1.1).
  */
 
-/* Eczar: los nombres y las cifras del tema de casa. */
+/* El Messiri y Barlow Semi Condensed: los títulos y lo demás de Campo de batalla. */
 @font-face {
-  font-family: 'Eczar';
-  font-weight: 400 800;
+  font-family: 'El Messiri';
+  font-weight: 400 700;
   font-display: swap;
-  src: url('@fontsource-variable/eczar/files/eczar-latin-wght-normal.woff2') format('woff2');
+  src: url('@fontsource-variable/el-messiri/files/el-messiri-latin-wght-normal.woff2') format('woff2');
 }
-
-/* Alegreya Sans: el texto. Se usan el 500 y el 800; el 400 se queda fino sobre fondo oscuro. */
 @font-face {
-  font-family: 'Alegreya Sans';
+  font-family: 'Barlow Semi Condensed';
   font-weight: 400 500;
   font-display: swap;
-  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2');
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Alegreya Sans';
-  font-weight: 600 800;
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 600;
   font-display: swap;
-  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2') format('woff2');
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 700 900;
+  font-display: swap;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-700-normal.woff2') format('woff2');
 }
 
 /* Besley y Libre Franklin: la placa de fábrica y el catálogo del tema steampunk. */
@@ -54,4 +58,38 @@
   font-weight: 400 900;
   font-display: swap;
   src: url('@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Reggae One y M PLUS 1: los gritos y los bocadillos de Viñetas. */
+@font-face {
+  font-family: 'Reggae One';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/reggae-one/files/reggae-one-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS 1';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/m-plus-1/files/m-plus-1-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Texturina y Alegreya Sans: la inscripción y la letra menuda de Vidriera. */
+@font-face {
+  font-family: 'Texturina';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/texturina/files/texturina-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2') format('woff2');
 }

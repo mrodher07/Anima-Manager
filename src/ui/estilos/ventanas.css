@@ -81,6 +81,12 @@
   color: var(--texto-debil);
 }
 
+.menu-lista p {
+  padding: 0.55rem 0.7rem 0.2rem;
+  color: var(--texto-debil);
+  font-size: 0.88rem;
+}
+
 .menu-lista hr {
   margin: 0.35rem 0.7rem;
   border: 0;

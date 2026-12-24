@@ -1,0 +1,953 @@
+/*
+ * La ficha y el combate: lo que comparten los tres estilos.
+ *
+ * Aquí va cómo es cada pieza —un medidor, el orden, el rival, los dos totales—. Dónde va cada
+ * una y de qué está hecha lo dice la hoja de su estilo: `campo.css`, `vinetas.css` y
+ * `vidriera.css`. Las tres cuentan con dos medidas que apunta la propia pantalla: `--alto-cielo`,
+ * lo que tapa la cabecera, y `--alto-mando`, lo que tapan los mandos.
+ */
+
+.juego {
+  --alto-cielo: 0px;
+  --alto-mando: 0px;
+  /* La raya que separa: más floja que un borde, porque va por encima de una imagen. */
+  --raya: var(--borde-suave);
+  position: relative;
+  flex: 1;
+}
+
+.en-juego .contenido {
+  grid-row: 1 / -1;
+}
+
+.juego .rotulo {
+  color: var(--texto-debil);
+  font-size: 0.86rem;
+  line-height: 1.15;
+}
+
+/* ── Caras ──────────────────────────────────────────────────────────────── */
+
+.rostro {
+  display: grid;
+  /* Lo que mida la caja, y no lo que mida la imagen. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  background: var(--panel-alto);
+}
+
+.rostro img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.rostro .inicial {
+  color: var(--texto-tenue);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+}
+
+/* ── Medidores ──────────────────────────────────────────────────────────── */
+
+.medidores {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr));
+  gap: 0.5rem 1.1rem;
+}
+
+.medidor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  align-content: center;
+  gap: 0 0.4rem;
+  min-height: 2.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.medidor .rotulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.medidor .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0.14rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--texto-debil) 26%, transparent);
+  color: var(--titulo);
+  stroke-width: 2.6;
+}
+
+.medidor .cuanto {
+  white-space: nowrap;
+}
+
+.medidor .cifra {
+  color: var(--energia);
+  font-size: 1.45rem;
+}
+
+.medidor .de-tope {
+  font-size: 0.86rem;
+}
+
+.medidor .barra {
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 0.3rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--texto-debil) 24%, transparent);
+  overflow: hidden;
+}
+
+.medidor:hover .rotulo,
+.medidor[aria-expanded='true'] .rotulo {
+  color: var(--titulo);
+}
+
+.medidor[aria-expanded='true'] .ico {
+  background: var(--energia);
+  color: var(--fondo);
+}
+
+/* Los pasos salen justo encima, sin mover nada de sitio. */
+.pasos {
+  position: absolute;
+  z-index: 8;
+  left: -0.4rem;
+  bottom: calc(100% + 0.6rem);
+  display: grid;
+  grid-template-columns: repeat(6, 2.75rem);
+  gap: 0.35rem;
+  padding: 0.6rem;
+  border-radius: var(--radio-caja);
+  background: var(--panel-alto);
+  box-shadow: var(--sombra);
+}
+
+.pasos .accion {
+  min-width: 0;
+  padding: 0;
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.pasos .callada {
+  grid-column: span 3;
+  font-family: var(--letra-texto);
+  font-weight: var(--peso-texto);
+  font-size: 0.94rem;
+}
+
+/* ── Lo que se declara antes de tirar ───────────────────────────────────── */
+
+.situacion {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.situacion .rotulo {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+/* Lo que está puesto y va a contar en la próxima tirada. */
+.situacion .puesto .rotulo {
+  color: var(--titulo);
+  font-weight: var(--peso-fuerte);
+}
+
+.juego .pasador button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.juego .pasador input {
+  flex: 1 1 0;
+  font-size: 1.2rem;
+}
+
+.juego .segmentos {
+  width: 100%;
+}
+
+.juego .segmentos button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  /* «Sorpresa −90» se parte entre la palabra y el número, nunca por en medio. */
+  overflow-wrap: normal;
+}
+
+/* En el móvil van plegados detrás de una frase que dice lo que hay puesto. */
+.resumen-ajustes {
+  display: none;
+  justify-content: space-between;
+  text-align: left;
+}
+
+/* ── El orden ───────────────────────────────────────────────────────────── */
+
+.orden {
+  --aro: var(--aliado);
+  --cara: 3.05rem;
+  display: flex;
+  align-items: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.orden::-webkit-scrollbar {
+  display: none;
+}
+
+.orden > li {
+  flex: 0 1 5.4rem;
+  min-width: 3.5rem;
+}
+
+.orden > .enemigo {
+  --aro: var(--enemigo);
+}
+
+.orden > li > * {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+}
+
+.orden .cifra {
+  font-size: 1.06rem;
+}
+
+.orden .nombre {
+  max-width: 100%;
+  color: var(--texto-tenue);
+  font-size: 0.84rem;
+  line-height: 1.12;
+}
+
+.orden [aria-current] .cifra {
+  font-size: 1.4rem;
+}
+
+.orden [aria-current] .nombre {
+  color: var(--titulo);
+}
+
+/* El nombre entero donde cabe; donde no, el de pila. */
+.nombre > .corto {
+  display: none;
+}
+
+/* ── El de enfrente ─────────────────────────────────────────────────────── */
+
+.enfrente {
+  --aro: var(--enemigo);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.enfrente.personaje {
+  --aro: var(--aliado);
+}
+
+.enfrente .quien-es {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.enfrente .nombre {
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 1.18rem;
+  line-height: 1.08;
+}
+
+.enfrente .lejos-de {
+  color: var(--texto-tenue);
+  font-size: 0.94rem;
+  line-height: 1.2;
+}
+
+.enfrente > .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-left: auto;
+  color: var(--texto-debil);
+}
+
+/* La lista de verdad, invisible y encima de todo: se abre la del sistema, que ya se conoce. */
+.enfrente > select {
+  position: absolute;
+  inset: -0.3rem;
+  width: calc(100% + 0.6rem);
+  height: calc(100% + 0.6rem);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.enfrente:hover .nombre {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+.enfrente:has(select:focus-visible) {
+  outline: 2px solid var(--acento-vivo);
+  outline-offset: 0.3rem;
+}
+
+.pista {
+  color: var(--texto-debil);
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+/* ── Con qué ────────────────────────────────────────────────────────────── */
+
+.con-que {
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 1.24rem;
+  line-height: 1.1;
+}
+
+select.con-que {
+  min-height: 2.2rem;
+  padding: 0 1.6em 0 0;
+  border-width: 0 0 1px;
+  border-color: var(--raya);
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.sin-arma,
+.unica-forma {
+  color: var(--texto-tenue);
+  line-height: 1.3;
+}
+
+.cifras {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.2rem;
+}
+
+.cuanto-hace {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.cuanto-hace .cifra {
+  color: var(--titulo);
+  font-size: 2.95rem;
+  line-height: 0.95;
+}
+
+.bono-puesto {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.15rem;
+  padding-left: 0.6rem;
+  border-radius: var(--radio);
+  background: var(--tinte-aviso);
+  color: var(--golpe-texto);
+  font-weight: var(--peso-fuerte);
+}
+
+.bono-puesto button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bono-puesto .ico {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ── Los botones de golpear ─────────────────────────────────────────────── */
+
+.golpes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  height: 100%;
+  grid-template-rows: 1fr auto;
+}
+
+/* El único relleno de su color en toda la pantalla: lo que toca hacer. */
+.tajo {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.6rem;
+  padding: 0.2rem 0.6rem;
+  border: 0;
+  border-radius: calc(var(--radio) + 2px);
+  background: var(--golpe);
+  color: var(--sobre-golpe);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 1.88rem;
+  line-height: 1;
+  transition: filter 0.12s;
+}
+
+.tajo .ico {
+  width: 1.88rem;
+  height: 1.88rem;
+}
+
+.tajo small {
+  display: block;
+  font-family: var(--letra-texto);
+  font-weight: var(--peso-fuerte);
+  font-size: 0.95rem;
+  line-height: 1.1;
+}
+
+.tajo.de-iniciativa {
+  font-size: 1.4rem;
+}
+
+.tajo:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.tajo:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tajo:disabled {
+  background: color-mix(in srgb, var(--texto-debil) 18%, transparent);
+  color: var(--texto-debil);
+}
+
+.golpes .accion {
+  min-width: 0;
+  padding-inline: 0.6em;
+}
+
+.golpes.despues .accion {
+  grid-column: 1 / -1;
+}
+
+.golpes .listo {
+  min-height: 3.6rem;
+  font-size: 1.2rem;
+}
+
+/* ── Lo que sale de un botón ────────────────────────────────────────────── */
+
+.emergente {
+  position: relative;
+  display: grid;
+}
+
+.emergente-hoja {
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
+  width: min(25rem, 100vw - 2rem);
+  max-height: min(70dvh, 36rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 1rem 1.1rem 1.15rem;
+  border-radius: var(--radio-caja);
+  background: var(--panel-alto);
+  box-shadow: var(--sombra);
+  text-align: left;
+}
+
+.emergente-hoja h3 {
+  margin: 1.1rem 0 0.6rem;
+  font-size: 1.1rem;
+}
+
+.emergente-hoja h3:first-child {
+  margin-top: 0;
+}
+
+.emergente-hoja .cuantas-defensas {
+  margin-top: 1rem;
+}
+
+.emergente-hoja .rejilla.corta {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.7rem 0.9rem;
+}
+
+/* ── En qué acaba ───────────────────────────────────────────────────────── */
+
+.en-que-acaba:focus {
+  outline: none;
+}
+
+.totales {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  animation: caer 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.un-total {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.un-total .cifra {
+  color: var(--titulo);
+  font-size: 4.4rem;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.un-total.suyo .cifra {
+  color: var(--golpe-texto);
+}
+
+.un-total .cuenta,
+.totales .contra {
+  color: var(--texto-tenue);
+  font-size: 0.9rem;
+  line-height: 1.25;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.en-que-queda {
+  display: grid;
+  gap: 0.15rem;
+  justify-items: start;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.en-que-queda p {
+  color: var(--texto-tenue);
+}
+
+.en-que-queda p + p {
+  margin-top: 0;
+}
+
+.en-que-queda .titular {
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 2.3rem;
+  line-height: 1.04;
+}
+
+.critico-de {
+  margin-top: 0.35rem;
+  padding: 0.1rem 0.6rem 0.15rem;
+  border-radius: var(--radio);
+  background: var(--golpe);
+  color: var(--sobre-golpe);
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+/* Lo que tiene que decir el otro para saber en qué acaba. */
+.lo-suyo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.lo-suyo > * + * {
+  margin-top: 0;
+}
+
+.lo-suyo .campo {
+  flex: 1 1 5rem;
+  max-width: 9rem;
+}
+
+.lo-suyo .campo:has(select) {
+  flex-basis: 8.4rem;
+}
+
+/* ── El registro ────────────────────────────────────────────────────────── */
+
+.cuaderno {
+  border-radius: var(--radio-caja);
+}
+
+.cuaderno .registro {
+  flex: none;
+  min-height: 0;
+  max-height: inherit;
+  padding: 0 1rem 0.4rem;
+  border-top: 0;
+}
+
+.cuaderno .registro > header {
+  background: none;
+}
+
+.cerrar-cuaderno {
+  position: absolute;
+  z-index: 2;
+  top: 0.1rem;
+  right: 0.3rem;
+}
+
+/* Con la equis a la vista, el «Vaciar» se corre a su izquierda. */
+.cuaderno.abierto .registro > header {
+  padding-right: 2.4rem;
+}
+
+/* ── Los dos frente a frente, cuando no hay mapa ────────────────────────── */
+
+.frente-a-frente {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.paisaje {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Debajo de la pantalla ──────────────────────────────────────────────── */
+
+.aparte {
+  padding-top: 2rem;
+}
+
+.aparte > div {
+  scroll-margin-top: 4rem;
+}
+
+@media (max-width: 68rem) {
+  .aparte {
+    padding-top: 1.4rem;
+  }
+
+  .aparte > div {
+    scroll-margin-top: 0.8rem;
+  }
+}
+
+/* ── La hoja ────────────────────────────────────────────────────────────── */
+
+/*
+ * Al saltar desde el índice o llegar con el teclado, que nada quede debajo de las barras ni de
+ * los mandos: `--tapa-arriba` y `--tapa-abajo` son lo que tapan en cada estilo.
+ */
+.juego :is(.hoja, .cabeza) {
+  --tapa-arriba: calc(var(--franja) + var(--control) + 0.6rem);
+  --tapa-abajo: 1rem;
+}
+
+.juego :is(.hoja, .cabeza) :is(.panel, a, button, input, select, textarea, summary) {
+  scroll-margin-block: var(--tapa-arriba) var(--tapa-abajo);
+}
+
+@media (max-width: 68rem) {
+  .juego :is(.hoja, .cabeza) {
+    --tapa-arriba: calc(var(--control) + 0.5rem);
+    --tapa-abajo: calc(var(--alto-mando) + var(--bajo) + 0.6rem);
+  }
+
+  .vista-combate :is(.plancha, .nave) > :not(.mando) :is(button, input, select) {
+    scroll-margin-bottom: calc(var(--alto-mando) + var(--bajo) + 0.6rem);
+  }
+}
+
+/* Tumbado, los mandos del combate van al lado. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  .vista-combate :is(.plancha, .nave) > :not(.mando) :is(button, input, select) {
+    scroll-margin-bottom: calc(var(--bajo) + 0.4rem);
+  }
+}
+
+.pareja {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+  gap: 0 2.6rem;
+}
+
+.lineas > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 1.8rem;
+}
+
+.lineas .cifra {
+  font-size: 1.24rem;
+}
+
+/* Con el dedo se acierta en toda la punta de la línea, de alto a bajo, y no sólo en el número. */
+@media (pointer: coarse) {
+  .juego .lineas > li {
+    min-height: 2.6rem;
+    padding-block: 0;
+  }
+
+  .juego .lineas .tirable {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: flex-end;
+    min-width: 3.4rem;
+    margin-block: 0;
+  }
+}
+
+.juego .tabla-ta {
+  width: 100%;
+}
+
+.juego .tabla-ta :is(th, td):not(:first-child) {
+  padding-inline: 0.3rem 0;
+}
+
+/* ── Los paisajes ───────────────────────────────────────────────────────── */
+
+.paisaje {
+  background: linear-gradient(to bottom, var(--alto-del-cielo), var(--bajo-del-cielo) 72%);
+}
+
+.paisaje .estrellas {
+  fill: none;
+  stroke: var(--astro);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.paisaje .halo {
+  fill: var(--astro);
+  opacity: 0.14;
+}
+
+.paisaje .astro { fill: var(--astro); }
+.paisaje .lejos { fill: var(--lejos); }
+.paisaje .medio { fill: var(--medio); }
+.paisaje .cerca { fill: var(--cerca); }
+.paisaje .suelo { fill: var(--suelo); }
+
+.paisaje .humo {
+  fill: var(--lejos);
+  opacity: 0.55;
+}
+
+.paisaje .aves {
+  fill: none;
+  stroke: var(--cerca);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/*
+ * Lo que cambia con el tema va en quien lo lleva puesto, y no en el dibujo: así cada muestra de
+ * Ajustes se pinta con el suyo aunque la aplicación lleve otro.
+ */
+:root,
+[data-tema='oscuro'] {
+  --con-estrellas: inline;
+  --con-aves: none;
+  --con-maquinas: none;
+  --con-castillos: none;
+  --alto-del-cielo: #0a222c;
+  --bajo-del-cielo: #24606a;
+  --astro: #e6f5ec;
+  --lejos: #1d4b56;
+  --medio: #143943;
+  --cerca: #0e2a33;
+  --suelo: #081c22;
+}
+
+[data-tema='claro'] {
+  --con-estrellas: none;
+  --con-aves: inline;
+  --con-maquinas: none;
+  --con-castillos: none;
+  --alto-del-cielo: #aecbd1;
+  --bajo-del-cielo: #ecefdf;
+  --astro: #fff8e0;
+  --lejos: #a9c3c6;
+  --medio: #86a9ae;
+  --cerca: #648a90;
+  --suelo: #47696f;
+}
+
+[data-tema='steampunk'] {
+  --con-estrellas: inline;
+  --con-aves: none;
+  --con-maquinas: inline;
+  --con-castillos: none;
+  --alto-del-cielo: #1b3029;
+  --bajo-del-cielo: #b0793a;
+  --astro: #ffd98a;
+  --lejos: #7a5f38;
+  --medio: #3f4a34;
+  --cerca: #1f3429;
+  --suelo: #0c1f19;
+}
+
+[data-tema='medieval'] {
+  --con-estrellas: none;
+  --con-aves: none;
+  --con-maquinas: none;
+  --con-castillos: inline;
+  --alto-del-cielo: #6f8fb0;
+  --bajo-del-cielo: #ecdcae;
+  --astro: #e9b84a;
+  --lejos: #a7ab9a;
+  --medio: #7c8a6b;
+  --cerca: #586b4c;
+  --suelo: #3f4a34;
+}
+
+.paisaje .estrellas { display: var(--con-estrellas); }
+.paisaje .del-claro { display: var(--con-aves); }
+.paisaje .del-steampunk { display: var(--con-maquinas); }
+.paisaje .del-medieval { display: var(--con-castillos); }
+
+/* ── Móvil y tableta ────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  .app.en-juego {
+    position: relative;
+    padding-bottom: var(--bajo);
+  }
+
+  /*
+   * Con el combate abierto, la franja deja su sitio a Ficha, Combate y Editar y se queda en los
+   * iconos: la campaña, si le toca a otro personaje de uno, la nube y el tema.
+   */
+  .en-juego[data-vista='combate'] {
+    --iconos: calc(2 * var(--control) + 0.4rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube, .franja > .aviso-combate) {
+    --iconos: calc(3 * var(--control) + 0.8rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) {
+    --iconos: calc(4 * var(--control) + 1.2rem);
+  }
+
+  .en-juego[data-vista='combate'] .franja {
+    position: absolute;
+    z-index: 22;
+    inset: 0 0 auto auto;
+    flex-wrap: nowrap;
+    min-height: 3.1rem;
+    padding: 0 0.3rem 0 0;
+    border: 0;
+    background: none;
+  }
+
+  .en-juego[data-vista='combate'] :is(.campana-activa, .aviso-combate) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    order: 0;
+    width: var(--control);
+    min-height: var(--control);
+    margin: 0;
+    padding: 0;
+  }
+
+  .en-juego[data-vista='combate'] .campana-activa > .ico:first-child {
+    display: block;
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .en-juego[data-vista='combate'] :is(.campana-activa > strong, .aviso-combate > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .en-juego[data-vista='combate'] .campana-activa > .ico:last-child {
+    display: none;
+  }
+}
+
+/*
+ * En la mano no caben las tres pestañas y todos los iconos: en plena pelea sobra el de la campaña,
+ * que está con su nombre en la ficha y en las demás secciones.
+ */
+@media (max-width: 44rem) {
+  .en-juego[data-vista='combate'] {
+    --iconos: calc(var(--control) + 0.3rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube, .franja > .aviso-combate) {
+    --iconos: calc(2 * var(--control) + 0.4rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) {
+    --iconos: calc(3 * 2.4rem + 0.6rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) .franja .accion {
+    width: 2.4rem;
+  }
+
+  .en-juego[data-vista='combate'] .franja > .menu:has(> .campana-activa) {
+    display: none;
+  }
+}
+
+/* Los móviles más estrechos: las pestañas comparten línea con los iconos. */
+@media (max-width: 23rem) {
+  [data-estilo] .juego.vista-combate .pestanas button {
+    padding-inline: 0.55rem;
+    font-size: 0.9rem;
+  }
+}

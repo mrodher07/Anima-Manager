@@ -3,8 +3,9 @@
 Aplicación para llevar el control de partidas del juego de rol
 **Anima: Beyond Fantasy**: creación de personajes, fichas y gestión de campañas.
 
-Funciona igual en ordenador y en móvil, con cuatro temas visuales: **oscuro** (por
-defecto), **claro**, **steampunk** y **medieval**.
+Funciona igual en ordenador y en móvil, y la ficha y el combate se ven como prefieras, siempre
+con vuestros retratos y vuestros mapas: **Campo de batalla** (con cuatro temas: oscuro, que es
+el de por defecto, claro, steampunk y medieval), **Viñetas** o **Vidriera**.
 
 ## Instalación
 
@@ -80,6 +81,8 @@ dependencia del proyecto: `npm i --no-save playwright`):
 | `tools/probar-mesa.mjs` | Una máster en su ordenador y un jugador en su móvil, cada uno con su cuenta, jugando a la vez. Mira que lo que hace uno le llegue al otro y que **nadie vea ni toque lo que no es suyo** |
 | `tools/nube-de-pega.mjs` | La nube de esa prueba: un Postgres vacío y local con `supabase/esquema.sql` tal cual, así que las políticas que se prueban son las de verdad. La base de datos de tu mesa no se toca |
 | `tools/fotos.mjs` | Fotografía todas las pantallas con una partida de ejemplo, en el tema y el ancho que se le pida. Con `--revisar` busca además botones sin nombre, campos sin etiqueta, cifras que no caben en su casilla y botones demasiado pequeños para un dedo |
+
+A las tres se les puede decir con qué aspecto: `--tema=vinetas`, `--tema=vidriera`…
 
 ## Programa de escritorio
 
@@ -166,9 +169,9 @@ Al **abrir un personaje** entras en él, con tres vistas dentro:
 | **Combate** | Jugar: tu iniciativa y tu turno, resolver un asalto, invocar y el mapa de batalla |
 | **Editar** | Identidad, características, ventajas, habilidades, equipo, Ki, poderes y trasfondo, con lo que te queda por gastar siempre a la vista |
 
-Y al lado, siempre en el mismo sitio, **la bandeja**: la vida, el cansancio, el Zeón, el Ki o
-los CV que tengas, el dado y el registro de tiradas. En el móvil es un cajón que se abre
-desde abajo.
+Y siempre en el mismo sitio, **los mandos**: la vida y el cansancio, y el Zeón o el Ki si los
+usas, que se tocan para subirlos o bajarlos; el modificador, el dado y el registro de tiradas.
+En el móvil van pegados abajo, y en tu turno «Atacar» está a la vista sin mover la página.
 
 Una **campaña activa** tiene las suyas:
 
@@ -217,9 +220,12 @@ src/nube/        Sincronización con Supabase, toda opcional
   cuenta.ts        Registro, sesión y sincronización periódica
 src/ui/          Interfaz React: una `Vista…` por pantalla y las piezas que comparten
   campana/ arcana/ editor/ mapa/   Las pestañas de cada una
+  combate/         El combate de quien juega: qué se puede hacer, y cómo lo dibuja cada estilo
+  escena/          Los retratos y los mapas, a color, a tinta o en cristal; el rosetón y los paisajes
   ruta.ts          La dirección de cada pantalla
-  temas.ts         Qué temas hay
-  estilos/         El CSS, por piezas. Los colores y las letras, en temas.css
+  temas.ts         Qué estilos hay, y qué temas tiene cada uno
+  estilos/         El CSS, por piezas. Los colores y las letras, en temas.css; la disposición de
+                   cada estilo, en campo.css, vinetas.css y vidriera.css
 public/          Iconos, manifiesto y `tema.js`, que pone el tema antes de pintar nada
 supabase/        El SQL que hay que ejecutar en el proyecto de Supabase
 tools/           Extractores (el .xlsm original y los PDF de cada suplemento) y las pruebas
@@ -263,36 +269,55 @@ manuales. Se pueden crear entradas de cualquiera de las 31 colecciones, y el edi
 dirigido por esquema (`src/datos/esquemas.ts`): describir una colección basta para poder
 editarla.
 
-**La interfaz es una hoja y una bandeja.** En una mesa de rol hay un papel que se consulta y
-un sitio donde se tiran los dados, y aquí también: la hoja a un lado, y al otro la bandeja,
-que no se mueve de donde está se mire lo que se mire. Por eso restar vida o ver qué ha sacado
-alguien es siempre el mismo gesto.
+**La interfaz es una escena y unos mandos.** En la ficha y en el combate manda la imagen —el
+retrato, el rival, el mapa—, y lo que se hace jugando está en una placa que no se mueve de donde
+está se mire lo que se mire. Por eso restar vida, tirar o ver qué ha sacado alguien es siempre el
+mismo gesto. En las pantallas de mirar y escribir, como la mesa del máster o el editor, ese
+sitio es una bandeja al lado de la página.
+
+**Un estilo es cómo se colocan la ficha y el combate**, y hay tres. Lo que se puede hacer es lo
+mismo en los tres porque la lógica es una (`combate/asalto.ts`, `combate/turno.ts` y
+`mesaPersonaje.ts`): cada estilo sólo decide dónde va cada cosa y cómo se dibuja.
+
+| Estilo | La ficha | El combate |
+|---|---|---|
+| **Campo de batalla** | El retrato llena la pantalla y las cuentas van al lado | El mapa la llena, con los mandos encima; sin mapa, un paisaje con los dos que pelean |
+| **Viñetas** | Una página de cómic, con el retrato a tinta | Tú y tu rival en dos viñetas cortadas en diagonal, y el resultado en un estallido |
+| **Vidriera** | Las ocho características, en los pétalos de un rosetón | El orden de turnos en los pétalos, el aro es tu vida, y en el centro se ataca |
+
+**Las imágenes son las de la mesa.** Los retratos, los enemigos y los mapas los sube cada uno, y
+cada estilo los enseña con su técnica: a todo color, a tinta y trama, o en cristal emplomado. Se
+hace en el navegador, sobre una copia y a ratos para no parar la pantalla
+(`src/ui/escena/recetas.ts`: cuentas puras sobre píxeles, con sus pruebas); la guardada no se
+toca. Valen verticales, cuadradas, apaisadas y pequeñas, y quien no tenga sale con su inicial.
 
 **El color sólo significa una cosa: una energía.** La vida, el cansancio, el Zeón, el Ki y los
-CV tienen cada uno el suyo, y significa lo mismo en los cuatro temas. Lo demás va en la tinta de
-cada uno: hueso, azul, latón o el minio con que se rubricaban los códices. Lo importante va
-relleno, no de otro color.
+CV tienen cada uno el suyo, y significa lo mismo en todos los temas. Lo demás va en la tinta de
+cada uno: hueso, azul, latón o el minio con que se rubricaban los códices. Fuera de ahí sólo hay
+un color más, y es el de tu siguiente paso: «Atacar» cuando te toca.
 
 **Los temas son datos.** Cada uno es un bloque de variables en `src/ui/estilos/temas.css` más
 una entrada en `src/ui/temas.ts`; no hay condicionales por tema repartidos por el código.
-Añadir uno es escribir sus colores, sus letras y dos o tres detalles de forma. Una prueba
-(`temas.test.ts`) comprueba que ninguno se deje variables sin definir, que ninguna hoja de
-estilo use una que no existe y que **todo se lea en los cuatro**: 4,5 a 1 cualquier texto
+Añadir otro a un estilo es escribir sus colores, sus letras y dos o tres detalles de forma. Una
+prueba (`temas.test.ts`) comprueba que ninguno se deje variables sin definir, que ninguna hoja
+de estilo use una que no existe y que **todo se lea en los seis**: 4,5 a 1 cualquier texto
 sobre cualquier fondo, como pide la WCAG, y 3 a 1 el borde de un campo vacío.
 
 | Tema | Cómo es | Titulares | Texto |
 |---|---|---|---|
-| **Oscuro** | Tinta azul y hueso, como el icono | Eczar | Alegreya Sans |
-| **Claro** | Papel gris, para jugar a plena luz | Eczar | Alegreya Sans |
+| **Oscuro** | De noche: verde de luna y brasas | El Messiri | Barlow Semi Condensed |
+| **Claro** | A mediodía, para jugar a plena luz sin que deslumbre | El Messiri | Barlow Semi Condensed |
 | **Steampunk** | Chapa esmaltada en verde de máquina, filetes de latón y letra de placa | Besley | Libre Franklin |
 | **Medieval** | Pergamino, tinta de hierro, rúbricas en minio y botones en lapislázuli | Grenze Gotisch | Alegreya |
+| **Viñetas** | Tinta y trama sobre papel; el rojo, sólo para la sangre | Reggae One | M PLUS 1 |
+| **Vidriera** | Cristal de colores en un muro a oscuras, y losa clara para leer | Texturina | Alegreya Sans |
 
 **Las letras van dentro de la aplicación.** Son libres (SIL Open Font License), se sirven desde
-el mismo sitio que lo demás y el navegador sólo descarga las del tema puesto, entre 65 y 85 kB.
+el mismo sitio que lo demás y el navegador sólo descarga las del tema puesto, entre 55 y 100 kB.
 No se le pide un solo archivo a un servidor de tipografías: funciona igual sin conexión, se ve
 igual en un Android que en un Mac y no se le cuenta a nadie qué fichas abres.
 
-**Cumplir el contraste mínimo no basta: pasarse también cansa.** Los dos temas claros nacieron
+**Cumplir el contraste mínimo no basta: pasarse también cansa.** Los primeros temas claros nacieron
 con la superficie más luminosa en blanco puro y texto casi negro encima, y deslumbraban, sobre
 todo de noche. Ahora ninguna superficie pasa de L\*94 y el texto se queda alrededor de 10 a 1.
 La prueba de los temas también vigila eso.
@@ -317,7 +342,7 @@ la mesa no es calculable, y la herramienta no debe fingir que sí. Por eso:
 - El **diario de campaña** guarda lo que pasó en cada sesión, con vuestras palabras.
 - La **galería** guarda mapas, PNJs y enemigos como imágenes, sin obligar a fichar nada.
 - Las tiradas se pueden hacer con la app o con dados de verdad y anotar el resultado: los
-  recursos se ajustan a mano desde la bandeja.
+  recursos se ajustan a mano tocándolos.
 
 ## Copia de seguridad
 

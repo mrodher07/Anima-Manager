@@ -1,7 +1,7 @@
 /*
- * La bandeja: lo que cambia durante la partida. Recursos arriba, el último dado en medio y el
- * registro debajo. En el ordenador va siempre a la vista, a la derecha; en el móvil es un asa
- * encima de las secciones que se tira hacia arriba.
+ * La bandeja: lo que hay que tener a la vista en la mesa del máster y mientras se edita una
+ * ficha. En el ordenador va siempre a la derecha; en el móvil es un asa encima de las secciones
+ * que se tira hacia arriba. Los mandos de quien juega van en `juego.css`.
  */
 
 .bandeja {
@@ -17,76 +17,6 @@
 
 .bandeja-asa {
   display: none;
-}
-
-/* ── Recursos ───────────────────────────────────────────────────────────── */
-
-.recursos-bandeja {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0 1.1rem;
-  padding: 0.7rem 1.1rem 0.3rem;
-}
-
-.recurso-bandeja {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 0 0.4rem;
-  padding: 0.45rem 0 0.6rem;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.recurso-bandeja .rotulo {
-  font-size: 0.94rem;
-}
-
-.recurso-bandeja .cifra {
-  font-size: 1.9rem;
-  color: var(--energia);
-  white-space: nowrap;
-}
-
-.recurso-bandeja .barra {
-  grid-column: 1 / -1;
-}
-
-.recurso-bandeja:hover .rotulo {
-  color: var(--titulo);
-}
-
-.recurso-bandeja[aria-pressed='true'] .rotulo {
-  color: var(--titulo);
-  text-decoration: underline 2px;
-  text-underline-offset: 0.3em;
-  text-decoration-color: var(--energia);
-}
-
-.pasos-recurso {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 0.3rem;
-  padding: 0 1.1rem;
-}
-
-.pasos-recurso .accion {
-  padding: 0;
-  font-family: var(--letra-cifra);
-  font-weight: var(--peso-cifra);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-.descanso {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.15rem 0.5rem 0.35rem;
-}
-
-.descanso .accion {
-  min-height: 2.1rem;
-  font-size: 0.94rem;
 }
 
 /* ── El dado ────────────────────────────────────────────────────────────── */
@@ -131,7 +61,8 @@
 .dado-bandeja .vacia {
   position: relative;
   min-height: 5.2rem;
-  max-width: 14rem;
+  /* Sin llegar al dado que hay dibujado al lado. */
+  max-width: 12.4rem;
 }
 
 .dado-bandeja .total {
@@ -161,40 +92,6 @@
 .dado-bandeja:is(.mal, .critico) .cara-dado .ico {
   color: var(--vida);
   opacity: 0.35;
-}
-
-/* ── Antes de tirar ─────────────────────────────────────────────────────── */
-
-.situacion {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.1rem;
-  padding: 0.8rem 1.1rem 0.7rem;
-}
-
-.situacion .rotulo {
-  display: block;
-  margin-bottom: 0.3rem;
-  font-size: 0.9rem;
-}
-
-/* Lo que está puesto y va a contar en la próxima tirada. */
-.situacion .puesto .rotulo {
-  color: var(--titulo);
-  font-weight: var(--peso-fuerte);
-}
-
-.situacion .puesto .pasador {
-  border-color: var(--acento);
-}
-
-.situacion .pasador button {
-  flex-basis: 1.9rem;
-}
-
-.tirar-iniciativa {
-  flex: none;
-  margin: 0 1.1rem 0.9rem;
 }
 
 /* Un dado para algo que no está en la ficha: en la bandeja del máster y en Arcana. */
@@ -479,16 +376,6 @@
     margin-top: auto;
     border-block: 1px solid var(--borde);
     border-bottom-color: var(--borde-suave);
-  }
-
-  .bandeja.abierta > .tirar-iniciativa {
-    margin: 0;
-    border-width: 1px 0;
-    border-radius: 0;
-  }
-
-  .bandeja.abierta > .tirar-iniciativa.primaria {
-    background: var(--acento);
   }
 
   .bandeja.abierta > .registro {

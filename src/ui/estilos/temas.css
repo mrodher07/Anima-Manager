@@ -1,91 +1,109 @@
 /*
- * Los cuatro temas.
+ * Los temas.
  *
- * Un tema es un bloque de variables: colores, letras y dos o tres detalles de forma. La
- * disposición de las pantallas es la misma en todos. Los colores que no son de adorno —vida,
- * cansancio, zeón, ki y psíquica— significan lo mismo en los cuatro, y fuera de eso la
- * interfaz no usa más que la tinta de cada tema; lo importante va relleno, no de otro color.
+ * Un tema es un bloque de variables: colores, letras y dos o tres detalles de forma. Cómo se
+ * colocan la ficha y el combate no va aquí, sino con el estilo de cada uno (`campo.css`,
+ * `vinetas.css` y `vidriera.css`): los cuatro primeros comparten «Campo de batalla» y los otros
+ * dos tienen el suyo.
+ *
+ * Vida, zeón, ki y psíquica se distinguen en todos por el color y por el nombre. Lo que es
+ * atacar —el botón, el enemigo, que te toque— va del color de `--golpe`; lo que se puede tirar
+ * lleva debajo una raya de `--tirable`.
  *
  * El primero es el de casa y vive también en `:root`; los demás lo pisan. Valen en cualquier
  * elemento, no sólo en la raíz: así las muestras de Ajustes se pintan con el tema de verdad.
  * `temas.test.ts` comprueba que ninguno se deja una variable y que todo se lee.
  */
 
-/* Oscuro: la tinta azul y el hueso del icono. */
+/* Oscuro: el campo de batalla de noche, verde de luna y brasa. */
 :root,
 [data-tema='oscuro'] {
-  --fondo: #0e1824;
-  --fondo-2: #08111c;
-  --panel: #15212f;
-  --panel-alto: #1f2e3f;
-  --borde: #435468;
-  --borde-campo: #6d7984;
-  --borde-suave: #273545;
-  --texto: #ece6d8;
-  --texto-tenue: #bcb7ab;
-  --texto-debil: #8c99a4;
-  --titulo: #f4ecdd;
-  --acento: #e8dbc1;
-  --acento-vivo: #faf3e5;
-  --sobre-acento: #0b1724;
-  --vida: #f6706a;
-  --cansancio: #e6b463;
-  --zeon: #a8a5f6;
+  --fondo: #07171c;
+  --fondo-2: #041116;
+  --panel: #0b1f26;
+  --panel-alto: #142f38;
+  --borde: #35535a;
+  --borde-campo: #6f8d93;
+  --borde-suave: #1d363d;
+  --texto: #eaf4f2;
+  --texto-tenue: #c4d8d8;
+  --texto-debil: #a3bfc0;
+  --titulo: #f2faf8;
+  --acento: #dff3ee;
+  --acento-vivo: #f6fdfb;
+  --sobre-acento: #07171c;
+  --vida: #ff7486;
+  --cansancio: #8fd6ea;
+  --zeon: #b0acf8;
   --ki: #6fcfac;
   --psique: #eb91c5;
-  --tinte-vida: #f6706a26;
-  --tinte-aviso: #e6b4631f;
+  --golpe: #ff7d42;
+  --sobre-golpe: #1c0a04;
+  --golpe-texto: #ffb08a;
+  --aliado: #7fd0d3;
+  --enemigo: #ff7d42;
+  --tirable: #d8926f;
+  --tinte-vida: #ff748626;
+  --tinte-aviso: #ffb08a1f;
   --tinte-bien: #6fcfac1f;
-  --velo: #040a12c9;
-  --sombra: 0 1.2rem 3rem -0.6rem #02070e, 0 0 0 1px #435468;
-  --letra-titulo: 'Eczar', Georgia, 'Times New Roman', serif;
-  --letra-cifra: 'Eczar', Georgia, 'Times New Roman', serif;
-  --letra-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
-  --peso-titulo: 500;
-  --peso-cifra: 500;
+  --velo: #020a0dc9;
+  --sombra: 0 1.2rem 3rem -0.6rem #01080b, 0 0 0 1px #35535a;
+  --letra-titulo: 'El Messiri', Georgia, 'Times New Roman', serif;
+  --letra-cifra: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --letra-texto: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --peso-titulo: 600;
+  --peso-cifra: 700;
   --peso-texto: 500;
-  --peso-fuerte: 800;
+  --peso-fuerte: 700;
   --escala: 106.25%;
-  --radio: 3px;
+  --radio: 6px;
+  --radio-caja: 10px;
   --filete: 1px solid var(--borde);
   --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12z'/%3E%3C/svg%3E");
 }
 
-/* Claro: la misma hoja a pleno sol. El papel es gris frío, nunca blanco. */
+/* Claro: el mismo campo a mediodía. Niebla y pizarra, nunca blanco. */
 [data-tema='claro'] {
-  --fondo: #dbe1e4;
-  --fondo-2: #e6eaed;
-  --panel: #e2e7ea;
-  --panel-alto: #e9ecef;
-  --borde: #94a0ac;
-  --borde-campo: #73808d;
-  --borde-suave: #bec7cd;
-  --texto: #233040;
-  --texto-tenue: #3d4a5a;
-  --texto-debil: #525c6a;
-  --titulo: #122032;
-  --acento: #1a2c44;
-  --acento-vivo: #2a415f;
-  --sobre-acento: #f0ece4;
-  --vida: #b32322;
-  --cansancio: #81510c;
-  --zeon: #5442b2;
-  --ki: #14654d;
-  --psique: #9e2a76;
-  --tinte-vida: #b323221c;
-  --tinte-aviso: #81510c1c;
-  --tinte-bien: #14654d1a;
-  --velo: #1a26368a;
-  --sombra: 0 1.2rem 3rem -0.8rem #23304080, 0 0 0 1px #94a0ac;
-  --letra-titulo: 'Eczar', Georgia, 'Times New Roman', serif;
-  --letra-cifra: 'Eczar', Georgia, 'Times New Roman', serif;
-  --letra-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
-  --peso-titulo: 600;
-  --peso-cifra: 600;
+  --fondo: #d5e1e1;
+  --fondo-2: #e2ebea;
+  --panel: #dde7e7;
+  --panel-alto: #e8efee;
+  --borde: #8ba4a7;
+  --borde-campo: #5f7a7e;
+  --borde-suave: #b7c9ca;
+  --texto: #14292e;
+  --texto-tenue: #2f474c;
+  --texto-debil: #465b5f;
+  --titulo: #0b2227;
+  --acento: #123a43;
+  --acento-vivo: #1d5561;
+  --sobre-acento: #f0f7f5;
+  --vida: #ad1f2f;
+  --cansancio: #0c5a75;
+  --zeon: #5140ae;
+  --ki: #125f48;
+  --psique: #982871;
+  --golpe: #b03c0c;
+  --sobre-golpe: #fff3ea;
+  --golpe-texto: #97330a;
+  --aliado: #0c6a70;
+  --enemigo: #b03c0c;
+  --tirable: #b9572c;
+  --tinte-vida: #ad1f2f1c;
+  --tinte-aviso: #b03c0c1a;
+  --tinte-bien: #125f481a;
+  --velo: #10262b8a;
+  --sombra: 0 1.2rem 3rem -0.8rem #14292e80, 0 0 0 1px #8ba4a7;
+  --letra-titulo: 'El Messiri', Georgia, 'Times New Roman', serif;
+  --letra-cifra: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --letra-texto: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --peso-titulo: 700;
+  --peso-cifra: 700;
   --peso-texto: 500;
-  --peso-fuerte: 800;
+  --peso-fuerte: 700;
   --escala: 106.25%;
-  --radio: 3px;
+  --radio: 6px;
+  --radio-caja: 10px;
   --filete: 1px solid var(--borde);
   --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12z'/%3E%3C/svg%3E");
 }
@@ -111,6 +129,12 @@
   --zeon: #a7a9ef;
   --ki: #6cd1d1;
   --psique: #f493aa;
+  --golpe: #e8894a;
+  --sobre-golpe: #1d0d04;
+  --golpe-texto: #f0a878;
+  --aliado: #6cd1d1;
+  --enemigo: #e8894a;
+  --tirable: #ddb466;
   --tinte-vida: #f3715a26;
   --tinte-aviso: #e3c5661f;
   --tinte-bien: #6cd1d11f;
@@ -125,6 +149,7 @@
   --peso-fuerte: 700;
   --escala: 95%;
   --radio: 1px;
+  --radio-caja: 2px;
   --filete: 3px double var(--borde);
   --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3C/svg%3E");
 }
@@ -150,6 +175,12 @@
   --zeon: #5b3a9b;
   --ki: #215f48;
   --psique: #972767;
+  --golpe: #a12915;
+  --sobre-golpe: #f8eedb;
+  --golpe-texto: #a12915;
+  --aliado: #244686;
+  --enemigo: #a12915;
+  --tirable: #244686;
   --tinte-vida: #a2172021;
   --tinte-aviso: #7e4e0b21;
   --tinte-bien: #215f481c;
@@ -164,6 +195,99 @@
   --peso-fuerte: 750;
   --escala: 106.25%;
   --radio: 0px;
+  --radio-caja: 0px;
   --filete: 1px solid var(--borde);
   --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l11 11-11 11L1 12z'/%3E%3C/svg%3E");
+}
+
+/* Viñetas: tinta sobre papel de imprenta. El rojo es la sangre y el azul, el lápiz del dibujante. */
+[data-tema='vinetas'] {
+  --fondo: #ebeae5;
+  --fondo-2: #edece7;
+  --panel: #edece7;
+  --panel-alto: #e2e1da;
+  --borde: #101012;
+  --borde-campo: #101012;
+  --borde-suave: #a3a29c;
+  --texto: #101012;
+  --texto-tenue: #37373c;
+  --texto-debil: #4f4f56;
+  --titulo: #101012;
+  --acento: #101012;
+  --acento-vivo: #155f9e;
+  --sobre-acento: #f4f3ee;
+  --vida: #bf0f2b;
+  --cansancio: #101012;
+  --zeon: #43379b;
+  --ki: #17614a;
+  --psique: #93276b;
+  --golpe: #bf0f2b;
+  --sobre-golpe: #fdf9f2;
+  --golpe-texto: #b10d27;
+  --aliado: #101012;
+  --enemigo: #bf0f2b;
+  --tirable: #6fb4e6;
+  --tinte-vida: #bf0f2b1c;
+  --tinte-aviso: #155f9e1f;
+  --tinte-bien: #155f9e1f;
+  --velo: #101012a6;
+  --sombra: 0 0 0 3px #101012, 7px 7px 0 3px #10101266;
+  --letra-titulo: 'Reggae One', 'M PLUS 1', Impact, sans-serif;
+  --letra-cifra: 'M PLUS 1', 'Arial Black', Arial, sans-serif;
+  --letra-texto: 'M PLUS 1', 'Hiragino Sans', 'Segoe UI', system-ui, sans-serif;
+  --peso-titulo: 400;
+  --peso-cifra: 900;
+  --peso-texto: 500;
+  --peso-fuerte: 800;
+  --escala: 97%;
+  --radio: 0px;
+  --radio-caja: 0px;
+  --filete: 3px solid var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.0 0.0L14.5 5.2L18.8 3.9L18.2 8.4L23.8 9.9L19.1 13.3L21.2 17.3L16.6 17.5L16.1 23.3L12.0 19.2L8.4 22.0L7.4 17.5L1.6 18.0L4.9 13.3L1.6 10.2L5.8 8.4L4.3 2.8L9.5 5.2z'/%3E%3C/svg%3E");
+}
+
+/* Vidriera: losa clara, plomo y cristal. El muro oscuro de enfrente lleva sus colores aparte. */
+[data-tema='vidriera'] {
+  --fondo: #d9d4c9;
+  --fondo-2: #e4dfd5;
+  --panel: #ded9cf;
+  --panel-alto: #e8e3d9;
+  --borde: #2a231e;
+  --borde-campo: #6b5d50;
+  --borde-suave: #b0a698;
+  --texto: #1d1714;
+  --texto-tenue: #453b32;
+  --texto-debil: #594d42;
+  --titulo: #1d1714;
+  --acento: #1d47a0;
+  --acento-vivo: #16367d;
+  --sobre-acento: #fbf4e4;
+  --vida: #a5162c;
+  --cansancio: #7a4600;
+  --zeon: #4b2f8f;
+  --ki: #125a44;
+  --psique: #8d2260;
+  --golpe: #a5162c;
+  --sobre-golpe: #fdf3e4;
+  --golpe-texto: #a5162c;
+  --aliado: #1d47a0;
+  --enemigo: #a5162c;
+  --tirable: #1d47a0;
+  --tinte-vida: #a5162c1c;
+  --tinte-aviso: #7a46001f;
+  --tinte-bien: #125a441c;
+  --velo: #120d0bb8;
+  --sombra: 0 1.2rem 3rem -0.8rem #120d0b99, 0 0 0 3px #1d1714;
+  --letra-titulo: 'Texturina', Georgia, 'Times New Roman', serif;
+  --letra-cifra: 'Texturina', Georgia, 'Times New Roman', serif;
+  --letra-texto: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --peso-titulo: 650;
+  --peso-cifra: 650;
+  --peso-texto: 500;
+  --peso-fuerte: 800;
+  --escala: 106.25%;
+  --radio: 0px;
+  --radio-caja: 0px;
+  --filete: 3px solid var(--borde);
+  --remate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1a5 5 0 0 1 5 5 5 5 0 0 1 6 6 5 5 0 0 1-6 6 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1-6-6 5 5 0 0 1 6-6 5 5 0 0 1 5-5z'/%3E%3C/svg%3E");
 }

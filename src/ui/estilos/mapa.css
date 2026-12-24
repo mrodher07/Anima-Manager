@@ -176,6 +176,8 @@
 .cosa,
 .peon {
   display: grid;
+  /* La fila mide lo que la casilla: si midiera lo que la imagen, un retrato de pie salía ovalado. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 0;
   border: 0;
@@ -233,13 +235,89 @@
   -webkit-user-drag: none;
 }
 
+.cosa > .objeto {
+  width: 92%;
+  height: 92%;
+}
+
+/* El muro, el charco y el agujero llenan lo suyo: así, varios seguidos se juntan. */
+.cosa > .objeto.estira {
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * De qué están hechas las cosas de siempre. Cada estilo tiene sus materiales: pintura en Campo
+ * de batalla, tinta en Viñetas y cristal emplomado en Vidriera.
+ */
+.objeto {
+  --linea: #1a130e;
+  --madera: #7d5633;
+  --madera-clara: #a37748;
+  --metal: #5d6a70;
+  --piedra: #6d7270;
+  --piedra-clara: #969b97;
+  --piedra-media: #808582;
+  --hoja: #2f5c38;
+  --hoja-clara: #4f8450;
+  --fuego: #e4572a;
+  --fuego-claro: #ffcd5c;
+  --agua: #2c6b86;
+  --agua-clara: #4e94ab;
+  --sangre: #8e1220;
+  --oro: #d9a63a;
+  --tela: #803540;
+  --barro: #a9603d;
+  --barro-claro: #cf8c5d;
+  --papel: #e9dfc6;
+  --papel-media: #cdbf9f;
+  --hueco: #100c0a;
+  display: block;
+  overflow: visible;
+}
+
+.objeto * {
+  stroke: var(--linea);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  vector-effect: none;
+}
+
+.objeto .madera { fill: var(--madera); }
+.objeto .madera.clara { fill: var(--madera-clara); }
+.objeto .metal { fill: var(--metal); }
+.objeto .metal.solo-borde { fill: none; stroke: var(--metal); stroke-width: 6; }
+.objeto .piedra { fill: var(--piedra); }
+.objeto .piedra.clara { fill: var(--piedra-clara); }
+.objeto .piedra.media { fill: var(--piedra-media); }
+.objeto .hoja { fill: var(--hoja); }
+.objeto .hoja.clara { fill: var(--hoja-clara); stroke-width: 2; }
+.objeto .fuego { fill: var(--fuego); }
+.objeto .fuego.claro { fill: var(--fuego-claro); stroke-width: 2; }
+.objeto .agua { fill: var(--agua); }
+.objeto .agua.clara { fill: var(--agua-clara); stroke: none; }
+.objeto .sangre { fill: var(--sangre); stroke-width: 2; }
+.objeto .oro { fill: var(--oro); }
+.objeto .tela { fill: var(--tela); }
+.objeto .barro { fill: var(--barro); }
+.objeto .barro.claro { fill: var(--barro-claro); stroke-width: 2.5; }
+.objeto .papel { fill: var(--papel); }
+.objeto .papel.media { fill: var(--papel-media); stroke-width: 2.5; }
+.objeto .hueco { fill: var(--hueco); }
+.objeto .halo { fill: var(--fuego-claro); stroke: none; opacity: 0.3; }
+.objeto .veta { stroke-width: 2.5; }
+.objeto .clavo { stroke-width: 6; }
+.objeto .brillo { stroke: #fff; stroke-width: 3; opacity: 0.55; }
+
 .cosa.mirada {
   outline: 2px solid var(--acento);
   outline-offset: -2px;
 }
 
 /* Una cosa rota sigue en su sitio, apagada y tachada. */
-.cosa.rota > :is(.emoji, img) {
+.cosa.rota > :is(.emoji, .objeto, img) {
   opacity: 0.45;
   filter: grayscale(1);
 }
@@ -375,9 +453,14 @@
   background: none;
 }
 
-.cacharros button > span {
+.cacharros button > .emoji {
   font-size: 1.6rem;
   line-height: 1.2;
+}
+
+.cacharros .objeto {
+  width: 2.1rem;
+  height: 2.1rem;
 }
 
 .cacharros img {
@@ -437,7 +520,194 @@
   line-height: 1;
 }
 
+.cosa-ficha > header > .objeto {
+  width: 3rem;
+  height: 3rem;
+}
+
+/* ── El mapa como escenario ─────────────────────────────────────────────── */
+
+/*
+ * En el combate de un personaje el mapa llena su hueco y se recorre arrastrando. El hueco lo da
+ * cada estilo; `--aire-arriba` y `--aire-abajo`, lo que tapan las cosas que van encima, para que
+ * ninguna casilla se quede debajo sin poder sacarla. Lo que mide una casilla lo pone la pantalla,
+ * según el hueco y lo lejos que estén los dos que se pelean.
+ */
+.en-escena {
+  --aire-arriba: 0px;
+  --aire-abajo: 0px;
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background: var(--fondo-2);
+}
+
+.en-escena > .lejos {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  max-width: none;
+  object-fit: cover;
+  filter: blur(22px) brightness(0.55) saturate(1.1);
+  -webkit-user-drag: none;
+}
+
+.en-escena > .marco-tablero {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: var(--aire-arriba) 0 var(--aire-abajo);
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  cursor: grab;
+}
+
+.en-escena > .marco-tablero:active {
+  cursor: grabbing;
+}
+
+.en-escena > .marco-tablero::-webkit-scrollbar {
+  display: none;
+}
+
+.en-escena .tablero {
+  left: 0;
+  flex: none;
+  width: calc(var(--columnas) * var(--casilla, 4rem));
+  max-width: none;
+  /* Centrado si sobra sitio; si falta, empieza en la primera casilla. */
+  margin: auto;
+  translate: none;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  touch-action: pan-x pan-y;
+}
+
+.en-escena > .ampliar {
+  position: absolute;
+  z-index: 3;
+  right: 0.8rem;
+  bottom: calc(var(--aire-abajo) + 0.8rem);
+  margin: 0;
+  background: var(--panel);
+}
+
+.en-escena > .cosa-ficha {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(var(--aire-abajo) + 0.8rem);
+  translate: -50% 0;
+  width: min(26rem, 100% - 1.6rem);
+  max-height: calc(100% - var(--aire-arriba) - var(--aire-abajo) - 1.6rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-shadow: var(--sombra);
+}
+
+.peon.elegible {
+  cursor: pointer;
+}
+
+/* De noche los bordes no se recortan con regla. */
+.en-escena .casilla.niebla {
+  box-shadow: 0 0 1.1rem 0.45rem #05060a;
+}
+
+/* A quién apunto: unas esquinas alrededor de su casilla. */
+.peon.elegida::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  background:
+    linear-gradient(var(--mira) 0 0) 0 0 / 28% var(--grueso),
+    linear-gradient(var(--mira) 0 0) 0 0 / var(--grueso) 28%,
+    linear-gradient(var(--mira) 0 0) 100% 0 / 28% var(--grueso),
+    linear-gradient(var(--mira) 0 0) 100% 0 / var(--grueso) 28%,
+    linear-gradient(var(--mira) 0 0) 0 100% / 28% var(--grueso),
+    linear-gradient(var(--mira) 0 0) 0 100% / var(--grueso) 28%,
+    linear-gradient(var(--mira) 0 0) 100% 100% / 28% var(--grueso),
+    linear-gradient(var(--mira) 0 0) 100% 100% / var(--grueso) 28%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.mapa-batalla {
+  --mira: #ffe9c9;
+  --grueso: max(3px, 5cqmin);
+}
+
+.mira {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mira line {
+  stroke: var(--mira);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 13;
+  vector-effect: non-scaling-stroke;
+}
+
+/* El filo de la línea, para los estilos en los que se pierde encima del mapa. */
+.mira .filo {
+  display: none;
+}
+
+.casilla.trecho,
+/* Más ancho que su casilla: lo que se centra es la rejilla entera, no el letrero en ella. */
+.casilla.golpeado {
+  display: grid;
+  place-content: center;
+  overflow: visible;
+  z-index: 3;
+}
+
+.casilla.trecho > span {
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--radio);
+  background: var(--fondo);
+  color: var(--titulo);
+  font-weight: var(--peso-fuerte);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* Lo que se le ha quitado, encima de él. */
+.casilla.golpeado > strong {
+  translate: var(--corre, 0) -78%;
+  padding: 0 0.7rem;
+  border-radius: var(--radio);
+  background: var(--golpe);
+  color: var(--sobre-golpe);
+  font-family: var(--letra-cifra);
+  font-weight: var(--peso-cifra);
+  font-size: 3rem;
+  line-height: 1.12;
+  white-space: nowrap;
+  animation: golpear 0.28s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes golpear {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
 @media (max-width: 44rem) {
+  .casilla.golpeado > strong {
+    font-size: 2.3rem;
+  }
+
   /* El mapa llega a los bordes: cada milímetro cuenta para acertar en una casilla. */
   .tablero {
     left: 50%;
