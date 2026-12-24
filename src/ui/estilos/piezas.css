@@ -377,6 +377,14 @@ p + .panel {
   transform: scale(0.96);
 }
 
+/* Con el dedo, más alto sin mover lo de alrededor. */
+@media (pointer: coarse) {
+  .dato .cifra.tirable {
+    padding-block: 0.2em;
+    margin-block: -0.2em;
+  }
+}
+
 .barra {
   position: relative;
   display: block;

@@ -245,6 +245,26 @@
   font-size: 0.97rem;
 }
 
+/* En un portátil se aprieta un poco y cabe entero. */
+@media (min-width: 68.01rem) and (max-width: 98rem) {
+  [data-estilo='vidriera'] .losa .indice {
+    gap: 0 0.62rem;
+  }
+
+  [data-estilo='vidriera'] .losa .indice::after {
+    width: 1.9rem;
+  }
+
+  [data-estilo='vidriera'] .losa .indice button {
+    font-size: 0.92rem;
+  }
+
+  /* Y que los datos del combate no dejen uno solo en su línea. */
+  [data-estilo='vidriera'] .losa .fila-datos small {
+    max-width: 9.5rem;
+  }
+}
+
 [data-estilo='vidriera'] .losa .indice + .panel {
   border-top: 0;
 }
@@ -593,6 +613,13 @@
   white-space: nowrap;
 }
 
+/* Entre tanto oro y tanto plomo, lo enfocado va en blanco y grueso. */
+.roseton :is(.tajo, .en-su-petalo, .tirable):focus-visible {
+  z-index: 2;
+  outline: max(3px, 11 * var(--u)) solid #ffffff;
+  outline-offset: calc(-3 * var(--u));
+}
+
 .roseton .tajo:disabled .rubi {
   filter: saturate(0.25) brightness(0.6);
 }
@@ -642,13 +669,17 @@
 }
 
 /* En una rosa pequeña sólo cabe el número: de qué es ya está escrito debajo. */
-@container rosa (max-width: 16rem) {
+@container rosa (max-width: 17.6rem) {
   .roseton .lo-tirado span {
     display: none;
   }
 
   .roseton .lo-tirado strong {
     font-size: calc(190 * var(--u));
+  }
+
+  .roseton .veredicto strong.largo {
+    font-size: 0.76rem;
   }
 }
 
@@ -1949,9 +1980,21 @@
 
   /* ── La ficha ── */
 
+  /*
+   * La rosa, tan grande como deje para que debajo se vean las pestañas: `--barra` es lo que ocupa
+   * la franja y los 16rem, los mandos y los márgenes. En un móvil bajo, que al menos quepa entera.
+   */
   [data-estilo='vidriera'] .vista-ficha.nave {
-    --lado: min(100vw - 1.6rem, 58dvh, 34rem);
+    --barra: 3.1rem;
+    --lado: max(
+      min(100vw - 1.6rem, 16.2rem),
+      min(100vw - 1.6rem, 100dvh - var(--bajo) - var(--barra) - var(--alto-portada) - 16rem, 34rem)
+    );
     --aire: 0.9rem;
+  }
+
+  [data-estilo='vidriera'] .en-juego:has(.franja > .aviso-combate) .vista-ficha.nave {
+    --barra: 5.9rem;
   }
 
   [data-estilo='vidriera'] .vista-ficha > .muro {
@@ -2014,15 +2057,22 @@
     background: var(--plomo) url('../escena/muro.webp') center / 900px;
   }
 
-  [data-estilo='vidriera'] .mando-ficha > :is(.situacion, .dado-bandeja, .mando-botones) {
-    grid-column: 1 / -1;
+  /* Los recursos en su línea; debajo, lo que ha salido y, a su lado, los ajustes. */
+  [data-estilo='vidriera'] .mando-ficha > .medidores { grid-area: 1 / 1 / auto / -1; }
+  [data-estilo='vidriera'] .mando-ficha > .situacion { grid-area: 2 / 1 / auto / -1; }
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja { grid-area: 3 / 1; }
+  [data-estilo='vidriera'] .mando-ficha > .resumen-ajustes { grid-area: 3 / 2; }
+  [data-estilo='vidriera'] .mando-ficha > .mando-botones { grid-area: 4 / 1 / auto / -1; }
+
+  [data-estilo='vidriera'] .mando-ficha > .medidores {
+    flex-wrap: nowrap;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--borde);
   }
 
-  [data-estilo='vidriera'] .mando-ficha > .medidores { grid-area: 1 / 1; }
-  [data-estilo='vidriera'] .mando-ficha > .resumen-ajustes { grid-area: 1 / 2; }
-  [data-estilo='vidriera'] .mando-ficha > .situacion { grid-row: 2; }
-  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja { grid-row: 3; }
-  [data-estilo='vidriera'] .mando-ficha > .mando-botones { grid-row: 4; }
+  [data-estilo='vidriera'] .mando-ficha > .medidores:has(> .medidor ~ .medidor ~ .medidor) {
+    justify-content: space-between;
+  }
 
   [data-estilo='vidriera'] .mando-ficha:not(.con-ajustes) > .situacion,
   [data-estilo='vidriera'] .mando-ficha:not(.con-ajustes) > .mando-botones:not(:has(.golpe)),
@@ -2033,9 +2083,7 @@
   [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
     display: grid;
     align-content: center;
-    min-height: 4rem;
-    border-top: 1px solid var(--borde);
-    padding-top: 0.35rem;
+    min-height: 3.5rem;
   }
 
   /* ── Lo que se abre encima ── */
@@ -2143,15 +2191,15 @@
     padding-block: 0.3rem 0.4rem;
   }
 
-  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
-    grid-area: 1 / 2;
-    min-height: 0;
+  [data-estilo='vidriera'] .mando-ficha > .medidores {
+    grid-area: 1 / 1;
     padding: 0;
     border: 0;
   }
 
-  [data-estilo='vidriera'] .mando-ficha > .medidores {
-    flex-wrap: nowrap;
+  [data-estilo='vidriera'] .mando-ficha > .dado-bandeja {
+    grid-area: 1 / 2;
+    min-height: 0;
   }
 
   [data-estilo='vidriera'] .mando-ficha > .resumen-ajustes {
@@ -2206,8 +2254,8 @@
     right: 3.6rem;
   }
 
-  [data-estilo='vidriera'] .mando-ficha > .medidores {
-    gap: 0.3rem 0.6rem;
+  [data-estilo='vidriera'] .mando-ficha > .medidores:has(> .medidor:nth-child(4)) .rotulo .ico {
+    display: none;
   }
 
   [data-estilo='vidriera'] .mando-ficha .medidor .cifra {

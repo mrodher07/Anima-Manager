@@ -284,6 +284,13 @@
   min-height: 2.1rem;
 }
 
+@media (pointer: coarse) {
+  .vida-de .accion,
+  .quien-entra .opcion > .accion {
+    min-height: 2.4rem;
+  }
+}
+
 .quien-entra div.opcion {
   cursor: default;
 }

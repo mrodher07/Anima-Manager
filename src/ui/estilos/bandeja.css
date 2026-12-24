@@ -61,7 +61,8 @@
 .dado-bandeja .vacia {
   position: relative;
   min-height: 5.2rem;
-  max-width: 14rem;
+  /* Sin llegar al dado que hay dibujado al lado. */
+  max-width: 12.4rem;
 }
 
 .dado-bandeja .total {

@@ -797,14 +797,16 @@
   }
 
   [data-estilo='campo'] .hoja {
+    --tapa-arriba: 6.6rem;
+    --tapa-abajo: calc(var(--alto-mando) + 1.6rem);
     display: grid;
     gap: 0.8rem;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  [data-estilo='campo'] .hoja > .panel,
-  [data-estilo='campo'] .pareja > .panel {
-    scroll-margin-top: 6.6rem;
+  /* Lo que va suelto, sin placa: por delante del retrato. */
+  [data-estilo='campo'] .hoja > .acciones {
+    position: relative;
   }
 
   [data-estilo='campo'] .mando-ficha {
@@ -1102,8 +1104,8 @@
     max-width: 16rem;
   }
 
-  /* Con la nube al lado, sólo el asalto: a quién le toca ya se lee al abrirlo. */
-  [data-estilo='campo'] .en-juego .franja:has(.estado-nube) .a-quien {
+  /* Al lado de las pestañas, sólo el asalto: a quién le toca se lee al abrirlo. */
+  [data-estilo='campo'] .en-juego .aviso-combate .a-quien {
     display: none;
   }
 
@@ -1168,6 +1170,8 @@
     flex-basis: 11.6rem;
   }
 
+  /* Las cifras de Steampunk son más anchas: ni con dos cabe el «+». */
+  [data-tema='steampunk'] .mando-ficha > .medidores .rotulo .ico,
   [data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) .rotulo .ico {
     display: none;
   }
@@ -1723,7 +1727,6 @@
 
   [data-estilo='campo'] .hoja .panel {
     padding: 0.85rem 0.95rem 1rem;
-    scroll-margin-top: calc(var(--control) + 0.4rem);
   }
 
   [data-estilo='campo'] .juego .caracteristicas {

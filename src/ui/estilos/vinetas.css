@@ -962,12 +962,25 @@
     min-width: 0;
   }
 
+  /* Las pestañas y, debajo, el índice: al bajar se quedan las dos filas. */
+  [data-estilo='vinetas'] .vista-ficha {
+    --alto-pestanas: 3.3rem;
+  }
+
   [data-estilo='vinetas'] .vista-ficha .cabeza {
     position: sticky;
     z-index: 7;
     top: var(--franja);
-    padding-bottom: 0.6rem;
+    height: var(--alto-pestanas);
     background: var(--fondo);
+  }
+
+  [data-estilo='vinetas'] .vista-ficha .indice {
+    top: calc(var(--franja) + var(--alto-pestanas));
+  }
+
+  [data-estilo='vinetas'] .vista-ficha .hoja {
+    --tapa-arriba: calc(var(--franja) + var(--alto-pestanas) + var(--control) + 0.3rem);
   }
 
   [data-estilo='vinetas'] .vista-ficha .pestanas {
@@ -1578,7 +1591,6 @@
 
   [data-estilo='vinetas'] .juego .hoja .panel {
     padding: 0 0.85rem 1rem;
-    scroll-margin-top: calc(var(--control) + 0.4rem);
   }
 
   [data-estilo='vinetas'] .juego .hoja .panel > h2,

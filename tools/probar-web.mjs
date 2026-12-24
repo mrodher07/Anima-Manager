@@ -11,7 +11,7 @@
  * «Campo de batalla», y con `vinetas` o `vidriera`, los otros dos. Necesita Playwright, que no
  * es dependencia del proyecto (`npm i --no-save playwright`).
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,7 +52,7 @@ const pulsar = (nombre, donde = p) => boton(nombre, donde).click();
 const seccion = (nombre) => pulsar(nombre, p.getByRole('navigation', { name: 'Secciones' }));
 const pestana = (nombre) => main.locator('nav').getByRole('button', { name: nombre, exact: true }).first().click();
 /** Si se llega a ver: lo que se guarda o se carga aparte tarda un instante. */
-const seVe = (loc) => loc.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+const seVe = (loc) => loc.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
 const numeroDe = async (loc) => Number((await loc.innerText()).replace('−', '-').match(/-?\d+/)?.[0]);
 const abrir = async (titulo) => {
   const caja = main.locator('details').filter({ has: p.locator('summary', { hasText: titulo }) }).first();
@@ -283,9 +283,11 @@ await paso('Contenido propio', async () => {
 
 let json = '';
 let xlsx = '';
+// Cada pasada en su carpeta: así se pueden lanzar varias a la vez.
+const descargas = mkdtempSync(join(tmpdir(), 'probar-web-'));
 const descargar = async (hacer, nombre) => {
   const [d] = await Promise.all([p.waitForEvent('download'), hacer()]);
-  const ruta = join(tmpdir(), nombre);
+  const ruta = join(descargas, nombre);
   await d.saveAs(ruta);
   return ruta;
 };
@@ -407,6 +409,7 @@ await paso('Si falta una parte por cargar', async () => {
 
 ok(problemas.length === 0, `Sin errores en la consola${problemas.length ? `: ${[...new Set(problemas)].slice(0, 5).join(' | ')}` : ''}`);
 await navegador.close();
+rmSync(descargas, { recursive: true, force: true });
 const mal = resultados.filter((x) => !x).length;
 console.log(`\n${resultados.length - mal}/${resultados.length} bien`);
 process.exit(mal ? 1 : 0);

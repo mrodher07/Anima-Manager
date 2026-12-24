@@ -676,6 +676,37 @@ select.con-que {
 
 /* ── La hoja ────────────────────────────────────────────────────────────── */
 
+/*
+ * Al saltar desde el índice o llegar con el teclado, que nada quede debajo de las barras ni de
+ * los mandos: `--tapa-arriba` y `--tapa-abajo` son lo que tapan en cada estilo.
+ */
+.juego :is(.hoja, .cabeza) {
+  --tapa-arriba: calc(var(--franja) + var(--control) + 0.6rem);
+  --tapa-abajo: 1rem;
+}
+
+.juego :is(.hoja, .cabeza) :is(.panel, a, button, input, select, textarea, summary) {
+  scroll-margin-block: var(--tapa-arriba) var(--tapa-abajo);
+}
+
+@media (max-width: 68rem) {
+  .juego :is(.hoja, .cabeza) {
+    --tapa-arriba: calc(var(--control) + 0.5rem);
+    --tapa-abajo: calc(var(--alto-mando) + var(--bajo) + 0.6rem);
+  }
+
+  .vista-combate :is(.plancha, .nave) > :not(.mando) :is(button, input, select) {
+    scroll-margin-bottom: calc(var(--alto-mando) + var(--bajo) + 0.6rem);
+  }
+}
+
+/* Tumbado, los mandos del combate van al lado. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  .vista-combate :is(.plancha, .nave) > :not(.mando) :is(button, input, select) {
+    scroll-margin-bottom: calc(var(--bajo) + 0.4rem);
+  }
+}
+
 .pareja {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
