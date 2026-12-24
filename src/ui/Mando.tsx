@@ -151,7 +151,7 @@ export function MandoFicha({ mesa, turno, retrato }: {
   mesa: MesaPersonaje;
   /** El turno con el que se tira la iniciativa si nadie dice otra cosa. */
   turno: number;
-  /** El retrato en pequeño, para los estilos que lo llevan junto al dado. */
+  /** El retrato en pequeño, para los estilos en los que quien tira es quien habla. */
   retrato?: ReactNode;
 }) {
   const [registro, setRegistro] = useState(false);
@@ -162,7 +162,6 @@ export function MandoFicha({ mesa, turno, retrato }: {
     <>
       <section className={`mando mando-ficha${ajustes ? ' con-ajustes' : ''}`} aria-label="Tus mandos">
         <Medidores mesa={mesa} />
-        {retrato}
         <DadoGrande
           ultimo={mesa.ultimo}
           vacio={<>Toca un número marcado y se tira. <span className="de-mas">Lo que salga, sale aquí.</span></>}
@@ -173,7 +172,7 @@ export function MandoFicha({ mesa, turno, retrato }: {
           aria-expanded={ajustes}
           onClick={() => setAjustes(!ajustes)}
         >
-          <span>{loPuesto(mesa)}</span> <Icono nombre={ajustes ? 'abajo' : 'arriba'} />
+          {retrato}<span>{loPuesto(mesa)}</span> <Icono nombre={ajustes ? 'abajo' : 'arriba'} />
         </button>
         <Situacion mesa={mesa} />
         <div className="mando-botones">

@@ -695,6 +695,14 @@ select.con-que {
   font-size: 1.24rem;
 }
 
+.juego .tabla-ta {
+  width: 100%;
+}
+
+.juego .tabla-ta :is(th, td):not(:first-child) {
+  padding-inline: 0.3rem 0;
+}
+
 /* ── Los paisajes ───────────────────────────────────────────────────────── */
 
 .paisaje {
@@ -782,4 +790,69 @@ select.con-que {
 [data-tema='steampunk'] .paisaje .del-steampunk,
 [data-tema='medieval'] .paisaje .del-medieval {
   display: inline;
+}
+
+/* ── Móvil y tableta ────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  .app.en-juego {
+    position: relative;
+    padding-bottom: var(--bajo);
+  }
+
+  /*
+   * Con el combate abierto, la franja deja su sitio a Ficha, Combate y Editar y se queda en los
+   * iconos: la campaña, si le toca a otro personaje de uno, la nube y el tema.
+   */
+  .en-juego[data-vista='combate'] {
+    --iconos: calc(2 * var(--control) + 0.4rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube, .franja > .aviso-combate) {
+    --iconos: calc(3 * var(--control) + 0.8rem);
+  }
+
+  .en-juego[data-vista='combate']:has(.franja > .estado-nube):has(.franja > .aviso-combate) {
+    --iconos: calc(4 * var(--control) + 1.2rem);
+  }
+
+  .en-juego[data-vista='combate'] .franja {
+    position: absolute;
+    z-index: 22;
+    inset: 0 0 auto auto;
+    flex-wrap: nowrap;
+    min-height: 3.1rem;
+    padding: 0 0.3rem 0 0;
+    border: 0;
+    background: none;
+  }
+
+  .en-juego[data-vista='combate'] :is(.campana-activa, .aviso-combate) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    order: 0;
+    width: var(--control);
+    min-height: var(--control);
+    margin: 0;
+    padding: 0;
+  }
+
+  .en-juego[data-vista='combate'] .campana-activa > .ico:first-child {
+    display: block;
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .en-juego[data-vista='combate'] :is(.campana-activa > strong, .aviso-combate > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .en-juego[data-vista='combate'] .campana-activa > .ico:last-child {
+    display: none;
+  }
 }

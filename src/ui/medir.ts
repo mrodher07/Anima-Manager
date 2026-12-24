@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
  * Apunta en una caja lo que miden de alto algunas de sus partes, como variables de CSS.
@@ -24,4 +24,17 @@ export function useAltos<T extends HTMLElement>(partes: Record<string, string>, 
     return () => ojo.disconnect();
   }, [cuando]);
   return caja;
+}
+
+/** Donde las secciones van abajo y todo se apila: móviles y tabletas. Lo mismo que en el CSS. */
+export const ESTRECHO = '(max-width: 68rem)';
+
+/** Si la pantalla cumple una condición, para lo que no se puede resolver colocando con CSS. */
+export function useMedia(consulta: string): boolean {
+  const escuchar = useCallback((avisar: () => void) => {
+    const m = window.matchMedia(consulta);
+    m.addEventListener('change', avisar);
+    return () => m.removeEventListener('change', avisar);
+  }, [consulta]);
+  return useSyncExternalStore(escuchar, () => window.matchMedia(consulta).matches);
 }

@@ -29,9 +29,12 @@ import { nuevoId } from './estado';
 import { Icono } from './Icono';
 import { useImagen, useImagenes } from './imagenes';
 import { trecho } from './combate/turno';
+import { useEstampa } from './escena/estampa';
+import { CaraDePeon } from './escena/Retrato';
 import { FichaDeCosa } from './mapa/FichaDeCosa';
 import { MandosMapa, type Modo } from './mapa/MandosMapa';
 import { ObjetoMapa } from './mapa/ObjetoMapa';
+import { useEstilo } from './temas';
 
 interface Props {
   combate: Combate;
@@ -91,6 +94,12 @@ export function MapaBatalla({
 }: Props) {
   const mapa: Mapa = combate.mapa ?? MAPA_VACIO;
   const fondo = useImagen(mapa.imagenId);
+  const estilo = useEstilo();
+  // En Viñetas, quien juega ve el mapa a tinta. El máster, que pinta encima, siempre el suyo.
+  const aTinta = useEstampa(escena && estilo === 'vinetas' ? mapa.imagenId : null, 'tinta-mapa');
+  const suelo = aTinta
+    ? { url: aTinta.url, clase: aTinta.hecha ? 'fondo' : 'fondo cruda' }
+    : fondo && { url: fondo.url, clase: 'fondo' };
   const [galeria, setGaleria] = useState<ImagenInfo[]>([]);
   const [modo, setModo] = useState<Modo>('mover');
   const [color, setColor] = useState<string>(COLORES_MARCA[0].id);
@@ -133,7 +142,8 @@ export function MapaBatalla({
    * de los demás. Quien no tenga retrato se queda con sus dos letras.
    */
   const dibujos = useImagenes([
-    ...combate.participantes.map((p) => p.retratoId),
+    // En la pantalla de un jugador, cada estilo prepara las caras a su manera.
+    ...(escena ? [] : combate.participantes.map((p) => p.retratoId)),
     ...elementos.map((e) => e.imagenId),
     // Las de la paleta, sólo para quien la ve.
     ...(editable ? cosasPropias.map((c) => c.imagenId) : []),
@@ -423,7 +433,7 @@ export function MapaBatalla({
   return (
     <div className={`mapa-batalla${escena ? ' en-escena' : ''}${escena && ampliado ? ' entero' : ''}`}>
       {/* Lo que asoma alrededor cuando el mapa no llega a los bordes. */}
-      {escena && fondo && <img src={fondo.url} alt="" className="lejos" draggable={false} />}
+      {escena && suelo && <img src={suelo.url} alt="" className="lejos" draggable={false} />}
       {editable && (
         <MandosMapa
           mapa={mapa}
@@ -464,7 +474,7 @@ export function MapaBatalla({
         >
           {/* Sin `draggable={false}`, el navegador arranca su propio gesto de arrastrar imágenes
               y corta el trazo. */}
-          {fondo && <img src={fondo.url} alt="" className="fondo" draggable={false} />}
+          {suelo && <img src={suelo.url} alt="" className={suelo.clase} draggable={false} />}
           <div className="cuadricula" aria-hidden="true" />
 
           {/* Las marcas debajo de todo lo demás: son el suelo, no un objeto. */}
@@ -565,7 +575,7 @@ export function MapaBatalla({
                 onPointerDown={(e) => { if (mueve) coger(e, 'ficha', p.id, sitio); }}
                 onKeyDown={(e) => { if (editable) conFlechas(e, sitio, (c) => moverFicha(p.id, c)); }}
               >
-                {retrato
+                {escena ? <CaraDePeon id={p.retratoId} nombre={p.nombre} /> : retrato
                   ? <img src={retrato} alt="" draggable={false} />
                   : <span className="iniciales">{p.nombre.slice(0, 2)}</span>}
                 <span className="nombre">{p.nombre}</span>

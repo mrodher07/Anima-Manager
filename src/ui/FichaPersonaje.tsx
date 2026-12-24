@@ -2,9 +2,12 @@ import type { ReactNode } from 'react';
 import type { Catalogo } from '../datos/paquetes';
 import type { DatosCalculo, FichaCalculada, Personaje } from '../motor/personaje';
 import { EscenaCampo } from './escena/EscenaCampo';
+import { EscenaVinetas } from './escena/EscenaVinetas';
+import { Cara } from './escena/Retrato';
 import { MandoFicha } from './Mando';
 import { useAltos } from './medir';
 import { turnoDe, type MesaPersonaje } from './mesaPersonaje';
+import { useEstilo } from './temas';
 import { VistaFicha } from './VistaFicha';
 
 /**
@@ -23,10 +26,12 @@ export function FichaPersonaje({ personaje, nombre, contexto, datos, ficha, cata
   mesa: MesaPersonaje;
   pestanas: ReactNode;
 }) {
-  const caja = useAltos<HTMLDivElement>({ '--alto-mando': '.mando' }, Boolean(ficha));
+  const estilo = useEstilo();
+  const caja = useAltos<HTMLDivElement>({ '--alto-mando': '.mando', '--alto-portada': '.portada' }, `${estilo}${Boolean(ficha)}`);
+  const Escena = estilo === 'vinetas' ? EscenaVinetas : EscenaCampo;
   return (
     <div ref={caja} className="juego vista-ficha">
-      <EscenaCampo retratoId={personaje.retratoId} nombre={nombre} />
+      <Escena retratoId={personaje.retratoId} nombre={nombre} />
       <header className="portada">
         <h1 className={nombre.length > 14 ? 'largo' : undefined}>{nombre}</h1>
         <p>{contexto}</p>
@@ -39,7 +44,13 @@ export function FichaPersonaje({ personaje, nombre, contexto, datos, ficha, cata
           <p className="debil abriendo">Abriendo la ficha…</p>
         )}
       </div>
-      {ficha && <MandoFicha mesa={mesa} turno={turnoDe(ficha)} />}
+      {ficha && (
+        <MandoFicha
+          mesa={mesa}
+          turno={turnoDe(ficha)}
+          retrato={estilo === 'vinetas' && <Cara id={personaje.retratoId} nombre={nombre} proporcion={1.6} />}
+        />
+      )}
     </div>
   );
 }

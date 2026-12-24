@@ -5,7 +5,7 @@ import { Cuaderno, Medidores, Situacion, loPuesto } from '../Mando';
 import { useAltos } from '../medir';
 import { Duelo } from './Duelo';
 import { rotulosDe, type PropsEscenario } from './escenario';
-import { Arma, BonoPuesto, Contra, DeQuien, Desenlace, Golpes, MasOpciones, Orden, PorDonde, resumenDe } from './piezas';
+import { Arma, BonoPuesto, Contra, DeQuien, Desenlace, Golpes, MasAbajo, MasOpciones, Orden, PorDonde, resumenDe } from './piezas';
 
 /**
  * El combate en «Campo de batalla»: el mapa llena la pantalla y todo lo que se toca va en una
@@ -42,16 +42,7 @@ export function Campo({
       </header>
 
       <div className="esquina">
-        {masAbajo.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            className="accion"
-            onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            {x.texto} <Icono nombre="abajo" />
-          </button>
-        ))}
+        <MasAbajo sitios={masAbajo} />
       </div>
 
       <Cuaderno mesa={mesa} abierto={registro} onCerrar={() => setRegistro(false)} />

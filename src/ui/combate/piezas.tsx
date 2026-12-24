@@ -115,25 +115,26 @@ export function Contra({
   rotulo,
   lejos,
   grande,
-  children,
+  proporcion,
+  donde,
 }: {
   asalto: Asalto;
   rotulo: string;
   /** «A 10 m», si se sabe. */
   lejos?: string;
-  /** Si el estilo enseña al rival en grande. */
+  /** Si el estilo enseña al rival en grande, y cómo es la caja donde va. */
   grande?: boolean;
-  children?: ReactNode;
+  proporcion?: number;
+  donde?: number;
 }) {
   const { rival, lista, elegirRival } = asalto;
   return (
     <div className={`enfrente ${rival.bando}`}>
-      <Cara id={rival.retratoId} nombre={rival.nombre} grande={grande} />
+      <Cara id={rival.retratoId} nombre={rival.nombre} grande={grande} proporcion={proporcion} donde={donde} />
       <span className="quien-es">
         <span className="rotulo">{rotulo}</span>
         <strong className="nombre">{rival.nombre}</strong>
         {lejos && <span className="lejos-de">{lejos}</span>}
-        {children}
       </span>
       <Icono nombre="abajo" />
       <select aria-label={rotulo} value={rival.id} onChange={(e) => elegirRival(e.target.value)}>
@@ -371,71 +372,111 @@ export function BonoPuesto({ asalto }: { asalto: Asalto }) {
 
 /** Lo que se tarda en soltar el botón de atacar, para que un doble toque no deshaga lo hecho. */
 const REPOSO = 500;
+let tiradoEn = -REPOSO;
+const conReposo = (cosa: () => void) => () => { if (performance.now() - tiradoEn >= REPOSO) cosa(); };
 
 /**
- * El botón grande y los de al lado. El grande es siempre lo que toca: tirar la iniciativa si
- * falta la mía, atacar, defenderme o devolver el golpe.
+ * El botón grande. Es siempre lo que toca: tirar la iniciativa si falta la mía, atacar o
+ * defenderme.
  */
+export function Tajo({ asalto, turno, onIniciativa, fondo }: {
+  asalto: Asalto;
+  turno?: EstadoTurno;
+  onIniciativa: () => void;
+  /** Lo que lleva dibujado detrás, en los estilos en los que no es un botón cuadrado. */
+  fondo?: ReactNode;
+}) {
+  const ataco = asalto.modo === 'atacar';
+  // Sin iniciativa no hay turno en el que atacar, pero defenderse se puede siempre.
+  if (turno?.faltaLaMia && ataco) {
+    return (
+      <button type="button" className="tajo iniciativa" onClick={onIniciativa}>
+        {fondo}<Icono nombre="dado" /> <span>Tirar mi iniciativa</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="tajo"
+      disabled={!asalto.puede}
+      onClick={() => { tiradoEn = performance.now(); asalto.resolver(); }}
+    >
+      {fondo}<Icono nombre={ataco ? 'espada' : 'escudo'} /> <span>{ataco ? 'Atacar' : 'Defenderse'}</span>
+    </button>
+  );
+}
+
+/** Lo que no toca, pero se puede: defenderse en el turno de uno, atacar en el de otro. */
+export function OtraAccion({ asalto, turno }: { asalto: Asalto; turno?: EstadoTurno }) {
+  const ataco = asalto.modo === 'atacar';
+  const falta = turno?.faltaLaMia === true;
+  return (
+    <button type="button" className="accion otra" onClick={() => asalto.cambiarModo(ataco ? 'defender' : 'atacar')}>
+      <Icono nombre={ataco ? 'escudo' : falta ? 'dado' : 'espada'} />
+      {ataco ? 'Defenderse' : falta ? 'Iniciativa' : 'Atacar'}
+    </button>
+  );
+}
+
+/** Lo que se hace con el resultado delante: devolver el golpe, darlo por visto o deshacerlo. */
+export function Despues({ asalto, lectura, fondo }: { asalto: Asalto; lectura: Lectura; fondo?: ReactNode }) {
+  const vuelve = lectura.contraataque;
+  return (
+    <div className="golpes despues">
+      {vuelve !== undefined && (
+        <button type="button" className="tajo" onClick={conReposo(asalto.contraatacar)}>
+          {fondo}
+          <Icono nombre="espada" />
+          <span>Contraatacar{vuelve > 0 && <small> con +{vuelve}</small>}</span>
+        </button>
+      )}
+      <button type="button" className={`accion${vuelve === undefined ? ' listo' : ''}`} onClick={conReposo(asalto.cerrar)}>
+        <Icono nombre="bien" /> Listo
+      </button>
+      {asalto.hecho?.clase === 'entero' && (
+        <button type="button" className="accion deshacer" onClick={conReposo(asalto.deshacer)}>
+          <Icono nombre="girar" /> Deshacer
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** El botón grande y los de al lado, juntos: así los llevan los estilos que los ponen en fila. */
 export function Golpes({ asalto, lectura, turno, onIniciativa, mas }: {
   asalto: Asalto;
   lectura?: Lectura;
   turno?: EstadoTurno;
   onIniciativa: () => void;
-  /** El botón de más opciones, si el estilo lo pone aquí. */
+  /** El botón de más opciones. */
   mas?: ReactNode;
 }) {
-  const { hecho, modo, puede } = asalto;
-  const tirado = useRef(0);
-  const reciente = () => performance.now() - tirado.current < REPOSO;
-  const hacer = (cosa: () => void) => () => { if (!reciente()) cosa(); };
-
-  if (hecho && lectura) {
-    const vuelve = lectura.contraataque;
-    return (
-      <div className="golpes despues">
-        {vuelve !== undefined && (
-          <button type="button" className="tajo" onClick={hacer(asalto.contraatacar)}>
-            <Icono nombre="espada" />
-            <span>Contraatacar{vuelve > 0 && <small> con +{vuelve}</small>}</span>
-          </button>
-        )}
-        <button type="button" className={`accion${vuelve === undefined ? ' listo' : ''}`} onClick={hacer(asalto.cerrar)}>
-          <Icono nombre="bien" /> Listo
-        </button>
-        {hecho.clase === 'entero' && (
-          <button type="button" className="accion deshacer" onClick={hacer(asalto.deshacer)}>
-            <Icono nombre="girar" /> Deshacer
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  const ataco = modo === 'atacar';
-  // Sin iniciativa no hay turno en el que atacar, pero defenderse se puede siempre.
-  const falta = turno?.faltaLaMia === true;
+  if (lectura) return <Despues asalto={asalto} lectura={lectura} />;
   return (
     <div className="golpes">
-      {falta && ataco ? (
-        <button type="button" className="tajo iniciativa" onClick={onIniciativa}>
-          <Icono nombre="dado" /> <span>Tirar mi iniciativa</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="tajo"
-          disabled={!puede}
-          onClick={() => { tirado.current = performance.now(); asalto.resolver(); }}
-        >
-          <Icono nombre={ataco ? 'espada' : 'escudo'} /> <span>{ataco ? 'Atacar' : 'Defenderse'}</span>
-        </button>
-      )}
-      <button type="button" className="accion otra" onClick={() => asalto.cambiarModo(ataco ? 'defender' : 'atacar')}>
-        <Icono nombre={ataco ? 'escudo' : falta ? 'dado' : 'espada'} />
-        {ataco ? 'Defenderse' : falta ? 'Iniciativa' : 'Atacar'}
-      </button>
+      <Tajo asalto={asalto} turno={turno} onIniciativa={onIniciativa} />
+      <OtraAccion asalto={asalto} turno={turno} />
       {mas}
     </div>
+  );
+}
+
+/** Los botones que llevan a lo que hay más abajo en la página. */
+export function MasAbajo({ sitios }: { sitios: { id: string; texto: string }[] }) {
+  return (
+    <>
+      {sitios.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          className="accion"
+          onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth' })}
+        >
+          {x.texto} <Icono nombre="abajo" />
+        </button>
+      ))}
+    </>
   );
 }
 

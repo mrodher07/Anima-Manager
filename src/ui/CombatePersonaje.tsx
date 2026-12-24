@@ -18,6 +18,7 @@ import { Campo } from './combate/Campo';
 import type { PropsEscenario } from './combate/escenario';
 import { leer } from './combate/lectura';
 import { casillasHasta, enemigoMasCerca, estadoDelTurno, trecho } from './combate/turno';
+import { Vinetas } from './combate/Vinetas';
 import { Lanzar } from './Dados';
 import { useColeccion } from './estado';
 import { conPV, pvDe, useEnemigos } from './estadoCombate';
@@ -29,7 +30,7 @@ import { useEstilo, type Estilo } from './temas';
 /** Cada estilo dibuja el combate a su manera. Lo que se puede hacer es lo mismo en los tres. */
 const ESCENARIOS: Record<Estilo, (p: PropsEscenario) => ReactNode> = {
   campo: Campo,
-  vinetas: Campo,
+  vinetas: Vinetas,
   vidriera: Campo,
 };
 

@@ -1,0 +1,1560 @@
+/*
+ * Viñetas: una página de cómic. Tinta sobre papel, tramas y líneas de velocidad. El azul de
+ * lápiz marca lo que se puede tocar y el rojo es sólo la sangre.
+ */
+
+[data-estilo='vinetas'] .juego {
+  --linea: 4px solid var(--borde);
+  --linea-fina: 3px solid var(--borde);
+  --papel: var(--fondo-2);
+  /* El lápiz azul, aguado: lo que se enciende al pasar por encima. */
+  --lapiz: #cfe4f4;
+  --raya: var(--borde);
+}
+
+/* ── El armazón ─────────────────────────────────────────────────────────── */
+
+@media (min-width: 68.01rem) {
+  [data-estilo='vinetas'] .carril .seccion:hover {
+    background: #cfe4f4;
+  }
+
+  [data-estilo='vinetas'] .carril .seccion[aria-current] {
+    background: var(--acento);
+    color: var(--sobre-acento);
+  }
+}
+
+[data-estilo='vinetas'] .aviso-combate {
+  border: 0;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-family: var(--letra-titulo);
+}
+
+[data-estilo='vinetas'] .aviso-combate.me-toca {
+  background: var(--golpe);
+  color: var(--sobre-golpe);
+  font-weight: 400;
+}
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .juego .accion:not(.callada),
+[data-estilo='vinetas'] .juego .segmentos button {
+  border: var(--linea-fina);
+  background: var(--papel);
+  color: var(--texto);
+  font-weight: 800;
+}
+
+[data-estilo='vinetas'] .juego .segmentos {
+  gap: 0.4rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-estilo='vinetas'] .juego .segmentos button[aria-pressed='true'] {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+[data-estilo='vinetas'] .juego .pasador {
+  border: var(--linea-fina);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .juego .pasador > * + * {
+  border-left: var(--linea-fina);
+}
+
+[data-estilo='vinetas'] .juego :is(.accion, .segmentos button, .pasador button, .pestanas button):hover:not(:disabled, [aria-pressed='true'], [aria-current]) {
+  background: var(--lapiz);
+}
+
+[data-estilo='vinetas'] .juego .pestanas {
+  gap: 0;
+  overflow: visible;
+}
+
+[data-estilo='vinetas'] .juego .pestanas button {
+  flex: 1 1 auto;
+  min-height: 2.8rem;
+  padding: 0 1.1rem;
+  border: var(--linea);
+  background: var(--papel);
+  color: var(--texto);
+  font-family: var(--letra-texto);
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+[data-estilo='vinetas'] .juego .pestanas button + button {
+  margin-left: -4px;
+}
+
+[data-estilo='vinetas'] .juego .pestanas button[aria-current] {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+[data-estilo='vinetas'] .juego .pestanas button[aria-current]::after {
+  content: none;
+}
+
+/* Lo que se tira, subrayado a lápiz azul. */
+[data-estilo='vinetas'] .juego .tirable {
+  text-decoration: underline 4px solid var(--tirable);
+  text-underline-offset: 0.14em;
+  text-decoration-skip-ink: none;
+}
+
+[data-estilo='vinetas'] .juego .lineas .tirable {
+  text-decoration-thickness: 3px;
+}
+
+[data-estilo='vinetas'] .juego .tirable:hover {
+  background: var(--lapiz);
+  color: #101012;
+}
+
+/* ── Medidores ──────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .medidor .ico {
+  border-radius: 0;
+  background: var(--lapiz);
+  color: var(--acento-vivo);
+}
+
+[data-estilo='vinetas'] .medidor .rotulo {
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .medidor .cifra {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+[data-estilo='vinetas'] .medidor .barra {
+  height: 12px;
+  border: 2px solid var(--borde);
+  border-radius: 0;
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .medidor[aria-expanded='true'] .ico {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+/* ── La tira ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .orden {
+  --alto: 5.9rem;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+[data-estilo='vinetas'] .orden > li {
+  flex: 1 1 0;
+  min-width: 7.4rem;
+  height: var(--alto);
+  border: var(--linea-fina);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .orden > li[aria-current] {
+  flex-grow: 1.7;
+  border-width: 5px;
+}
+
+[data-estilo='vinetas'] .orden > li > * {
+  position: relative;
+  display: block;
+  height: 100%;
+  text-align: left;
+}
+
+[data-estilo='vinetas'] .orden .rostro {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(62%, calc(var(--alto) * 1.15));
+  background: none;
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+[data-estilo='vinetas'] .orden .rostro.recortado {
+  clip-path: none;
+}
+
+[data-estilo='vinetas'] .orden .rostro:has(.inicial) {
+  background: var(--acento) url('../escena/lineas-blancas.svg') center / cover;
+}
+
+[data-estilo='vinetas'] .orden .inicial {
+  color: var(--sobre-acento);
+  font-size: 2.2rem;
+  translate: 8% 0;
+}
+
+[data-estilo='vinetas'] .orden .ya .rostro {
+  opacity: 0.4;
+}
+
+[data-estilo='vinetas'] .orden .nombre {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 62%;
+  padding: 0.15rem 0.45rem 0.2rem;
+  background: var(--papel);
+  color: var(--texto);
+  font-weight: 800;
+  font-size: 0.9rem;
+  line-height: 1.15;
+}
+
+[data-estilo='vinetas'] .orden .cifra {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.05rem 0.5rem 0.15rem;
+  background: var(--papel);
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+[data-estilo='vinetas'] .orden [aria-current] .cifra {
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: 1.75rem;
+}
+
+/* El rival elegido, subrayado a lápiz. */
+[data-estilo='vinetas'] .orden button[aria-pressed='true'] .nombre {
+  border-bottom: 4px solid var(--tirable);
+}
+
+[data-estilo='vinetas'] .orden button:hover :is(.nombre, .cifra) {
+  background: var(--lapiz);
+}
+
+/* ── El duelo ───────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .cruce {
+  --alto-cruce: clamp(17rem, 37dvh, 26rem);
+  --sesgo: calc(var(--alto-cruce) * 0.5);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  min-height: var(--alto-cruce);
+}
+
+[data-estilo='vinetas'] .corte {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-estilo='vinetas'] .corte.mio {
+  margin-right: calc(var(--sesgo) * -0.5);
+  background: var(--papel) url('../escena/lineas.svg') center / cover;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--sesgo)) 100%, 0 100%);
+}
+
+/* La línea de tinta, también por el corte. */
+[data-estilo='vinetas'] .corte.mio::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--borde);
+  clip-path: polygon(
+    0 0, 100% 0, calc(100% - var(--sesgo)) 100%, 0 100%, 0 4px,
+    4px 4px, 4px calc(100% - 4px), calc(100% - var(--sesgo) - 3px) calc(100% - 4px), calc(100% - 7px) 4px, 0 4px
+  );
+  pointer-events: none;
+}
+
+[data-estilo='vinetas'] .corte.suyo {
+  margin-left: calc(var(--sesgo) * -0.42);
+  background: var(--acento) url('../escena/lineas-blancas.svg') center / cover;
+  clip-path: polygon(var(--sesgo) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+[data-estilo='vinetas'] .corte .rostro {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: none;
+}
+
+[data-estilo='vinetas'] .corte.mio > .rostro {
+  --ladeo: 2.6rem;
+  width: min(43%, 27rem);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--ladeo)) 100%, 0 100%);
+}
+
+/* Entre el retrato y el texto, otra línea de tinta. */
+[data-estilo='vinetas'] .corte.mio > .rostro:not(.recortado)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--borde);
+  clip-path: polygon(calc(100% - 4px) 0, 100% 0, calc(100% - var(--ladeo)) 100%, calc(100% - var(--ladeo) - 4px) 100%);
+}
+
+[data-estilo='vinetas'] .corte .rostro.recortado {
+  clip-path: none;
+}
+
+[data-estilo='vinetas'] .corte .rostro.recortado img {
+  object-fit: contain;
+  object-position: 50% 100% !important;
+}
+
+[data-estilo='vinetas'] .corte .inicial {
+  color: var(--texto);
+  font-size: 13rem;
+}
+
+[data-estilo='vinetas'] .corte.suyo .rostro {
+  width: 76%;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 3rem) 100%, 0 100%);
+}
+
+[data-estilo='vinetas'] .corte.suyo .inicial {
+  color: var(--sobre-acento);
+  translate: 18% 0;
+}
+
+[data-estilo='vinetas'] .lo-mio {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: var(--alto-cruce);
+  margin-left: min(43%, 27rem);
+  padding: 1.1rem calc(var(--sesgo) * 0.62) 1.2rem 0.9rem;
+}
+
+[data-estilo='vinetas'] .de-quien h1 {
+  font-size: 2.7rem;
+  line-height: 1.02;
+}
+
+[data-estilo='vinetas'] .de-quien h1.largo {
+  font-size: 1.9rem;
+}
+
+[data-estilo='vinetas'] .de-quien p {
+  margin-top: 0.2rem;
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .con-lo-que {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+[data-estilo='vinetas'] .con-que {
+  font-family: var(--letra-texto);
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+
+[data-estilo='vinetas'] .cuanto-hace .rotulo,
+[data-estilo='vinetas'] .un-total .rotulo {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .cuanto-hace .cifra {
+  font-size: 4.4rem;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
+[data-estilo='vinetas'] .cruce .segmentos {
+  width: 100%;
+  max-width: 18rem;
+}
+
+[data-estilo='vinetas'] .corte .enfrente {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+[data-estilo='vinetas'] .corte .quien-es {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  justify-items: end;
+  max-width: 56%;
+  padding: 0.45rem 2.3rem 0.55rem 0.9rem;
+  background: var(--papel);
+  text-align: right;
+}
+
+[data-estilo='vinetas'] .corte .quien-es .rotulo {
+  display: none;
+}
+
+[data-estilo='vinetas'] .corte .quien-es .nombre {
+  font-size: 1.6rem;
+}
+
+[data-estilo='vinetas'] .corte .lejos-de {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .corte .enfrente > .ico {
+  position: absolute;
+  top: 1.75rem;
+  right: 1.7rem;
+  color: var(--texto);
+}
+
+[data-estilo='vinetas'] .corte .enfrente > select {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-estilo='vinetas'] .corte .enfrente:hover .quien-es {
+  background: var(--lapiz);
+}
+
+[data-estilo='vinetas'] .corte .enfrente:has(select:focus-visible) {
+  outline: none;
+}
+
+[data-estilo='vinetas'] .corte .enfrente:has(select:focus-visible) .quien-es {
+  outline: 3px solid var(--acento-vivo);
+  outline-offset: 2px;
+}
+
+[data-estilo='vinetas'] .cruce .por-donde {
+  position: absolute;
+  z-index: 1;
+  right: 1.1rem;
+  bottom: 1.1rem;
+  width: 14rem;
+  padding: 0.55rem 0.6rem 0.6rem;
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .cruce .por-donde .rotulo {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--texto);
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .cruce .por-donde .segmentos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ── El grito ───────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .globo {
+  position: absolute;
+  z-index: 3;
+  left: 55.4%;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+[data-estilo='vinetas'] .estrella {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+[data-estilo='vinetas'] .estrella polygon {
+  fill: var(--papel);
+  stroke: var(--borde);
+  stroke-width: 5px;
+  transition: fill 0.12s;
+}
+
+[data-estilo='vinetas'] .tajo {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 19rem;
+  height: 12.2rem;
+  padding: 0 3.4rem;
+  background: none;
+  color: var(--texto);
+  font-size: 2.5rem;
+}
+
+[data-estilo='vinetas'] .tajo > .ico {
+  display: none;
+}
+
+[data-estilo='vinetas'] .tajo.iniciativa {
+  font-size: 1.75rem;
+  line-height: 1.12;
+}
+
+[data-estilo='vinetas'] [data-modo='defender'] .tajo {
+  font-size: 1.8rem;
+}
+
+[data-estilo='vinetas'] .tajo:hover:not(:disabled) {
+  filter: none;
+}
+
+[data-estilo='vinetas'] .tajo:hover:not(:disabled) .estrella polygon {
+  fill: var(--lapiz);
+}
+
+[data-estilo='vinetas'] .tajo:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+[data-estilo='vinetas'] .tajo:disabled {
+  color: var(--texto-debil);
+}
+
+[data-estilo='vinetas'] .tajo:disabled .estrella polygon {
+  stroke: var(--borde-suave);
+}
+
+[data-estilo='vinetas'] .tajo:focus-visible {
+  outline: none;
+}
+
+[data-estilo='vinetas'] .tajo:focus-visible .estrella polygon {
+  stroke: var(--acento-vivo);
+  stroke-width: 8px;
+}
+
+[data-estilo='vinetas'] .estallido {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 20rem;
+  height: 13rem;
+  rotate: -4deg;
+  animation: golpear 0.28s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+[data-estilo='vinetas'] .estallido strong {
+  max-width: 12.4rem;
+  font-family: var(--letra-titulo);
+  font-weight: 400;
+  font-size: 2.25rem;
+  line-height: 1.08;
+  text-align: center;
+}
+
+[data-estilo='vinetas'] .estallido strong.largo {
+  font-size: 1.75rem;
+}
+
+/* La sangre es lo único rojo. */
+[data-estilo='vinetas'] .estallido:is(.golpe, .mal) {
+  color: var(--vida);
+}
+
+[data-estilo='vinetas'] .estallido:is(.golpe, .mal) polygon {
+  stroke: var(--vida);
+  stroke-width: 6px;
+}
+
+/* ── En qué acaba ───────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .en-que-acaba {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+[data-estilo='vinetas'] .totales {
+  gap: 1.7rem;
+}
+
+[data-estilo='vinetas'] .totales .contra {
+  display: none;
+}
+
+[data-estilo='vinetas'] .un-total .cifra,
+[data-estilo='vinetas'] .un-total.suyo .cifra {
+  color: var(--texto);
+  letter-spacing: -0.03em;
+}
+
+[data-estilo='vinetas'] .en-que-queda p {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+/* Lo grita el estallido; aquí se queda para quien lo escucha. */
+[data-estilo='vinetas'] .en-que-queda .titular {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-estilo='vinetas'] .critico-de {
+  font-family: var(--letra-titulo);
+  font-weight: 400;
+}
+
+[data-estilo='vinetas'] .con-desenlace .de-quien {
+  display: none;
+}
+
+[data-estilo='vinetas'] .golpes.despues {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  gap: 0.5rem;
+}
+
+[data-estilo='vinetas'] .golpes.despues .accion {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-size: 1rem;
+}
+
+[data-estilo='vinetas'] .golpes.despues .tajo {
+  display: flex;
+  width: auto;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.2rem 1rem;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: 1.25rem;
+}
+
+[data-estilo='vinetas'] .golpes.despues .tajo > .ico {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-estilo='vinetas'] .golpes.despues .tajo small {
+  display: inline;
+}
+
+/* ── El mapa ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .vineta-mapa > .mapa-batalla {
+  position: absolute;
+  inset: 0;
+}
+
+[data-estilo='vinetas'] .vineta-mapa {
+  position: relative;
+  min-width: 0;
+  border: var(--linea);
+  background: var(--papel);
+  overflow: hidden;
+}
+
+[data-estilo='vinetas'] .juego .cuadricula {
+  opacity: 0.75;
+}
+
+[data-estilo='vinetas'] .en-escena .lejos {
+  filter: blur(14px) brightness(1.25) contrast(0.6);
+}
+
+[data-estilo='vinetas'] .en-escena .casilla.niebla {
+  background: var(--borde);
+  box-shadow: 0 0 0 1px var(--borde);
+}
+
+[data-estilo='vinetas'] .en-escena .peon > :is(img, .iniciales) {
+  --aro: max(3px, 5cqmin);
+  width: 92%;
+  height: 92%;
+  background: var(--papel);
+  box-shadow: none;
+}
+
+[data-estilo='vinetas'] .en-escena .peon.enemigo > :is(img, .iniciales) {
+  border-radius: 0;
+}
+
+[data-estilo='vinetas'] .en-escena .peon.actua > :is(img, .iniciales) {
+  box-shadow: 0 0 0 3px var(--papel), 0 0 0 6px var(--borde);
+}
+
+[data-estilo='vinetas'] .en-escena .cosa > :is(img, .objeto) {
+  filter: grayscale(1) contrast(1.5) brightness(1.15);
+}
+
+[data-estilo='vinetas'] .juego :is(.ampliar, .abrir-cuaderno) {
+  position: absolute;
+  z-index: 5;
+  right: 0.6rem;
+  bottom: 0.6rem;
+}
+
+/* ── La columna de mandos ───────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .lateral {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--linea);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .lateral .mando {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 1rem;
+  border-bottom: var(--linea);
+}
+
+[data-estilo='vinetas'] .otras {
+  display: flex;
+  gap: 0.4rem;
+}
+
+[data-estilo='vinetas'] .otras > .otra {
+  flex: 1;
+}
+
+[data-estilo='vinetas'] .juego :is(.pasos, .emergente-hoja) {
+  border: var(--linea);
+  background: var(--papel);
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--borde) 34%, transparent);
+}
+
+[data-estilo='vinetas'] .cuaderno .registro h2 {
+  font-size: 1.2rem;
+}
+
+/* ── En ordenador ───────────────────────────────────────────────────────── */
+
+@media (min-width: 68.01rem) {
+  [data-estilo='vinetas'] .plancha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21.5rem;
+    grid-template-rows: auto auto minmax(22rem, 1fr);
+    gap: 0.65rem;
+    min-height: calc(100dvh - var(--franja));
+    padding: 0 1.25rem 1.1rem;
+  }
+
+  [data-estilo='vinetas'] :is(.fila-tira, .cruce) {
+    grid-column: 1 / -1;
+  }
+
+  [data-estilo='vinetas'] .fila-tira {
+    display: grid;
+    grid-template-columns: 18.4rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  /* Lo que se cuenta: en qué combate estamos y en qué asalto. */
+  [data-estilo='vinetas'] .cartela {
+    display: flex;
+    flex-direction: column;
+  }
+
+  [data-estilo='vinetas'] .cartela p {
+    flex: 1;
+    display: block;
+    align-content: center;
+    padding: 0.2rem 0.8rem;
+    border: var(--linea);
+    border-top: 0;
+    background: var(--papel);
+    line-height: 1.18;
+  }
+
+  /* El registro no hace la fila más alta: ocupa lo que haya y se recorre. */
+  [data-estilo='vinetas'] .lateral {
+    height: 0;
+    min-height: 100%;
+  }
+
+  [data-estilo='vinetas'] .lateral .cuaderno {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  [data-estilo='vinetas'] .lateral .cerrar-cuaderno {
+    display: none;
+  }
+
+  /* Sin mapa, el duelo se queda con su sitio y los mandos se tumban debajo. */
+  [data-estilo='vinetas'] .sin-mapa {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  [data-estilo='vinetas'] .sin-mapa .cruce {
+    --alto-cruce: clamp(17rem, 100dvh - var(--franja) - 21rem, 34rem);
+  }
+
+  [data-estilo='vinetas'] .sin-mapa .lateral {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    height: 12rem;
+    min-height: 0;
+  }
+
+  [data-estilo='vinetas'] .sin-mapa .lateral .mando {
+    flex: 0 1 30rem;
+    border-bottom: 0;
+    border-right: var(--linea);
+  }
+
+  /* ── La ficha ── */
+
+  [data-estilo='vinetas'] .vista-ficha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    gap: 0 0.9rem;
+    padding: 0 1.25rem 1.1rem;
+  }
+
+  /* A la izquierda, su viñeta: se queda quieta mientras la hoja pasa. */
+  [data-estilo='vinetas'] :is(.escena-tinta, .portada, .mando-ficha) {
+    grid-area: 1 / 1;
+    position: sticky;
+    align-self: start;
+  }
+
+  [data-estilo='vinetas'] .escena-tinta {
+    top: var(--franja);
+    height: calc(100dvh - var(--franja) - 1.1rem);
+  }
+
+  /* La imagen ocupa lo que queda a la vista entre el nombre y los recursos. */
+  [data-estilo='vinetas'] .escena-tinta .figura {
+    top: calc(var(--alto-portada) - 4px);
+    height: calc(100% - var(--alto-portada) - var(--alto-mando) + 5.4rem);
+  }
+
+  [data-estilo='vinetas'] .portada {
+    top: var(--franja);
+  }
+
+  [data-estilo='vinetas'] .mando-ficha {
+    top: calc(100dvh - var(--alto-mando) - 1.9rem);
+  }
+
+  [data-estilo='vinetas'] .columna {
+    grid-area: 1 / 2;
+    min-width: 0;
+  }
+
+  [data-estilo='vinetas'] .vista-ficha .cabeza {
+    position: sticky;
+    z-index: 7;
+    top: var(--franja);
+    padding-bottom: 0.6rem;
+    background: var(--fondo);
+  }
+
+  [data-estilo='vinetas'] .vista-ficha .pestanas {
+    width: fit-content;
+  }
+
+  [data-estilo='vinetas'] .escena-tinta .inicial {
+    inset: var(--alto-portada) 0 calc(var(--alto-mando) - 5rem);
+  }
+}
+
+/* ── La ficha ───────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .escena-tinta {
+  overflow: hidden;
+  border: var(--linea);
+  background: var(--papel) url('../escena/trama.svg') 0 0 / auto 100%;
+}
+
+[data-estilo='vinetas'] .escena-tinta .figura {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+[data-estilo='vinetas'] .escena-tinta.recortada .figura {
+  object-position: 50% 0;
+}
+
+[data-estilo='vinetas'] .escena-tinta .inicial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--texto);
+  font-family: var(--letra-titulo);
+  font-size: 21rem;
+  line-height: 1;
+  -webkit-text-stroke: 14px var(--papel);
+  paint-order: stroke fill;
+}
+
+[data-estilo='vinetas'] .portada {
+  z-index: 1;
+  padding: 0.55rem 1.2rem 0.75rem 1.1rem;
+  border: var(--linea);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .portada h1 {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+[data-estilo='vinetas'] .portada h1.largo {
+  font-size: 2.3rem;
+}
+
+[data-estilo='vinetas'] .portada p {
+  margin-top: 0.2rem;
+  color: var(--texto);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* Quien tira es el personaje: el dado habla en un bocadillo, encima de sus recursos. */
+[data-estilo='vinetas'] .mando-ficha {
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-inline: 0.8rem;
+  padding: 0 1rem 1rem;
+}
+
+[data-estilo='vinetas'] .mando-ficha > .medidores { grid-row: 2; }
+[data-estilo='vinetas'] .mando-ficha > .situacion { grid-row: 3; }
+[data-estilo='vinetas'] .mando-ficha > .mando-botones { grid-row: 4; }
+
+[data-estilo='vinetas'] .mando-ficha::before {
+  content: '';
+  grid-area: 2 / 1 / span 3;
+  z-index: -1;
+  margin: -0.1rem -1rem -1rem;
+  border: var(--linea);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .mando-ficha > .dado-bandeja {
+  grid-row: 1;
+  justify-self: end;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100% + 1rem, 22rem);
+  min-height: 6.6rem;
+  margin-right: -1rem;
+  padding: 0.7rem 1.5rem;
+  border: var(--linea);
+  border-radius: 2.5rem;
+  background: var(--papel);
+}
+
+/* El rabillo sale hacia su boca. */
+[data-estilo='vinetas'] .mando-ficha > .dado-bandeja::before {
+  content: '';
+  position: absolute;
+  left: 2.2rem;
+  top: -2.55rem;
+  width: 3.75rem;
+  height: 2.75rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'%3E%3Cpath d='M4 44C8 26 4 12 0 2C20 8 34 22 38 44' fill='%23edece7' stroke='%23101012' stroke-width='4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+[data-estilo='vinetas'] .mando-ficha .cara-dado {
+  display: none;
+}
+
+[data-estilo='vinetas'] .mando-ficha .caida {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 0 1rem;
+}
+
+[data-estilo='vinetas'] .mando-ficha .caida .total {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  font-size: 4.1rem;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+[data-estilo='vinetas'] .mando-ficha .caida .que {
+  color: var(--texto);
+  font-weight: 800;
+  font-size: 1.12rem;
+}
+
+[data-estilo='vinetas'] .mando-ficha .caida p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.3;
+}
+
+[data-estilo='vinetas'] .mando-ficha .vacia {
+  font-weight: 700;
+  text-align: center;
+}
+
+[data-estilo='vinetas'] .mando-ficha > .medidores {
+  margin-top: 0.6rem;
+}
+
+[data-estilo='vinetas'] .mando-botones {
+  display: flex;
+  gap: 0.4rem;
+}
+
+[data-estilo='vinetas'] .mando-botones .tirar-iniciativa {
+  flex: 1;
+}
+
+[data-estilo='vinetas'] .vista-ficha > .cuaderno {
+  display: none;
+}
+
+[data-estilo='vinetas'] .juego .cuaderno.abierto {
+  display: block;
+  position: fixed;
+  z-index: 45;
+  border: var(--linea);
+  background: var(--papel);
+}
+
+/* ── La hoja ────────────────────────────────────────────────────────────── */
+
+[data-estilo='vinetas'] .juego .indice {
+  margin: 0 0 0.6rem;
+}
+
+[data-estilo='vinetas'] .juego .hoja {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+[data-estilo='vinetas'] .juego .pareja {
+  gap: 0.65rem;
+}
+
+[data-estilo='vinetas'] .juego .hoja .panel {
+  margin: 0;
+  padding: 0 1.15rem 1.15rem;
+  border: var(--linea);
+  background: var(--papel);
+}
+
+[data-estilo='vinetas'] .juego .hoja .panel::before,
+[data-estilo='vinetas'] .juego .hoja .panel::after {
+  content: none;
+}
+
+[data-estilo='vinetas'] .juego .hoja .panel > h2 {
+  width: fit-content;
+  margin: 0 0 0.9rem -1.15rem;
+  padding: 0.3rem 0.95rem 0.45rem;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: 1.24rem;
+}
+
+/* Cada característica, en su viñeta: con más negro cuanto más alta. */
+[data-estilo='vinetas'] .juego .hoja .las-ocho {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas {
+  gap: 0.5rem;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas > div {
+  justify-items: center;
+  align-content: start;
+  gap: 0.1rem;
+  padding: 0.5rem 0.2rem 0.55rem;
+  border: var(--linea);
+  background: var(--papel);
+  text-align: center;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas > div :is(abbr, .bono) {
+  color: inherit;
+  font-weight: 800;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas .cifra {
+  color: inherit;
+  font-size: 2.85rem;
+  line-height: 1.26;
+  letter-spacing: -0.04em;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas > .fuerte {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas > .fuerte .cifra {
+  font-size: 3.75rem;
+  line-height: 0.957;
+}
+
+[data-estilo='vinetas'] .juego .caracteristicas > .fuerte small {
+  color: inherit;
+}
+
+[data-estilo='vinetas'] .juego .linea-arma .dato .cifra {
+  font-size: 3.1rem;
+  letter-spacing: -0.03em;
+}
+
+[data-estilo='vinetas'] .juego .hoja .dato .rotulo {
+  font-weight: 700;
+}
+
+[data-estilo='vinetas'] .juego .secundarias {
+  columns: 3 11rem;
+  column-gap: 1.9rem;
+}
+
+[data-estilo='vinetas'] .juego .secundarias h3 {
+  padding-bottom: 0.2rem;
+  border-bottom: 2px solid var(--borde);
+}
+
+/* ── Móvil y tableta ────────────────────────────────────────────────────── */
+
+@media (max-width: 68rem) {
+  [data-estilo='vinetas'] .plancha {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-height: calc(100dvh - var(--bajo));
+    padding: 0.35rem 0.5rem 0;
+  }
+
+  [data-estilo='vinetas'] .fila-tira {
+    margin-right: var(--iconos);
+  }
+
+  [data-estilo='vinetas'] .fila-tira .pestanas {
+    width: fit-content;
+  }
+
+  [data-estilo='vinetas'] .juego .pestanas button {
+    min-height: 2.6rem;
+    padding-inline: 0.75rem;
+  }
+
+  [data-estilo='vinetas'] .orden {
+    --alto: 4.1rem;
+    flex: none;
+    gap: 0.25rem;
+  }
+
+  [data-estilo='vinetas'] .orden > li {
+    min-width: 3.4rem;
+  }
+
+  [data-estilo='vinetas'] .orden > li[aria-current] {
+    flex-grow: 1.45;
+  }
+
+  [data-estilo='vinetas'] .orden .cifra {
+    padding: 0.05rem 0.3rem 0.1rem;
+    font-size: 1rem;
+  }
+
+  [data-estilo='vinetas'] .orden [aria-current] .cifra {
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='vinetas'] .cruce {
+    --alto-cruce: clamp(6.4rem, 21dvh, 13rem);
+    --sesgo: calc(var(--alto-cruce) * 0.4);
+    flex: none;
+  }
+
+  [data-estilo='vinetas'] .corte > .rostro,
+  [data-estilo='vinetas'] .corte .enfrente .rostro {
+    width: 100%;
+    clip-path: none;
+  }
+
+  [data-estilo='vinetas'] .corte.mio > .rostro:not(.recortado)::after {
+    content: none;
+  }
+
+  [data-estilo='vinetas'] .corte .inicial {
+    font-size: calc(var(--alto-cruce) * 0.8);
+  }
+
+  /* El título y el rival, en dos cartelas al pie. */
+  [data-estilo='vinetas'] .cruce > .de-quien {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    bottom: 0;
+    max-width: 58%;
+    padding: 0.3rem 0.8rem 0.5rem 0.7rem;
+    border: var(--linea);
+    background: var(--papel);
+  }
+
+  [data-estilo='vinetas'] .de-quien h1 {
+    font-size: 1.62rem;
+  }
+
+  [data-estilo='vinetas'] .de-quien h1.largo {
+    font-size: 1.15rem;
+  }
+
+  [data-estilo='vinetas'] .con-desenlace .de-quien {
+    display: block;
+  }
+
+  [data-estilo='vinetas'] .corte .quien-es {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    max-width: 88%;
+    padding: 0.25rem 1.9rem 0.4rem 0.6rem;
+    border: var(--linea);
+  }
+
+  [data-estilo='vinetas'] .corte .quien-es .nombre {
+    font-size: 1.1rem;
+  }
+
+  [data-estilo='vinetas'] .corte .enfrente > .ico {
+    top: auto;
+    right: 0.6rem;
+    bottom: 0.85rem;
+  }
+
+  [data-estilo='vinetas'] .globo {
+    left: 50%;
+    top: 38%;
+  }
+
+  [data-estilo='vinetas'] .estallido {
+    width: 15rem;
+    height: 9.6rem;
+  }
+
+  [data-estilo='vinetas'] .estallido strong {
+    max-width: 9.6rem;
+    font-size: 1.65rem;
+  }
+
+  [data-estilo='vinetas'] .estallido strong.largo {
+    max-width: 10.4rem;
+    font-size: 1.35rem;
+  }
+
+  [data-estilo='vinetas'] .vineta-mapa {
+    flex: 1 1 auto;
+    min-height: 9.5rem;
+  }
+
+  /* Los mandos, siempre a mano: encima de las secciones por mucho que se baje. */
+  [data-estilo='vinetas'] .plancha > .mando {
+    position: sticky;
+    bottom: var(--bajo);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0 -0.5rem;
+    padding: 0.35rem 0.5rem 0.6rem;
+    background: var(--fondo);
+  }
+
+  [data-estilo='vinetas'] .mando > .con-lo-que {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.3rem 0.5rem;
+  }
+
+  [data-estilo='vinetas'] .mando strong.con-que {
+    display: none;
+  }
+
+  [data-estilo='vinetas'] .mando select.con-que {
+    flex: 1 1 100%;
+  }
+
+  [data-estilo='vinetas'] .mando .cifras {
+    gap: 1rem;
+  }
+
+  [data-estilo='vinetas'] .cuanto-hace .cifra {
+    font-size: 3rem;
+  }
+
+  [data-estilo='vinetas'] .con-lo-que .tajo {
+    width: 12rem;
+    height: 6.5rem;
+    margin: -0.35rem -0.1rem -0.35rem auto;
+    padding: 0 2.1rem;
+    font-size: 1.75rem;
+  }
+
+  [data-estilo='vinetas'] [data-modo='defender'] .con-lo-que .tajo {
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='vinetas'] .con-lo-que .tajo.iniciativa {
+    font-size: 1.2rem;
+  }
+
+  [data-estilo='vinetas'] .mando .lugar {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  [data-estilo='vinetas'] .otras .resumen-ajustes {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0.7rem 0.5rem;
+    font-weight: 700;
+    font-size: 0.94rem;
+    line-height: 1.15;
+  }
+
+  [data-estilo='vinetas'] .otras > .otra {
+    flex: none;
+    padding-inline: 0.7rem;
+  }
+
+  [data-estilo='vinetas'] .un-total .cifra {
+    font-size: 3.4rem;
+  }
+
+  [data-estilo='vinetas'] .golpes.despues > * {
+    flex: 1 1 8rem;
+  }
+
+  [data-estilo='vinetas'] .golpes.despues > .tajo {
+    flex-basis: 100%;
+  }
+
+  [data-estilo='vinetas'] .sin-mapa .cruce {
+    --alto-cruce: clamp(11rem, 100dvh - var(--bajo) - 27rem, 30rem);
+    flex: 1 0 auto;
+  }
+
+  /* ── La ficha ── */
+
+  [data-estilo='vinetas'] .vista-ficha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0 0.5rem;
+  }
+
+  [data-estilo='vinetas'] .escena-tinta {
+    grid-area: 1 / 1;
+    position: relative;
+    height: min(21rem, 42dvh);
+  }
+
+  [data-estilo='vinetas'] .escena-tinta .figura {
+    top: 0;
+    height: 100%;
+  }
+
+  [data-estilo='vinetas'] .escena-tinta .inicial {
+    font-size: 15rem;
+  }
+
+  [data-estilo='vinetas'] .portada {
+    grid-area: 1 / 1;
+    place-self: end start;
+    max-width: 94%;
+    padding: 0.4rem 1rem 0.6rem 0.8rem;
+  }
+
+  [data-estilo='vinetas'] .portada h1 {
+    font-size: 2.6rem;
+  }
+
+  [data-estilo='vinetas'] .portada h1.largo {
+    font-size: 1.75rem;
+  }
+
+  [data-estilo='vinetas'] .portada p {
+    font-size: 0.96rem;
+    line-height: 1.25;
+  }
+
+  [data-estilo='vinetas'] .vista-ficha .indice {
+    margin: 0 -0.5rem;
+    padding-inline: 0.7rem;
+  }
+
+  [data-estilo='vinetas'] .juego .hoja {
+    gap: 0.5rem;
+    padding-bottom: 0.9rem;
+  }
+
+  [data-estilo='vinetas'] .juego .hoja .panel {
+    padding: 0 0.85rem 1rem;
+    scroll-margin-top: calc(var(--control) + 0.4rem);
+  }
+
+  [data-estilo='vinetas'] .juego .hoja .panel > h2 {
+    margin-left: -0.85rem;
+  }
+
+  [data-estilo='vinetas'] .juego .caracteristicas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  [data-estilo='vinetas'] .mando-ficha {
+    position: sticky;
+    bottom: var(--bajo);
+    z-index: 20;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.55rem 1.7rem;
+    margin: 0 -0.5rem;
+    padding: 0.35rem 0.6rem 0.65rem;
+    border-top: var(--linea);
+    background: var(--fondo);
+  }
+
+  [data-estilo='vinetas'] .mando-ficha::before {
+    content: none;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > :is(.medidores, .situacion, .mando-botones) {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .medidores { grid-row: 1; }
+  [data-estilo='vinetas'] .mando-ficha > .situacion { grid-row: 2; }
+  [data-estilo='vinetas'] .mando-ficha > .mando-botones { grid-row: 4; }
+
+  [data-estilo='vinetas'] .mando-ficha:not(.con-ajustes) > .situacion,
+  [data-estilo='vinetas'] .mando-ficha:not(.con-ajustes) > .mando-botones:not(:has(.golpe)),
+  [data-estilo='vinetas'] .mando-ficha:not(.con-ajustes) > .mando-botones > :not(.golpe) {
+    display: none;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .dado-bandeja {
+    grid-area: 3 / 2;
+    justify-self: stretch;
+    width: auto;
+    min-height: 4.7rem;
+    margin: 0;
+    padding: 0.35rem 1rem;
+    border-radius: 2rem;
+  }
+
+  /* El rabillo, de lado: quien habla está a su izquierda. */
+  [data-estilo='vinetas'] .mando-ficha > .dado-bandeja::before {
+    left: -2.05rem;
+    top: 0.7rem;
+    width: 2.9rem;
+    height: 2.1rem;
+    rotate: -78deg;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha .caida .total {
+    font-size: 3rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha .caida .que {
+    font-size: 1.02rem;
+    line-height: 1.15;
+  }
+
+  /* Su cara es el botón de los ajustes. */
+  [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes {
+    grid-area: 3 / 1;
+    align-self: center;
+    display: grid;
+    width: 5.2rem;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    text-align: center;
+    font-size: 0.82rem;
+    line-height: 1.15;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes > .rostro {
+    width: 100%;
+    height: 2.7rem;
+    border-bottom: var(--linea-fina);
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes > span:not(.rostro) {
+    padding: 0.15rem 0.1rem 0.2rem;
+    white-space: normal;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes > .ico {
+    display: none;
+  }
+}
+
+@media (max-width: 44rem) {
+  [data-estilo='vinetas'] .orden .nombre {
+    display: none;
+  }
+
+  [data-estilo='vinetas'] .orden .rostro {
+    width: 100%;
+    clip-path: none;
+  }
+}
+
+/* En un móvil bajo, el duelo se queda en una franja y el mapa con lo demás. */
+@media (max-width: 44rem) and (max-height: 45rem) {
+  [data-estilo='vinetas'] .orden {
+    --alto: 3.3rem;
+  }
+
+  [data-estilo='vinetas'] .con-lo-que .tajo {
+    height: 5.6rem;
+  }
+}

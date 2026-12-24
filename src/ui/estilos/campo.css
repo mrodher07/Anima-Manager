@@ -925,13 +925,6 @@
   gap: 0.8rem;
 }
 
-[data-estilo='campo'] .juego .tabla-ta {
-  width: 100%;
-}
-
-[data-estilo='campo'] .juego .tabla-ta :is(th, td):not(:first-child) {
-  padding-inline: 0.3rem 0;
-}
 
 /* ── Ventanas bajas ─────────────────────────────────────────────────────── */
 
@@ -1073,11 +1066,6 @@
  * secciones y donde llega el pulgar. «Atacar» queda siempre a la vista.
  */
 @media (max-width: 68rem) {
-  .app.en-juego {
-    position: relative;
-    padding-bottom: var(--bajo);
-  }
-
   [data-estilo='campo'] .en-juego .franja {
     position: absolute;
     z-index: 22;
@@ -1112,37 +1100,6 @@
 
   /* ── Combate ── */
 
-  /* Con el combate abierto, la franja deja sitio a Ficha, Combate y Editar: quedan los iconos. */
-  [data-estilo='campo'] .en-juego[data-vista='combate'] .franja {
-    left: auto;
-    padding-left: 0;
-  }
-
-  [data-estilo='campo'] .en-juego[data-vista='combate'] .campana-activa {
-    display: grid;
-    place-items: center;
-    width: var(--control);
-    margin: 0;
-    padding: 0;
-  }
-
-  [data-estilo='campo'] .en-juego[data-vista='combate'] .campana-activa > .ico:first-child {
-    display: block;
-    width: 1.35rem;
-    height: 1.35rem;
-  }
-
-  [data-estilo='campo'] .en-juego[data-vista='combate'] .campana-activa strong {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
-
-  [data-estilo='campo'] .en-juego[data-vista='combate'] .campana-activa > .ico:last-child {
-    display: none;
-  }
-
   [data-estilo='campo'] .escenario {
     --aire: calc(var(--alto-mando) - 1rem);
     min-height: 26rem;
@@ -1165,11 +1122,7 @@
     justify-self: start;
     align-items: center;
     min-height: 2.9rem;
-    margin-right: calc(2 * var(--control) + 0.4rem);
-  }
-
-  [data-estilo='campo'] .en-juego:has(.estado-nube) .cielo .pestanas {
-    margin-right: calc(3 * var(--control) + 0.8rem);
+    margin-right: var(--iconos);
   }
 
   [data-estilo='campo'] .cielo .pestanas button {
