@@ -39,7 +39,7 @@ export const ESTILOS: readonly { id: Estilo; nombre: string; descripcion: string
   {
     id: 'vidriera',
     nombre: 'Vidriera',
-    descripcion: 'Tus características y los turnos, en un rosetón de cristal. Los retratos, emplomados.',
+    descripcion: 'Tus características y los turnos, en un rosetón. Los retratos, de cristal.',
   },
 ];
 

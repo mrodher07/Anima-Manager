@@ -232,10 +232,6 @@ h2 + .linea-arma {
 }
 
 .secundarias li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
   padding: 0.2rem 0;
   border-bottom: 1px solid var(--borde-suave);
 }
@@ -260,23 +256,6 @@ h2 + .linea-arma {
   height: 0.95rem;
   margin-left: 0.2rem;
   color: var(--texto-tenue);
-}
-
-@media (pointer: coarse) {
-  /* Con el dedo, cada línea tiene que poder acertarse. */
-  .secundarias li {
-    min-height: 2.6rem;
-    padding-block: 0;
-  }
-
-  .secundarias .tirable {
-    display: inline-flex;
-    align-items: center;
-    align-self: stretch;
-    justify-content: flex-end;
-    min-width: 3.4rem;
-    margin-block: 0;
-  }
 }
 
 /* ── Móvil ──────────────────────────────────────────────────────────────── */

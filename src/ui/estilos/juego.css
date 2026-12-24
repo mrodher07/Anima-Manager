@@ -653,10 +653,6 @@ select.con-que {
   height: 100%;
 }
 
-.paisaje [class*='del-'] {
-  display: none;
-}
-
 /* ── Debajo de la pantalla ──────────────────────────────────────────────── */
 
 .aparte {
@@ -695,6 +691,23 @@ select.con-que {
 
 .lineas .cifra {
   font-size: 1.24rem;
+}
+
+/* Con el dedo se acierta en toda la punta de la línea, de alto a bajo, y no sólo en el número. */
+@media (pointer: coarse) {
+  .juego .lineas > li {
+    min-height: 2.6rem;
+    padding-block: 0;
+  }
+
+  .juego .lineas .tirable {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: flex-end;
+    min-width: 3.4rem;
+    margin-block: 0;
+  }
 }
 
 .juego .tabla-ta {
@@ -742,8 +755,16 @@ select.con-que {
   stroke-linecap: round;
 }
 
-.paisaje,
-[data-tema='oscuro'] .paisaje {
+/*
+ * Lo que cambia con el tema va en quien lo lleva puesto, y no en el dibujo: así cada muestra de
+ * Ajustes se pinta con el suyo aunque la aplicación lleve otro.
+ */
+:root,
+[data-tema='oscuro'] {
+  --con-estrellas: inline;
+  --con-aves: none;
+  --con-maquinas: none;
+  --con-castillos: none;
   --alto-del-cielo: #0a222c;
   --bajo-del-cielo: #24606a;
   --astro: #e6f5ec;
@@ -753,7 +774,11 @@ select.con-que {
   --suelo: #081c22;
 }
 
-[data-tema='claro'] .paisaje {
+[data-tema='claro'] {
+  --con-estrellas: none;
+  --con-aves: inline;
+  --con-maquinas: none;
+  --con-castillos: none;
   --alto-del-cielo: #aecbd1;
   --bajo-del-cielo: #ecefdf;
   --astro: #fff8e0;
@@ -763,7 +788,11 @@ select.con-que {
   --suelo: #47696f;
 }
 
-[data-tema='steampunk'] .paisaje {
+[data-tema='steampunk'] {
+  --con-estrellas: inline;
+  --con-aves: none;
+  --con-maquinas: inline;
+  --con-castillos: none;
   --alto-del-cielo: #1b3029;
   --bajo-del-cielo: #b0793a;
   --astro: #ffd98a;
@@ -773,7 +802,11 @@ select.con-que {
   --suelo: #0c1f19;
 }
 
-[data-tema='medieval'] .paisaje {
+[data-tema='medieval'] {
+  --con-estrellas: none;
+  --con-aves: none;
+  --con-maquinas: none;
+  --con-castillos: inline;
   --alto-del-cielo: #6f8fb0;
   --bajo-del-cielo: #ecdcae;
   --astro: #e9b84a;
@@ -783,16 +816,10 @@ select.con-que {
   --suelo: #3f4a34;
 }
 
-[data-tema='claro'] .paisaje .estrellas,
-[data-tema='medieval'] .paisaje .estrellas {
-  display: none;
-}
-
-[data-tema='claro'] .paisaje .del-claro,
-[data-tema='steampunk'] .paisaje .del-steampunk,
-[data-tema='medieval'] .paisaje .del-medieval {
-  display: inline;
-}
+.paisaje .estrellas { display: var(--con-estrellas); }
+.paisaje .del-claro { display: var(--con-aves); }
+.paisaje .del-steampunk { display: var(--con-maquinas); }
+.paisaje .del-medieval { display: var(--con-castillos); }
 
 /* ── Móvil y tableta ────────────────────────────────────────────────────── */
 

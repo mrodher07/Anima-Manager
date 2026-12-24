@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Estrella } from '../escena/Estrella';
 import { Cara } from '../escena/Retrato';
 import { Icono } from '../Icono';
 import { Cuaderno, Medidores, Situacion, loPuesto } from '../Mando';
@@ -8,19 +9,6 @@ import type { Lectura } from './lectura';
 import {
   Arma, BonoPuesto, Contra, Desenlace, Despues, MasAbajo, MasOpciones, Orden, OtraAccion, PorDonde, resumenDe, Tajo,
 } from './piezas';
-
-/** Los picos de un grito. Se calculan una vez y siempre salen los mismos: ninguno igual a otro. */
-const PICOS = Array.from({ length: 34 }, (_, i) => {
-  const a = (i / 34) * 2 * Math.PI - Math.PI / 2;
-  const r = i % 2 ? 0.735 + 0.05 * Math.sin(i * 2.3) : 0.94 + 0.06 * Math.sin(i * 1.7 + 1);
-  return `${(50 + 50 * r * Math.cos(a)).toFixed(1)},${(50 + 50 * r * Math.sin(a)).toFixed(1)}`;
-}).join(' ');
-
-const Estrella = () => (
-  <svg className="estrella" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-    <polygon points={PICOS} vectorEffect="non-scaling-stroke" />
-  </svg>
-);
 
 /** Lo que ha pasado, a gritos. Escrito para leerlo va con el resto, así que esto no se repite. */
 function Estallido({ lectura }: { lectura: Lectura }) {

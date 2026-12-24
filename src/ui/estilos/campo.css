@@ -1717,8 +1717,8 @@
   }
 }
 
-/* En una tableta hay ancho para poner los mandos en dos filas. */
-@media (min-width: 44.01rem) and (max-width: 68rem) {
+/* En una tableta hay ancho para poner los mandos en dos filas. Un móvil tumbado no lo es. */
+@media (min-width: 44.01rem) and (max-width: 68rem) and (min-height: 32.01rem) {
   [data-estilo='campo'] .mando-pelea {
     grid-template-columns: 1fr 1fr 1.4fr;
     grid-template-areas:
@@ -1767,7 +1767,7 @@
   }
 }
 
-@media (min-width: 44.01rem) and (max-width: 56rem) {
+@media (min-width: 44.01rem) and (max-width: 56rem) and (min-height: 32.01rem) {
   [data-estilo='campo'] .golpes .tajo .ico {
     display: none;
   }
@@ -1808,5 +1808,79 @@
 
   .escena-campo > .inicial {
     left: 72cqw;
+  }
+}
+
+/* El móvil tumbado: los mandos pasan a una columna y el mapa se queda con todo lo demás. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  [data-estilo='campo'] .en-juego[data-vista='combate'] {
+    --columna: clamp(18rem, 45vw, 24rem);
+  }
+
+  [data-estilo='campo'] .en-juego[data-vista='combate'] .franja {
+    right: var(--columna);
+  }
+
+  [data-estilo='campo'] .escenario {
+    --aire: 0rem;
+    min-height: 17rem;
+  }
+
+  [data-estilo='campo'] .escenario > .suelo {
+    right: var(--columna);
+  }
+
+  [data-estilo='campo'] .cielo {
+    margin-right: var(--columna);
+  }
+
+  [data-estilo='campo'] .cielo .orden .nombre {
+    display: none;
+  }
+
+  [data-estilo='campo'] .mando-pelea {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: var(--columna);
+    align-content: center;
+    padding-block: 0 0.6rem;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  [data-estilo='campo'] .escenario :is(.esquina, .ampliar, .abrir-cuaderno) {
+    bottom: 0.5rem;
+  }
+
+  [data-estilo='campo'] .esquina {
+    max-width: calc(100% - var(--columna) - 7.4rem);
+  }
+
+  [data-estilo='campo'] .escenario .abrir-cuaderno {
+    right: calc(var(--columna) + 0.6rem);
+  }
+
+  [data-estilo='campo'] .vista-ficha {
+    --alto-escena: 13.4rem;
+  }
+
+  [data-estilo='campo'] .entera > .figura {
+    --ancho: max(108cqh * var(--proporcion), 34cqw);
+  }
+
+  [data-estilo='campo'] .mando-ficha {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 1.2rem;
+    padding-block: 0 0.45rem;
+  }
+
+  [data-estilo='campo'] .mando-ficha > .medidores {
+    grid-area: 1 / 1;
+    grid-template-columns: repeat(2, 8.6rem);
+  }
+
+  [data-estilo='campo'] .mando-ficha > .dado-bandeja {
+    min-height: 0;
   }
 }

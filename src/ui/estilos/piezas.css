@@ -108,6 +108,13 @@ p + .panel {
   font-size: 0.94rem;
 }
 
+@media (pointer: coarse) {
+  .plegable > summary,
+  .ayuda > summary {
+    min-height: var(--control);
+  }
+}
+
 .ayuda > div {
   margin: 0.2rem 0 0.4rem;
   padding-left: 1.4rem;

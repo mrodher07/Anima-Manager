@@ -426,6 +426,16 @@
   }
 }
 
+/* Tumbado falta alto y sobra ancho: el aviso vuelve a la línea de los demás. */
+@media (max-width: 68rem) and (max-height: 32rem) and (orientation: landscape) {
+  .aviso-combate {
+    order: 0;
+    flex: 0 1 auto;
+    min-height: 2.4rem;
+    margin: 0;
+  }
+}
+
 @media (max-width: 44rem) {
   h1 {
     font-size: 1.9rem;

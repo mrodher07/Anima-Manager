@@ -1,0 +1,363 @@
+/*
+ * Elegir el aspecto, en Ajustes. Va la última: las muestras usan piezas de los tres estilos y
+ * aquí se les pone su sitio. Todo se mide en partes de la muestra (`cqw`), que encoge entera.
+ */
+
+.estilos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 0 2.6rem;
+}
+
+/* El que tiene cuatro temas va a lo ancho; los otros dos se reparten lo de abajo. */
+.estilos > :first-child {
+  grid-column: 1 / -1;
+}
+
+.estilos h2 + p {
+  max-width: 84ch;
+  margin-top: 0.2rem;
+}
+
+.temas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1.1rem;
+  margin-top: 0.9rem;
+}
+
+/* Cada descripción ocupa lo suyo: con las filas compartidas, las muestras acaban a la par. */
+.muestra-tema {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: none;
+  text-align: left;
+  overflow: hidden;
+}
+
+.muestra-tema:hover {
+  border-color: var(--acento);
+}
+
+.muestra-tema[aria-checked='true'] {
+  border-color: var(--acento);
+  box-shadow: 0 0 0 2px var(--acento);
+}
+
+.cual {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem 0.85rem;
+}
+
+.cual > span {
+  flex: 1;
+}
+
+.cual strong {
+  display: block;
+}
+
+.cual small {
+  display: block;
+  color: var(--texto-tenue);
+  font-size: 0.94rem;
+}
+
+.cual > .ico {
+  color: var(--acento-vivo);
+}
+
+/* ── Las muestras ───────────────────────────────────────────────────────── */
+
+.muestra {
+  position: relative;
+  container-type: inline-size;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--letra-texto);
+  font-weight: var(--peso-texto);
+}
+
+/* Las que van solas son más grandes, y más apaisadas para no comerse la pantalla. */
+.muestra:is([data-estilo='vinetas'], [data-estilo='vidriera']) {
+  aspect-ratio: 2 / 1;
+}
+
+.muestra > * {
+  position: absolute;
+}
+
+.muestra .nombre {
+  overflow: hidden;
+  color: var(--titulo);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Campo de batalla: el retrato sobre el paisaje, los turnos arriba y los mandos encima de todo. */
+.muestra .figura {
+  inset: 0 0 0 40%;
+  background: none;
+  -webkit-mask: linear-gradient(to right, transparent 22%, #000 64%);
+  mask: linear-gradient(to right, transparent 22%, #000 64%);
+}
+
+.muestra .figura .inicial {
+  color: var(--titulo);
+  font-size: 46cqw;
+  opacity: 0.32;
+}
+
+.muestra[data-estilo='campo']::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to top, var(--fondo) 30%, transparent);
+}
+
+/* El sol, o la luna, entre los turnos y el retrato. */
+.muestra .paisaje :is(.astro, .halo) {
+  transform: translateX(400px);
+}
+
+.muestra .turnos {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  top: 4.5cqw;
+  left: 5cqw;
+}
+
+.muestra .turnos > .rostro {
+  width: 9cqw;
+  height: 9cqw;
+  border: 0.8cqw solid var(--aliado);
+  border-radius: 50%;
+}
+
+.muestra .turnos > :first-child {
+  width: 12.5cqw;
+  height: 12.5cqw;
+  border-color: var(--titulo);
+}
+
+.muestra .turnos .inicial {
+  font-size: 4cqw;
+}
+
+.muestra[data-estilo='campo'] > .nombre {
+  z-index: 1;
+  left: 5cqw;
+  right: 5cqw;
+  bottom: 22cqw;
+  font-size: 10.5cqw;
+}
+
+.muestra .mandos {
+  z-index: 1;
+  inset: auto 4cqw 4cqw;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4cqw;
+  padding: 2.4cqw 2.4cqw 2.4cqw 4cqw;
+  border: 1px solid var(--borde-suave);
+  border-radius: min(var(--radio-caja), 3cqw);
+  background: var(--panel);
+}
+
+.muestra .vida {
+  height: 2.4cqw;
+  border-radius: var(--radio);
+  background: var(--borde-suave);
+}
+
+.muestra .vida > i {
+  display: block;
+  width: 61%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--vida);
+}
+
+.muestra .boton {
+  display: grid;
+  place-items: center;
+  padding: 1.4cqw 5cqw;
+  border-radius: min(var(--radio), 2cqw);
+  background: var(--golpe);
+  color: var(--sobre-golpe);
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 7cqw;
+  line-height: 1.2;
+}
+
+/* Viñetas: el corte en diagonal, con el botón gritado entre los dos. */
+.muestra[data-estilo='vinetas'] {
+  background: var(--borde);
+}
+
+.muestra .corte-de {
+  inset: 1.4cqw;
+  background: var(--fondo-2);
+  clip-path: polygon(0 0, 60% 0, 45.4% 100%, 0 100%);
+}
+
+.muestra .corte-de.veloz {
+  background: var(--fondo-2) url('../escena/lineas.svg') center / cover;
+  clip-path: polygon(61.6% 0, 100% 0, 100% 100%, 47% 100%);
+}
+
+.muestra .corte-de > .rostro {
+  width: 62%;
+  height: 100%;
+  background: none;
+}
+
+.muestra .corte-de .inicial {
+  color: var(--texto);
+  font-size: 34cqw;
+}
+
+.muestra[data-estilo='vinetas'] > .nombre {
+  left: 1.4cqw;
+  bottom: 1.4cqw;
+  max-width: 46cqw;
+  padding: 1cqw 3cqw 1.6cqw 2.4cqw;
+  border: solid var(--borde);
+  border-width: 0.9cqw 0.9cqw 0 0;
+  background: var(--fondo-2);
+  font-size: 6.2cqw;
+}
+
+.muestra[data-estilo='vinetas'] > .boton {
+  z-index: 0;
+  left: 71%;
+  top: 48%;
+  width: 45cqw;
+  height: 30cqw;
+  padding: 0;
+  background: none;
+  color: var(--texto);
+  font-size: 7.4cqw;
+  translate: -50% -50%;
+}
+
+.muestra .estrella {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.muestra .estrella polygon {
+  fill: var(--fondo-2);
+  stroke: var(--borde);
+  stroke-width: 0.9cqw;
+}
+
+/* Vidriera: el muro con su rosetón y, al lado, la losa. */
+.muestra .pared {
+  inset: 0 46% 0 0;
+  display: grid;
+  place-items: center;
+  background: #1c1512 url('../escena/muro.webp') center / cover;
+}
+
+.muestra .roseton {
+  --lado: 45cqw;
+  /* Que los pétalos se midan con la muestra, y no con la rosa. */
+  container: none;
+}
+
+.muestra .en-su-petalo {
+  position: absolute;
+}
+
+.muestra .en-su-petalo > .rostro {
+  background: #ecd9a6;
+}
+
+.muestra .en-su-petalo .inicial {
+  color: #1d1714;
+  font-size: 3cqw;
+}
+
+.muestra .roseton .boton {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: calc(400 * var(--u));
+  height: calc(400 * var(--u));
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fdf3e4;
+  font-size: 3cqw;
+  translate: -50% -50%;
+}
+
+.muestra .rubi {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+
+.muestra .losa-de {
+  inset: 0 0 0 54%;
+  display: grid;
+  align-content: center;
+  gap: 3.4cqw;
+  padding: 0 5cqw;
+  border-left: 0.9cqw solid #120d0b;
+  background: url('../escena/losa.webp') center / cover;
+}
+
+.muestra .losa-de > .nombre {
+  font-size: 6cqw;
+}
+
+.muestra .cristales {
+  display: flex;
+  gap: 2.4cqw;
+}
+
+.muestra .cristales > i {
+  width: 12cqw;
+  height: 8cqw;
+  border: 0.7cqw solid #1d1714;
+  background: linear-gradient(150deg, #2f63c4, #1d47a0 60%, #16367d);
+}
+
+.muestra .renglones {
+  display: grid;
+  gap: 1.8cqw;
+}
+
+.muestra .renglones > i {
+  height: 0.8cqw;
+  background: var(--borde-suave);
+}
+
+.muestra .renglones > :last-child {
+  width: 62%;
+}
