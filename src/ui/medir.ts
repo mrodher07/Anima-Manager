@@ -49,6 +49,8 @@ export function useProporcion<T extends Element>(sino: number): [MutableRefObjec
 export const ESTRECHO = '(max-width: 68rem)';
 /** Un móvil de pie. */
 export const EN_LA_MANO = '(max-width: 44rem) and (orientation: portrait)';
+/** El móvil tumbado: sobra ancho y falta alto. */
+export const TUMBADO = '(max-width: 68rem) and (max-height: 32rem) and (orientation: landscape)';
 /** Un móvil bajo: caben la mitad de las cosas. */
 export const BAJO = '(max-height: 45rem)';
 

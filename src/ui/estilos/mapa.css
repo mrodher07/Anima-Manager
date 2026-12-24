@@ -663,9 +663,10 @@
 }
 
 .casilla.trecho,
+/* Más ancho que su casilla: lo que se centra es la rejilla entera, no el letrero en ella. */
 .casilla.golpeado {
   display: grid;
-  place-items: center;
+  place-content: center;
   overflow: visible;
   z-index: 3;
 }

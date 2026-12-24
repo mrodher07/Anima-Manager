@@ -453,3 +453,15 @@
     margin-left: -0.6em;
   }
 }
+
+/* Seis secciones en 320 píxeles: con las letras anchas de Viñetas y Vidriera no cabían. */
+@media (max-width: 22rem) {
+  .carril .seccion {
+    font-size: 0.68rem;
+  }
+
+  :is([data-estilo='vinetas'], [data-estilo='vidriera']) .carril .seccion {
+    font-size: 0.6rem;
+    letter-spacing: -0.01em;
+  }
+}

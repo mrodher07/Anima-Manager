@@ -168,6 +168,13 @@
   grid-template-columns: 1fr;
 }
 
+/* Y en un portátil pequeño, también con dos. */
+@media (min-width: 68.01rem) and (max-width: 80rem) {
+  [data-estilo='vinetas'] .medidores .medidor {
+    grid-template-columns: 1fr;
+  }
+}
+
 [data-estilo='vinetas'] .medidor .barra {
   height: 12px;
   border: 2px solid var(--borde);
@@ -1985,10 +1992,18 @@
   [data-estilo='vinetas'] .plancha > .mando {
     grid-area: 1 / 3 / -1 / 4;
     position: static;
-    justify-content: center;
+    justify-content: safe center;
     margin: 0;
     padding: 0 0.2rem;
     overflow-y: auto;
+  }
+
+  [data-estilo='vinetas'] .plancha > .mando .un-total .cifra {
+    font-size: 2.6rem;
+  }
+
+  [data-estilo='vinetas'] .plancha > .mando .medidor .ico {
+    display: none;
   }
 
   /* Una viñeta para el nombre y otra, al lado, para la cara. */
@@ -2020,6 +2035,12 @@
     grid-template-columns: repeat(2, 9.6rem);
   }
 
+  [data-estilo='vinetas'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) {
+    grid-auto-columns: minmax(4.6rem, auto);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+
   [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes {
     grid-area: 1 / 2;
   }
@@ -2032,5 +2053,56 @@
     grid-area: 1 / 3;
     min-height: 3.4rem;
     padding-block: 0.15rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  [data-estilo='vinetas'] .juego .caracteristicas > :is(div, .fuerte) .cifra {
+    font-size: 2.9rem;
+  }
+}
+
+/* Los móviles más estrechos: 320 píxeles. */
+@media (max-width: 22rem) {
+  [data-estilo='vinetas'] .resumen-ajustes > .ico:last-child {
+    display: none;
+  }
+
+  [data-estilo='vinetas'] .otras .resumen-ajustes {
+    padding-inline: 0.45rem;
+    font-size: 0.86rem;
+  }
+
+  [data-estilo='vinetas'] .orden [aria-current] .cifra {
+    font-size: 1.05rem;
+  }
+
+  [data-estilo='vinetas'] .medidores:has(> .medidor:nth-child(3)) .de-tope {
+    font-size: 0.72rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha {
+    column-gap: 1.2rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .resumen-ajustes {
+    width: 5.4rem;
+    font-size: 0.7rem;
+  }
+
+  [data-estilo='vinetas'] .juego .caracteristicas > :is(div, .fuerte) .cifra {
+    font-size: 2.4rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha > .dado-bandeja {
+    padding-inline: 0.8rem 0.6rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha .caida {
+    column-gap: 0.6rem;
+  }
+
+  [data-estilo='vinetas'] .mando-ficha .caida .total {
+    font-size: 2.3rem;
   }
 }

@@ -265,17 +265,6 @@
   display: none;
 }
 
-/* En un portátil pequeño el orden va con el nombre corto. */
-@media (min-width: 68.01rem) and (max-width: 80rem) {
-  .orden .nombre > .largo {
-    display: none;
-  }
-
-  .orden .nombre > .corto {
-    display: inline;
-  }
-}
-
 /* ── El de enfrente ─────────────────────────────────────────────────────── */
 
 .enfrente {
@@ -895,5 +884,13 @@ select.con-que {
 
   .en-juego[data-vista='combate'] .campana-activa > .ico:last-child {
     display: none;
+  }
+}
+
+/* Los móviles más estrechos: las pestañas y la bandera de la campaña comparten línea. */
+@media (max-width: 22rem) {
+  [data-estilo] .juego.vista-combate .pestanas button {
+    padding-inline: 0.55rem;
+    font-size: 0.9rem;
   }
 }

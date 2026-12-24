@@ -252,6 +252,11 @@
     font-size: 1.42rem;
   }
 
+  /* Y «Contraatacar», más aún. */
+  [data-estilo='campo'] .golpes.despues .tajo {
+    font-size: 1.24rem;
+  }
+
   [data-estilo='campo'] .golpes.despues .tajo .ico,
   [data-estilo='campo'] [data-modo='defender'] .tajo .ico {
     width: 1.5rem;
@@ -1088,14 +1093,6 @@
     font-size: 1.06rem;
   }
 
-  /* La flecha, a la altura de «Contra», que es corto: más abajo pisaría el nombre. */
-  [data-estilo='campo'] .enfrente > .ico {
-    align-self: start;
-    width: 0.9rem;
-    height: 0.9rem;
-    margin-top: 0.35rem;
-  }
-
   [data-estilo='campo'] .golpes .otra .ico {
     display: none;
   }
@@ -1108,6 +1105,25 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 88rem) {
+  /* La flecha, a la altura de «Contra», que es corto: más abajo pisaría el nombre. */
+  [data-estilo='campo'] .enfrente > .ico {
+    align-self: start;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-top: 0.35rem;
+  }
+}
+
+/* «Sorpresa» y «Contundente», que no se salgan de su botón. */
+@media (min-width: 68.01rem) and (max-width: 88rem) {
+  [data-estilo='campo'] .celda .segmentos button {
+    padding-inline: 0.1rem;
+    font-size: 0.84rem;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -1137,7 +1153,15 @@
   }
 
   [data-estilo='campo'] .celda.arma {
-    flex-basis: 11rem;
+    flex-basis: 11.6rem;
+  }
+
+  [data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) .rotulo .ico {
+    display: none;
+  }
+
+  [data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) .de-tope {
+    font-size: 0.78rem;
   }
 
   [data-estilo='campo'] .tajo:not(.de-iniciativa) {
@@ -1151,12 +1175,20 @@
 
   [data-estilo='campo'] .golpes.despues .tajo,
   [data-estilo='campo'] [data-modo='defender'] .tajo {
-    font-size: 1.3rem;
+    font-size: 1.24rem;
   }
 
   [data-estilo='campo'] .linea-arma {
     grid-template-columns: minmax(5.4rem, 1fr) repeat(5, minmax(3.1rem, auto));
     column-gap: 0.75rem;
+  }
+
+  [data-estilo='campo'] .orden .nombre > .largo {
+    display: none;
+  }
+
+  [data-estilo='campo'] .orden .nombre > .corto {
+    display: inline;
   }
 }
 
@@ -1981,7 +2013,34 @@
     grid-template-columns: repeat(2, 8.6rem);
   }
 
+  [data-estilo='campo'] .mando-ficha > .medidores:has(> .medidor:nth-child(3)) {
+    grid-auto-columns: minmax(4.4rem, auto);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+
   [data-estilo='campo'] .mando-ficha > .dado-bandeja {
     min-height: 0;
+  }
+}
+
+/* Los móviles más estrechos: 320 píxeles. */
+@media (max-width: 22rem) {
+  [data-estilo='campo'] .resumen-ajustes > .ico,
+  [data-estilo='campo'] .golpes:not(.despues) .tajo .ico {
+    display: none;
+  }
+
+  [data-estilo='campo'] [data-modo='defender'] .golpes .tajo {
+    font-size: 1.3rem;
+  }
+
+  [data-estilo='campo'] .arma .segmentos button {
+    padding-inline: 0.1rem;
+    font-size: 0.84rem;
+  }
+
+  [data-estilo='campo'] .en-juego .campana-activa {
+    max-width: 7.4rem;
   }
 }
