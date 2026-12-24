@@ -4,6 +4,9 @@
  * Los retratos y los mapas son los que sube la mesa: aquí sólo se les cambia la técnica, píxel
  * a píxel, y siempre sobre una copia. Es cuenta pura, sin navegador: recibe los píxeles, los
  * cambia en su sitio y va cediendo el paso (`yield`) para no parar la pantalla mientras tanto.
+ *
+ * Lo que más se repite va en funciones sueltas, de fila en fila: dentro de las que ceden el paso,
+ * el navegador tarda bastante más en ponerlo deprisa.
  */
 
 export interface Pixeles {
@@ -31,30 +34,43 @@ function luminancia({ data, width, height }: Pixeles): Float32Array {
   return L;
 }
 
+/** Media de los vecinos a lo largo de una fila, o de una columna: de `desde`, a saltos de `salto`. */
+function promediarTira(src: Float32Array, sale: Float32Array, desde: number, salto: number, largo: number, r: number) {
+  let suma = 0;
+  for (let x = -r; x <= r; x++) suma += src[desde + entre(x, 0, largo - 1) * salto];
+  for (let x = 0; x < largo; x++) {
+    sale[desde + x * salto] = suma / (2 * r + 1);
+    suma += src[desde + Math.min(largo - 1, x + r + 1) * salto] - src[desde + Math.max(0, x - r) * salto];
+  }
+}
+
 /** Media de los vecinos en un cuadrado de lado `2r + 1`. No cuesta más por grande que sea. */
 function* promediar(src: Float32Array, w: number, h: number, r: number): Generator<void, Float32Array> {
   const paso = new Float32Array(src.length);
   const sale = new Float32Array(src.length);
   for (let y = 0; y < h; y++) {
-    let suma = 0;
-    const f = y * w;
-    for (let x = -r; x <= r; x++) suma += src[f + entre(x, 0, w - 1)];
-    for (let x = 0; x < w; x++) {
-      paso[f + x] = suma / (2 * r + 1);
-      suma += src[f + Math.min(w - 1, x + r + 1)] - src[f + Math.max(0, x - r)];
-    }
+    promediarTira(src, paso, y * w, 1, w, r);
     if (y % (TRAMO * 4) === 0) yield;
   }
   for (let x = 0; x < w; x++) {
-    let suma = 0;
-    for (let y = -r; y <= r; y++) suma += paso[entre(y, 0, h - 1) * w + x];
-    for (let y = 0; y < h; y++) {
-      sale[y * w + x] = suma / (2 * r + 1);
-      suma += paso[Math.min(h - 1, y + r + 1) * w + x] - paso[Math.max(0, y - r) * w + x];
-    }
+    promediarTira(paso, sale, x, w, h, r);
     if (x % (TRAMO * 4) === 0) yield;
   }
   return sale;
+}
+
+/** Una fila de `desenfocar`: cada píxel con los que tiene al lado o, si `arriba`, encima y debajo. */
+function desenfocarFila(
+  src: Float32Array, sale: Float32Array, y: number, w: number, h: number, k: number[], total: number, arriba: boolean,
+) {
+  const r = (k.length - 1) / 2;
+  const f = y * w;
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    if (arriba) for (let i = -r; i <= r; i++) s += k[i + r] * src[entre(y + i, 0, h - 1) * w + x];
+    else for (let i = -r; i <= r; i++) s += k[i + r] * src[f + entre(x + i, 0, w - 1)];
+    sale[f + x] = s / total;
+  }
 }
 
 /** Desenfoque de campana, para los trazos finos. */
@@ -65,20 +81,11 @@ function* desenfocar(src: Float32Array, w: number, h: number, sigma: number): Ge
   const paso = new Float32Array(src.length);
   const sale = new Float32Array(src.length);
   for (let y = 0; y < h; y++) {
-    const f = y * w;
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let i = -r; i <= r; i++) s += k[i + r] * src[f + entre(x + i, 0, w - 1)];
-      paso[f + x] = s / total;
-    }
+    desenfocarFila(src, paso, y, w, h, k, total, false);
     if (y % TRAMO === 0) yield;
   }
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let i = -r; i <= r; i++) s += k[i + r] * paso[entre(y + i, 0, h - 1) * w + x];
-      sale[y * w + x] = s / total;
-    }
+    desenfocarFila(paso, sale, y, w, h, k, total, true);
     if (y % TRAMO === 0) yield;
   }
   return sale;
@@ -154,10 +161,16 @@ export function mirar(p: Pixeles): Vistazo {
   return { transparente: huecos > w * h * 0.06, foco };
 }
 
+/** Cuántos píxeles hay de cada luz, en 256 escalones. */
+function reparto(L: Float32Array): Uint32Array {
+  const cuantos = new Uint32Array(256);
+  for (let i = 0; i < L.length; i++) cuantos[Math.round(entre(L[i]) * 255)]++;
+  return cuantos;
+}
+
 /** Estira la luz para que haya negros y blancos, salga la imagen lo oscura que salga. */
 function nivelar(L: Float32Array, abajo = 0.02, arriba = 0.98): Float32Array {
-  const cuantos = new Uint32Array(256);
-  for (const v of L) cuantos[Math.round(entre(v) * 255)]++;
+  const cuantos = reparto(L);
   const corte = (parte: number) => {
     let suma = 0;
     for (let i = 0; i < 256; i++) {
@@ -171,7 +184,9 @@ function nivelar(L: Float32Array, abajo = 0.02, arriba = 0.98): Float32Array {
   const ancho = Math.max(0.25, b - n);
   const centro = (n + b) / 2;
   const desde = b - n < 0.25 ? centro - 0.125 : n;
-  return L.map((v) => entre((v - desde) / ancho));
+  const sale = new Float32Array(L.length);
+  for (let i = 0; i < L.length; i++) sale[i] = entre((L[i] - desde) / ancho);
+  return sale;
 }
 
 /**
@@ -179,15 +194,16 @@ function nivelar(L: Float32Array, abajo = 0.02, arriba = 0.98): Float32Array {
  * `cuanto` va de 0, que no toca nada, a 1, que iguala del todo.
  */
 function repartir(L: Float32Array, cuanto: number): Float32Array {
-  const cuantos = new Uint32Array(256);
-  for (const v of L) cuantos[Math.round(entre(v) * 255)]++;
+  const cuantos = reparto(L);
   const puesto = new Float32Array(256);
   let suma = 0;
   for (let i = 0; i < 256; i++) {
     puesto[i] = (suma + cuantos[i] / 2) / L.length;
     suma += cuantos[i];
   }
-  return L.map((v) => v + (puesto[Math.round(entre(v) * 255)] - v) * cuanto);
+  const sale = new Float32Array(L.length);
+  for (let i = 0; i < L.length; i++) sale[i] = L[i] + (puesto[Math.round(entre(L[i]) * 255)] - L[i]) * cuanto;
+  return sale;
 }
 
 /** Los dos únicos colores que hay: los del tema Viñetas. */
@@ -208,7 +224,11 @@ export interface Tinta {
 export function* aTinta(p: Pixeles, { trama, mapa = false }: Tinta): Generator<void, void> {
   const { data, width: w, height: h } = p;
   const escala = Math.max(w, h) / 900;
-  const cruda = repartir(nivelar(luminancia(p)), mapa ? 0.8 : 0.42);
+  const luz = luminancia(p);
+  yield;
+  const nivelada = nivelar(luz);
+  yield;
+  const cruda = repartir(nivelada, mapa ? 0.8 : 0.42);
   yield;
   const lisa = yield* alisar(cruda, w, h, Math.max(2, Math.round((mapa ? 4 : 7) * escala)), 0.006);
 
@@ -338,6 +358,118 @@ function vecinos(de: Int32Array, w: number, h: number): Map<number, Map<number, 
   return quienes;
 }
 
+/** Los colores de la imagen, ya lisos, y lo que mide. */
+interface Lisa { R: Float32Array; G: Float32Array; B: Float32Array; w: number; h: number }
+interface Centro { x: number; y: number; r: number; g: number; b: number }
+
+/** Se queda con los píxeles de alrededor que se le parecen más que al centro que los tenía. */
+function llevarse(
+  { R, G, B, w, h }: Lisa, m: Centro, c: number, lado: number, apretado: number, cerca: Float32Array, de: Int32Array,
+) {
+  const x0 = Math.max(0, Math.floor(m.x - lado * 2));
+  const x1 = Math.min(w - 1, Math.ceil(m.x + lado * 2));
+  const y0 = Math.max(0, Math.floor(m.y - lado * 2));
+  const y1 = Math.min(h - 1, Math.ceil(m.y + lado * 2));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = y * w + x;
+      const d =
+        (R[i] - m.r) ** 2 + (G[i] - m.g) ** 2 + (B[i] - m.b) ** 2 +
+        ((x - m.x) ** 2 + (y - m.y) ** 2) * apretado;
+      if (d < cerca[i]) { cerca[i] = d; de[i] = c; }
+    }
+  }
+}
+
+/** Pone cada centro en medio de los suyos, con el color de los suyos. */
+function centrar({ R, G, B, w }: Lisa, centro: Centro[], de: Int32Array) {
+  const k = centro.length;
+  const s = new Float64Array((k + 1) * 6);
+  for (let i = 0; i < de.length; i++) {
+    const c = de[i] * 6;
+    s[c] += i % w;
+    s[c + 1] += Math.floor(i / w);
+    s[c + 2] += R[i];
+    s[c + 3] += G[i];
+    s[c + 4] += B[i];
+    s[c + 5]++;
+  }
+  for (let c = 0; c < k; c++) {
+    const q = c * 6;
+    const t = s[q + 5];
+    if (t) centro[c] = { x: s[q] / t, y: s[q + 1] / t, r: s[q + 2] / t, g: s[q + 3] / t, b: s[q + 4] / t };
+  }
+}
+
+/** Una fila de cortes hechos a mano: cada punto del borde se va con la mayoría de los que tiene cerca. */
+function votarFila(de: Int32Array, sale: Int32Array, y: number, w: number, ronda: number, saltos: number[]) {
+  const quienes = new Int32Array(saltos.length);
+  const cuantos = new Int32Array(saltos.length);
+  for (let i = y * w + ronda; i < y * w + w - ronda; i++) {
+    const c = de[i];
+    if (de[i - ronda] === c && de[i + ronda] === c && de[i - ronda * w] === c && de[i + ronda * w] === c) continue;
+    let distintos = 0;
+    let mejor = c;
+    let suyos = 0;
+    for (const salto of saltos) {
+      const v = de[i + salto];
+      let q = 0;
+      while (q < distintos && quienes[q] !== v) q++;
+      if (q === distintos) { quienes[q] = v; cuantos[q] = 0; distintos++; }
+      cuantos[q]++;
+      if (v === c) suyos = cuantos[q];
+    }
+    for (let q = 0; q < distintos; q++) if (cuantos[q] > suyos) { mejor = quienes[q]; suyos = cuantos[q]; }
+    sale[i] = mejor;
+  }
+}
+
+/** Un canal de un píxel de cristal: `medio` es el de su trozo y `propio`, el que tenía. */
+function colorear(
+  medio: number, propio: number, gris: number, suyo: number, brillo: number, metal: number, sombra: number, canto: number,
+): number {
+  // El color del trozo, vivo, con la luz de lo que lleva pintado.
+  const vivo = gris + (medio - gris) * 1.75;
+  const cerca = suyo + (propio - suyo) * 1.75;
+  const color = Math.max(0, 0.5 * vivo + 0.5 * cerca) * brillo + 0.03;
+  // Lo más claro no llega a blanco: seguiría sin parecer cristal.
+  const pasa = color < 0.62 ? color : 0.62 + 0.3 * (1 - Math.exp(-(color - 0.62) / 0.3));
+  return entre(pasa * 255 * sombra * (1 - metal) + canto * metal, 0, 255);
+}
+
+/** Una fila de la vidriera acabada: el cristal con su luz, lo pintado encima y el plomo. */
+function pintarFila(
+  { data, width: w, height: h }: Pixeles, y: number, { R, G, B }: Lisa,
+  trozo: { de: Int32Array; piezas: { r: number; g: number; b: number }[] },
+  trazos: { ancho: Float32Array; fino: Float32Array }, plomos: Float32Array, lleno: number,
+) {
+  for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const q = i * 4;
+    const c = trozo.piezas[trozo.de[i]];
+    const gris = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+    const suyo = 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i];
+    const trazo = 1 - 0.62 * escalon(0.02, 0.09, trazos.ancho[i] - trazos.fino[i]);
+
+    const u = x / w;
+    const v = y / h;
+    const lejos = Math.hypot(u - 0.5, ((v - 0.42) * h) / w);
+    let luz = 0.8 + agua(u, v) + 0.3 * (1 - escalon(0, 0.8, lejos));
+    if (ruido(u * 66 + 50, v * 66) > 0.965) luz += 0.16;
+    const brillo = trazo * luz * 1.16;
+
+    // El plomo, con su filo de luz.
+    const m = plomos[i] / lleno;
+    const metal = escalon(0.42, 0.6, m);
+    const sombra = 1 - 0.42 * escalon(0.2, 0.44, m);
+    const canto = 18 + 34 * escalon(0.86, 1, m);
+    data[q] = colorear(c.r, R[i], gris, suyo, brillo, metal, sombra, canto);
+    data[q + 1] = colorear(c.g, G[i], gris, suyo, brillo, metal, sombra, canto * 0.88);
+    data[q + 2] = colorear(c.b, B[i], gris, suyo, brillo, metal, sombra, canto * 0.8);
+    data[q + 3] = 255;
+  }
+}
+
 export interface Cristal {
   /** Cuántos trozos de cristal, más o menos. */
   trozos: number;
@@ -358,6 +490,7 @@ export function* aCristal(p: Pixeles, { trozos, plomo }: Cristal): Generator<voi
 
   // Una imagen oscura se ilumina: es cristal, tiene luz detrás.
   const L = luminancia(p);
+  yield;
   const luzBuena = repartir(nivelar(L, 0.01, 0.99), 0.34);
   yield;
   const r = Math.max(2, Math.round(7 * escala));
@@ -373,6 +506,7 @@ export function* aCristal(p: Pixeles, { trozos, plomo }: Cristal): Generator<voi
   const R = yield* alisar(canales[0], w, h, r, 0.01);
   const G = yield* alisar(canales[1], w, h, r, 0.01);
   const B = yield* alisar(canales[2], w, h, r, 0.01);
+  const colores: Lisa = { R, G, B, w, h };
 
   // ── En trozos (SLIC): el color manda más que la distancia ────────────────
   const lado = Math.sqrt(n / (trozos * 2.2));
@@ -399,37 +533,10 @@ export function* aCristal(p: Pixeles, { trozos, plomo }: Cristal): Generator<voi
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     cerca.fill(Infinity);
     for (let c = 0; c < k; c++) {
-      const m = centro[c];
-      const x0 = Math.max(0, Math.floor(m.x - lado * 2));
-      const x1 = Math.min(w - 1, Math.ceil(m.x + lado * 2));
-      const y0 = Math.max(0, Math.floor(m.y - lado * 2));
-      const y1 = Math.min(h - 1, Math.ceil(m.y + lado * 2));
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
-          const i = y * w + x;
-          const d =
-            (R[i] - m.r) ** 2 + (G[i] - m.g) ** 2 + (B[i] - m.b) ** 2 +
-            ((x - m.x) ** 2 + (y - m.y) ** 2) * apretado;
-          if (d < cerca[i]) { cerca[i] = d; de[i] = c; }
-        }
-      }
+      llevarse(colores, centro[c], c, lado, apretado, cerca, de);
       if (c % 6 === 0) yield;
     }
-    const s = new Float64Array((k + 1) * 6);
-    for (let i = 0; i < n; i++) {
-      const c = de[i] * 6;
-      s[c] += i % w;
-      s[c + 1] += Math.floor(i / w);
-      s[c + 2] += R[i];
-      s[c + 3] += G[i];
-      s[c + 4] += B[i];
-      s[c + 5]++;
-    }
-    for (let c = 0; c < k; c++) {
-      const q = c * 6;
-      const t = s[q + 5];
-      if (t) centro[c] = { x: s[q] / t, y: s[q + 1] / t, r: s[q + 2] / t, g: s[q + 3] / t, b: s[q + 4] / t };
-    }
+    centrar(colores, centro, de);
     yield;
   }
 
@@ -501,26 +608,17 @@ export function* aCristal(p: Pixeles, { trozos, plomo }: Cristal): Generator<voi
   for (let i = 0; i < n; i++) de[i] = quien(pieza[i]);
   yield;
 
-  // Los cortes, a mano: cada punto del borde se va con la mayoría de los que tiene cerca.
+  // Los cortes, a mano, y no a escalera de píxeles.
   const ronda = Math.max(2, Math.round(5 * escala));
+  const saltos = Array.from({ length: 24 }, (_, a) => {
+    const giro = (a * Math.PI) / 12;
+    const lejos = a % 2 ? ronda : ronda * 0.6;
+    return Math.round(Math.sin(giro) * lejos) * w + Math.round(Math.cos(giro) * lejos);
+  });
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const sale = de.slice();
     for (let y = ronda; y < h - ronda; y++) {
-      for (let x = ronda; x < w - ronda; x++) {
-        const i = y * w + x;
-        const c = de[i];
-        if (de[i - ronda] === c && de[i + ronda] === c && de[i - ronda * w] === c && de[i + ronda * w] === c) continue;
-        const votos = new Map<number, number>();
-        for (let a = 0; a < 24; a++) {
-          const giro = (a * Math.PI) / 12;
-          const lejos = a % 2 ? ronda : ronda * 0.6;
-          const v = de[(y + Math.round(Math.sin(giro) * lejos)) * w + x + Math.round(Math.cos(giro) * lejos)];
-          votos.set(v, (votos.get(v) ?? 0) + 1);
-        }
-        let [mejor, cuantosTiene] = [c, votos.get(c) ?? 0];
-        for (const [v, t] of votos) if (t > cuantosTiene) [mejor, cuantosTiene] = [v, t];
-        sale[i] = mejor;
-      }
+      votarFila(de, sale, y, w, ronda, saltos);
       if (y % TRAMO === 0) yield;
     }
     de = sale;
@@ -545,38 +643,7 @@ export function* aCristal(p: Pixeles, { trozos, plomo }: Cristal): Generator<voi
   const ancho = yield* desenfocar(lisa, w, h, Math.max(1.4, 3.4 * escala));
 
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const q = i * 4;
-      const c = piezas[de[i]];
-      const gris = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
-      const suyo = 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i];
-      const trazo = 1 - 0.62 * escalon(0.02, 0.09, ancho[i] - fino[i]);
-
-      const [u, v] = [x / w, y / h];
-      const lejos = Math.hypot(u - 0.5, ((v - 0.42) * h) / w);
-      let luz = 0.8 + agua(u, v) + 0.3 * (1 - escalon(0, 0.8, lejos));
-      if (ruido(u * 66 + 50, v * 66) > 0.965) luz += 0.16;
-
-      // El plomo, con su filo de luz.
-      const m = plomos[i] / lleno;
-      const metal = escalon(0.42, 0.6, m);
-      const sombra = 1 - 0.42 * escalon(0.2, 0.44, m);
-      const canto = 18 + 34 * escalon(0.86, 1, m);
-      const pinta = (medio: number, propio: number, tono: number) => {
-        // El color del trozo, vivo, con la luz de lo que lleva pintado.
-        const vivo = gris + (medio - gris) * 1.75;
-        const cerca = suyo + (propio - suyo) * 1.75;
-        const color = Math.max(0, 0.5 * vivo + 0.5 * cerca) * trazo * luz * 1.16 + 0.03;
-        // Lo más claro no llega a blanco: seguiría sin parecer cristal.
-        const pasa = color < 0.62 ? color : 0.62 + 0.3 * (1 - Math.exp(-(color - 0.62) / 0.3));
-        return entre(pasa * 255 * sombra * (1 - metal) + canto * tono * metal, 0, 255);
-      };
-      data[q] = pinta(c.r, R[i], 1);
-      data[q + 1] = pinta(c.g, G[i], 0.88);
-      data[q + 2] = pinta(c.b, B[i], 0.8);
-      data[q + 3] = 255;
-    }
+    pintarFila(p, y, colores, { de, piezas }, { ancho, fino }, plomos, lleno);
     if (y % TRAMO === 0) yield;
   }
 }

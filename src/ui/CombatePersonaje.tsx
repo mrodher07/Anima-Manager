@@ -18,6 +18,7 @@ import { Campo } from './combate/Campo';
 import type { PropsEscenario } from './combate/escenario';
 import { leer } from './combate/lectura';
 import { casillasHasta, enemigoMasCerca, estadoDelTurno, trecho } from './combate/turno';
+import { Vidriera } from './combate/Vidriera';
 import { Vinetas } from './combate/Vinetas';
 import { Lanzar } from './Dados';
 import { useColeccion } from './estado';
@@ -31,7 +32,7 @@ import { useEstilo, type Estilo } from './temas';
 const ESCENARIOS: Record<Estilo, (p: PropsEscenario) => ReactNode> = {
   campo: Campo,
   vinetas: Vinetas,
-  vidriera: Campo,
+  vidriera: Vidriera,
 };
 
 /** Lo que hace un personaje cuando se pelea: su sitio en el orden, atacar y defenderse. */

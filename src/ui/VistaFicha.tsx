@@ -65,8 +65,15 @@ function Caracteristicas({ ficha }: { ficha: FichaCalculada }) {
   );
 }
 
-function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalculada }) {
+/** «CON +1, FUE +2». Junto a cada característica ya se dice; esto es para cuando no están en la hoja. */
+const porSuRaza = (ficha: FichaCalculada): string =>
+  CARACTERISTICAS.filter((c) => ficha.caracteristicas[c].raza !== 0)
+    .map((c) => `${c}\u00a0${conSigno(ficha.caracteristicas[c].raza)}`)
+    .join(', ');
+
+function Combate({ personaje, ficha, conRaza }: { personaje: Personaje; ficha: FichaCalculada; conRaza: boolean }) {
   const c = ficha.combate;
+  const raza = conRaza ? porSuRaza(ficha) : '';
   return (
     <>
       {c.armas.map((a, i) => {
@@ -121,6 +128,7 @@ function Combate({ personaje, ficha }: { personaje: Personaje; ficha: FichaCalcu
           {numero(c.HEsquiva.valor)}.
         </p>
       )}
+      {raza && <p className="menor tenue">Con lo que da su raza: {raza}.</p>}
     </>
   );
 }
@@ -546,7 +554,7 @@ export function VistaFicha(props: Props) {
   const hayTextos = textos.length > 0 || Boolean(personaje.notas?.trim());
 
   const bloques: Bloque[] = [
-    { id: 'combate', titulo: 'Combate', contenido: <Combate personaje={personaje} ficha={ficha} /> },
+    { id: 'combate', titulo: 'Combate', contenido: <Combate personaje={personaje} ficha={ficha} conRaza={sinCaracteristicas} /> },
     { id: 'armadura', titulo: 'Armadura', contenido: <Armadura personaje={personaje} ficha={ficha} /> },
     {
       id: 'resistencias',

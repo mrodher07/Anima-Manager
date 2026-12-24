@@ -147,12 +147,14 @@ export function Cuaderno({
  * El puesto de mando de la ficha: los recursos, el último dado, lo que se declara antes de
  * tirar, la iniciativa y el registro. Va siempre a la vista, por larga que sea la hoja.
  */
-export function MandoFicha({ mesa, turno, retrato }: {
+export function MandoFicha({ mesa, turno, retrato, pista = 'Toca un número marcado y se tira.' }: {
   mesa: MesaPersonaje;
   /** El turno con el que se tira la iniciativa si nadie dice otra cosa. */
   turno: number;
   /** El retrato en pequeño, para los estilos en los que quien tira es quien habla. */
   retrato?: ReactNode;
+  /** Lo que se lee mientras no se ha tirado nada: qué hay que tocar. */
+  pista?: string;
 }) {
   const [registro, setRegistro] = useState(false);
   /** En el móvil, los ajustes están plegados hasta que hacen falta. */
@@ -164,7 +166,7 @@ export function MandoFicha({ mesa, turno, retrato }: {
         <Medidores mesa={mesa} />
         <DadoGrande
           ultimo={mesa.ultimo}
-          vacio={<>Toca un número marcado y se tira. <span className="de-mas">Lo que salga, sale aquí.</span></>}
+          vacio={<>{pista} <span className="de-mas">Lo que salga, sale aquí.</span></>}
         />
         <button
           type="button"

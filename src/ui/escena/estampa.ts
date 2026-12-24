@@ -38,7 +38,12 @@ const hechas = new Map<string, { lista?: Guardada | null; oyentes: Set<() => voi
 
 /** Lo que se trabaja seguido antes de dejar pasar a la pantalla, en milisegundos. */
 const RATO = 9;
-const respiro = () => new Promise<void>((ok) => setTimeout(ok, 0));
+/** Un mensaje a uno mismo llega en cuanto la pantalla se ha puesto al día; un reloj a cero espera de más. */
+const respiro = () => new Promise<void>((ok) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); ok(); };
+  port2.postMessage(null);
+});
 
 async function aRatos(obra: Generator<void, void>): Promise<void> {
   let desde = performance.now();
@@ -99,7 +104,7 @@ async function hacer(id: string, original: ImagenLista, receta: Receta): Promise
       [anchura, altura] = [anchura * escala, altura * escala];
     } else {
       zona = recorte(mapa, vistazo.foco);
-      anchura = altura = receta === 'cristal' ? (chico ? 380 : 460) : receta === 'cristal-cara' ? 224 : 280;
+      anchura = altura = receta === 'cristal' ? (chico ? 380 : 460) : receta === 'cristal-cara' ? (chico ? 176 : 224) : 280;
     }
 
     const { lienzo, pincel } = lienzoDe(anchura, altura);
@@ -124,8 +129,8 @@ const OBRAS: Record<Exclude<Receta, 'color'>, (p: Pixeles) => Generator<void, vo
   tinta: (p) => aTinta(p, { trama: Math.max(5, Math.max(p.width, p.height) / 128) }),
   'tinta-cara': (p) => aTinta(p, { trama: 5.4 }),
   'tinta-mapa': (p) => aTinta(p, { trama: 6.4, mapa: true }),
-  cristal: (p) => aCristal(p, { trozos: 62, plomo: 4.2 }),
-  'cristal-cara': (p) => aCristal(p, { trozos: 30, plomo: 3 }),
+  cristal: (p) => aCristal(p, { trozos: 62, plomo: p.width / 110 }),
+  'cristal-cara': (p) => aCristal(p, { trozos: 30, plomo: p.width / 75 }),
 };
 
 /** De una en una, y en el orden en que se piden: todas a la vez tardarían lo mismo y molestarían más. */

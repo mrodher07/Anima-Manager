@@ -20,14 +20,14 @@ import type { EstadoTurno } from './turno';
  */
 
 /** Un nombre que se queda en lo justo donde no cabe entero. */
-export function Nombre({ de }: { de: string }) {
+export function Nombre({ de, como: Como = 'span' }: { de: string; como?: 'span' | 'strong' }) {
   const corto = nombreCorto(de);
-  if (corto === de) return <span className="nombre">{de}</span>;
+  if (corto === de) return <Como className="nombre">{de}</Como>;
   return (
-    <span className="nombre">
+    <Como className="nombre">
       <span className="largo">{de}</span>
       <span className="corto" aria-hidden="true">{corto}</span>
-    </span>
+    </Como>
   );
 }
 
@@ -131,7 +131,7 @@ export function Contra({
       <Cara id={rival.retratoId} nombre={rival.nombre} grande={grande} donde={donde} />
       <span className="quien-es">
         <span className="rotulo">{rotulo}</span>
-        <strong className="nombre">{rival.nombre}</strong>
+        <Nombre de={rival.nombre} como="strong" />
         {lejos && <span className="lejos-de">{lejos}</span>}
       </span>
       <Icono nombre="abajo" />
