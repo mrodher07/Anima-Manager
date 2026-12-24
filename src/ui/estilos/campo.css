@@ -1078,6 +1078,11 @@
     pointer-events: none;
   }
 
+  [data-estilo='campo'] .en-juego[data-vista='combate'] .franja {
+    left: auto;
+    padding-left: 0;
+  }
+
   [data-estilo='campo'] .en-juego .franja > :not(.hueco) {
     pointer-events: auto;
   }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { iniciales } from '../Anillo';
+import { useProporcion } from '../medir';
 import { useEstilo, type Estilo } from '../temas';
 import { useEstampa, type Estampa, type Receta } from './estampa';
 
@@ -11,19 +12,23 @@ const RECETA: Record<Estilo, [chica: Receta, grande: Receta]> = {
 };
 
 /**
- * Dónde cae la imagen en una caja de esa proporción para que lo que se mira quede en `donde`: en
- * medio, si no se dice otra cosa. En un retrato de cuerpo entero la cara está arriba; en uno
- * apaisado, donde esté el dibujo.
+ * Dónde cae la imagen en una caja de esa proporción para que la cara quede en `x`, `y`, contando
+ * de 0 a 1 desde arriba a la izquierda. Si la imagen no da para tanto, hasta donde llegue.
  */
 export function encuadre(
-  e: Pick<Estampa, 'anchura' | 'altura' | 'foco'>,
+  { anchura, altura, foco }: Pick<Estampa, 'anchura' | 'altura' | 'foco'>,
   proporcion: number,
-  donde = 0.5,
+  x = 0.5,
+  y = 0.46,
 ): string {
-  const ancho = e.altura * proporcion;
-  const sobra = e.anchura - ancho;
-  const x = sobra > 0 ? ((e.foco * e.anchura - ancho * donde) / sobra) * 100 : 50;
-  return `${Math.round(Math.max(0, Math.min(100, x)))}% 15%`;
+  // Lo que se ve de la imagen, en sus propios píxeles.
+  const ancho = Math.min(anchura, altura * proporcion);
+  const alto = Math.min(altura, anchura / proporcion);
+  const donde = (cara: number, largo: number, visto: number, sitio: number) => {
+    const sobra = largo - visto;
+    return sobra < 1 ? 50 : Math.round(Math.max(0, Math.min(1, (cara * largo - visto * sitio) / sobra)) * 100);
+  };
+  return `${donde(foco.x, anchura, ancho, x)}% ${donde(foco.y, altura, alto, y)}%`;
 }
 
 /**
@@ -34,30 +39,28 @@ export function Cara({
   id,
   nombre,
   clase = '',
-  proporcion = 1,
   donde,
   grande = false,
 }: {
   id: string | null | undefined;
   nombre: string;
   clase?: string;
-  /** Ancho entre alto de la caja donde va, para encuadrarla. */
-  proporcion?: number;
-  /** A qué altura del ancho tiene que quedar la cara, si no es en medio. */
-  donde?: number;
+  /** Dónde tiene que quedar la cara en su caja, si no es en medio. */
+  donde?: [x: number, y: number];
   grande?: boolean;
 }) {
   const receta = RECETA[useEstilo()][grande ? 1 : 0];
   const e = useEstampa(id, receta);
+  const [caja, proporcion] = useProporcion<HTMLSpanElement>(1);
   return (
-    <span className={`rostro${e?.transparente ? ' recortado' : ''} ${clase}`} aria-hidden="true">
+    <span ref={caja} className={`rostro${e?.transparente ? ' recortado' : ''} ${clase}`} aria-hidden="true">
       {e ? (
         <img
           src={e.url}
           alt=""
           draggable={false}
           className={e.hecha ? undefined : 'cruda'}
-          style={{ objectPosition: encuadre(e, proporcion, donde) } as CSSProperties}
+          style={{ objectPosition: encuadre(e, proporcion, ...(donde ?? [])) } as CSSProperties}
         />
       ) : e === null ? (
         <span className="inicial">{iniciales(nombre) || '?'}</span>

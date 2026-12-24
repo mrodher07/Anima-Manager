@@ -30,6 +30,8 @@
 
 .rostro {
   display: grid;
+  /* Lo que mida la caja, y no lo que mida la imagen. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   flex: none;
   overflow: hidden;

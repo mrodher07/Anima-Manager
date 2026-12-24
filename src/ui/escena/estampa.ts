@@ -70,9 +70,10 @@ function vistazoA(mapa: ImageBitmap): Vistazo {
 }
 
 /** El cuadrado de la imagen que se enseña cuando sólo cabe la cara. */
-function recorte({ width: w, height: h }: ImageBitmap, foco: number): [number, number, number, number] {
-  if (w >= h) return [Math.min(w - h, Math.max(0, foco * w - h / 2)), 0, h, h];
-  return [0, (h - w) * 0.14, w, w];
+function recorte({ width: w, height: h }: ImageBitmap, { x, y }: Vistazo['foco']): [number, number, number, number] {
+  const lado = Math.min(w, h);
+  const donde = (foco: number, largo: number) => Math.min(largo - lado, Math.max(0, foco * largo - lado * 0.48));
+  return [donde(x, w), donde(y, h), lado, lado];
 }
 
 async function hacer(id: string, original: ImagenLista, receta: Receta): Promise<Guardada> {
@@ -165,5 +166,5 @@ export function useEstampa(id: string | null | undefined, receta: Receta): Estam
   if (!id) return null;
   if (lista) return { ...lista, hecha: true };
   if (!original) return original;
-  return { ...original, transparente: false, foco: 0.5, hecha: false };
+  return { ...original, transparente: false, foco: { x: 0.5, y: 0.36 }, hecha: false };
 }

@@ -657,6 +657,11 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* El filo de la línea, para los estilos en los que se pierde encima del mapa. */
+.mira .filo {
+  display: none;
+}
+
 .casilla.trecho,
 .casilla.golpeado {
   display: grid;

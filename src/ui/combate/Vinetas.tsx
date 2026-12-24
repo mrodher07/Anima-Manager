@@ -93,7 +93,7 @@ export function Vinetas({
 
   const mio = (
     <div className="corte mio">
-      <Cara id={yo.retratoId} nombre={yo.nombre} proporcion={estrecho ? 1.3 : 1.05} grande />
+      <Cara id={yo.retratoId} nombre={yo.nombre} donde={estrecho ? [0.42, 0.37] : undefined} grande />
       {!estrecho && (
         <div className="lo-mio">
           {titulo}
@@ -109,14 +109,20 @@ export function Vinetas({
   );
   const suyo = (
     <div className="corte suyo">
-      <Contra asalto={asalto} rotulo={ataco ? 'Contra' : 'Te ataca'} lejos={lejos} proporcion={1.35} donde={0.6} grande />
+      <Contra
+        asalto={asalto}
+        rotulo={ataco ? 'Contra' : 'Te ataca'}
+        lejos={lejos}
+        donde={estrecho ? [0.58, 0.35] : [0.56, 0.47]}
+        grande
+      />
       {!estrecho && !lectura && porDonde}
     </div>
   );
 
   if (estrecho) {
     return (
-      <section ref={caja} className={clase} aria-label={combate?.nombre ?? 'Combate'}>
+      <section ref={caja} className={clase} data-modo={asalto.modo} aria-label={combate?.nombre ?? 'Combate'}>
         <div className="fila-tira">{pestanas}</div>
         {orden}
         <div className="cruce">
@@ -166,7 +172,7 @@ export function Vinetas({
   }
 
   return (
-    <section ref={caja} className={clase} aria-label={combate?.nombre ?? 'Combate'}>
+    <section ref={caja} className={clase} data-modo={asalto.modo} aria-label={combate?.nombre ?? 'Combate'}>
       <div className="fila-tira">
         <div className="cartela">
           {pestanas}

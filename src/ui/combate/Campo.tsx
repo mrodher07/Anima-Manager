@@ -49,7 +49,7 @@ export function Campo({
 
       <section className={`mando mando-pelea${ajustes ? ' con-ajustes' : ''}`} aria-label="Tus mandos">
         <div className="celda yo">
-          <Cara id={yo.retratoId} nombre={yo.nombre} proporcion={0.58} />
+          <Cara id={yo.retratoId} nombre={yo.nombre} />
           <div>
             <strong className="nombre">{yo.nombre}</strong>
             <Medidores mesa={mesa} />

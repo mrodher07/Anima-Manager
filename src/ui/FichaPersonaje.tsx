@@ -48,7 +48,7 @@ export function FichaPersonaje({ personaje, nombre, contexto, datos, ficha, cata
         <MandoFicha
           mesa={mesa}
           turno={turnoDe(ficha)}
-          retrato={estilo === 'vinetas' && <Cara id={personaje.retratoId} nombre={nombre} proporcion={1.6} />}
+          retrato={estilo === 'vinetas' && <Cara id={personaje.retratoId} nombre={nombre} />}
         />
       )}
     </div>

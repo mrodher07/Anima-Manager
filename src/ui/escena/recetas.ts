@@ -110,13 +110,26 @@ function* alisar(I: Float32Array, w: number, h: number, r: number, eps: number):
 export interface Vistazo {
   /** Si es una figura recortada, sin fondo. */
   transparente: boolean;
-  /** A qué altura del ancho está lo que se mira, de 0 a 1. En un retrato apaisado no es el centro. */
-  foco: number;
+  /** Dónde está lo que se mira, a lo ancho y a lo alto, de 0 a 1. Casi nunca es el centro. */
+  foco: { x: number; y: number };
+}
+
+/** El centro de una franja, contando más donde hay más dibujo. Sin dibujo, `si no`. */
+function centro(cuanto: Float32Array, desde: number, hasta: number, sino: number): number {
+  let [suma, total] = [0, 0];
+  for (let i = Math.max(0, Math.floor(desde)); i < Math.min(cuanto.length, hasta); i++) {
+    const peso = cuanto[i] ** 2;
+    suma += (i + 0.5) * peso;
+    total += peso;
+  }
+  return total > 0 ? suma / total / cuanto.length : sino;
 }
 
 /**
  * Un vistazo a la imagen, en pequeño. Quien sube un retrato no va a decir dónde está la cara:
- * se busca la franja con más dibujo, que un fondo casi siempre es más liso que una figura.
+ * a lo ancho se busca la franja con más dibujo, que un fondo casi siempre es más liso que una
+ * figura; a lo alto manda la forma de la imagen, que en una de cuerpo entero la cara está arriba
+ * y en un busto, a media altura.
  */
 export function mirar(p: Pixeles): Vistazo {
   const { data, width: w, height: h } = p;
@@ -124,21 +137,20 @@ export function mirar(p: Pixeles): Vistazo {
   for (let q = 3; q < data.length; q += 4) if (data[q] < 40) huecos++;
 
   const L = luminancia(p);
-  const franja = new Float32Array(w);
-  for (let y = 0; y < h - 1; y++) {
-    for (let x = 0; x < w - 1; x++) {
-      const i = y * w + x;
-      franja[x] += Math.abs(L[i + 1] - L[i]) + Math.abs(L[i + w] - L[i]);
-    }
-  }
-  let [suma, total] = [0, 0];
-  for (let x = 0; x < w; x++) {
-    const peso = franja[x] ** 2;
-    suma += (x + 0.5) * peso;
-    total += peso;
-  }
+  const dibujo = (x: number, y: number) => {
+    const i = y * w + x;
+    return Math.abs(L[i + 1] - L[i]) + Math.abs(L[i + w] - L[i]);
+  };
+  const columnas = new Float32Array(w);
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) columnas[x] += dibujo(x, y);
   // Tirando un poco al centro, que es donde suele estar.
-  const foco = total > 0 ? 0.8 * (suma / total / w) + 0.2 * 0.5 : 0.5;
+  const foco = { x: 0.8 * centro(columnas, 0, w, 0.5) + 0.2 * 0.5, y: 0 };
+
+  const suele = entre(0.46 - 0.22 * (h / w - 0.95), 0.2, 0.46);
+  const filas = new Float32Array(h);
+  const [izquierda, derecha] = [Math.max(0, Math.floor((foco.x - 0.17) * w)), Math.min(w - 1, (foco.x + 0.17) * w)];
+  for (let y = 0; y < h - 1; y++) for (let x = izquierda; x < derecha; x++) filas[y] += dibujo(x, y);
+  foco.y = (suele + centro(filas, (suele - 0.17) * h, (suele + 0.17) * h, suele)) / 2;
   return { transparente: huecos > w * h * 0.06, foco };
 }
 
@@ -177,6 +189,10 @@ function repartir(L: Float32Array, cuanto: number): Float32Array {
   }
   return L.map((v) => v + (puesto[Math.round(entre(v) * 255)] - v) * cuanto);
 }
+
+/** Los dos únicos colores que hay: los del tema Viñetas. */
+const PAPEL = [237, 236, 231];
+const NEGRO = [16, 16, 18];
 
 export interface Tinta {
   /** Lo que mide un punto de la trama, en píxeles. */
@@ -237,11 +253,11 @@ export function* aTinta(p: Pixeles, { trama, mapa = false }: Tinta): Generator<v
       const linea = escalon(0.12, 0.36, surco);
       const q = i * 4;
       const a = data[q + 3] / 255;
-      data[q] = 16;
-      data[q + 1] = 16;
-      data[q + 2] = 18;
-      // Fuera de la figura sólo queda su contorno.
-      data[q + 3] = Math.round(255 * (a > 0.5 ? Math.max(tinta, linea) : linea));
+      // Fuera de una figura recortada sólo queda su contorno. Dentro lleva su papel, para que
+      // no se le vea lo de detrás.
+      const t = a > 0.5 ? Math.max(tinta, linea) : linea;
+      for (let c = 0; c < 3; c++) data[q + c] = PAPEL[c] + (NEGRO[c] - PAPEL[c]) * t;
+      data[q + 3] = 255 * Math.max(a, linea);
     }
     if (y % TRAMO === 0) yield;
   }

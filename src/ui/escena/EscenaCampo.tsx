@@ -28,7 +28,7 @@ export function EscenaCampo({ retratoId, nombre }: { retratoId?: string | null; 
           src={e.url}
           alt=""
           draggable={false}
-          style={{ '--proporcion': e.anchura / e.altura, '--foco': e.foco } as CSSProperties}
+          style={{ '--proporcion': e.anchura / e.altura, '--foco': e.foco.x } as CSSProperties}
         />
       )}
       {e === null && <span className="inicial">{iniciales(nombre) || '?'}</span>}

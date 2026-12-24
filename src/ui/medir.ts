@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react';
 
 /**
  * Apunta en una caja lo que miden de alto algunas de sus partes, como variables de CSS.
@@ -24,6 +24,25 @@ export function useAltos<T extends HTMLElement>(partes: Record<string, string>, 
     return () => ojo.disconnect();
   }, [cuando]);
   return caja;
+}
+
+/** Lo ancha que es una caja respecto a lo alta. Hasta que se mide, `si no`. */
+export function useProporcion<T extends Element>(sino: number): [MutableRefObject<T | null>, number] {
+  const caja = useRef<T>(null) as MutableRefObject<T | null>;
+  const [proporcion, setProporcion] = useState(sino);
+  useLayoutEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const medir = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0) setProporcion(Math.round((width / height) * 50) / 50);
+    };
+    medir();
+    const ojo = new ResizeObserver(medir);
+    ojo.observe(el);
+    return () => ojo.disconnect();
+  }, []);
+  return [caja, proporcion];
 }
 
 /** Donde las secciones van abajo y todo se apila: móviles y tabletas. Lo mismo que en el CSS. */

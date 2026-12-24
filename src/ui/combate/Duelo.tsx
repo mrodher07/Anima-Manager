@@ -12,7 +12,7 @@ export function Duelo({ yo, rival, lejos, golpe }: {
 }) {
   const cuadro = (quien: Contendiente, clase: string) => (
     <div className={`duelista ${clase} ${quien.bando}`}>
-      <Cara id={quien.retratoId} nombre={quien.nombre} grande proporcion={0.75} />
+      <Cara id={quien.retratoId} nombre={quien.nombre} grande />
       {golpe?.id === quien.id && <strong key={golpe.texto} className="golpe-de">{golpe.texto}</strong>}
     </div>
   );

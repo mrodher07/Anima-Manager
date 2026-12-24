@@ -534,12 +534,16 @@ export function MapaBatalla({
 
           {pelea && !cogido && (
             <svg className="mira" viewBox={`0 0 ${columnas} ${filas}`} preserveAspectRatio="none" aria-hidden="true">
-              <line
-                x1={pelea.yo.x + 0.5}
-                y1={pelea.yo.y + 0.5}
-                x2={pelea.rival.x + 0.5}
-                y2={pelea.rival.y + 0.5}
-              />
+              {['filo', undefined].map((clase, i) => (
+                <line
+                  key={i}
+                  className={clase}
+                  x1={pelea.yo.x + 0.5}
+                  y1={pelea.yo.y + 0.5}
+                  x2={pelea.rival.x + 0.5}
+                  y2={pelea.rival.y + 0.5}
+                />
+              ))}
             </svg>
           )}
 

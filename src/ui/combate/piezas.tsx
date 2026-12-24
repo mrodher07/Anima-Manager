@@ -115,22 +115,20 @@ export function Contra({
   rotulo,
   lejos,
   grande,
-  proporcion,
   donde,
 }: {
   asalto: Asalto;
   rotulo: string;
   /** «A 10 m», si se sabe. */
   lejos?: string;
-  /** Si el estilo enseña al rival en grande, y cómo es la caja donde va. */
+  /** Si el estilo enseña al rival en grande, y dónde tiene que quedar su cara. */
   grande?: boolean;
-  proporcion?: number;
-  donde?: number;
+  donde?: [x: number, y: number];
 }) {
   const { rival, lista, elegirRival } = asalto;
   return (
     <div className={`enfrente ${rival.bando}`}>
-      <Cara id={rival.retratoId} nombre={rival.nombre} grande={grande} proporcion={proporcion} donde={donde} />
+      <Cara id={rival.retratoId} nombre={rival.nombre} grande={grande} donde={donde} />
       <span className="quien-es">
         <span className="rotulo">{rotulo}</span>
         <strong className="nombre">{rival.nombre}</strong>
